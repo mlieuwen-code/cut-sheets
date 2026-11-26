@@ -399,6 +399,10 @@ body.hasfloors .wrap{padding-bottom:170px}
 .toolbtn .ic{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--chip);flex-shrink:0}
 .toolbtn strong{display:block;font-size:19px}
 .toolbtn .s{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.setuphd{margin-top:26px}
+.setupbtn{margin-top:10px;border-color:var(--accent)}
+.drawhint{margin:10px 0 2px;padding:10px 14px;border-radius:12px;background:var(--chip);color:var(--ink);font-size:15px;line-height:1.35}
+.drawhint b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .toolbtn .chev{margin-left:auto;font-size:28px;color:var(--muted)}
 #calc{padding-bottom:60px}
 .calctop{margin-bottom:10px}
@@ -581,6 +585,10 @@ html[data-theme="dark"] .mdot{filter:brightness(1.7) saturate(1.1)}
         <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       </label>
     </div>
+    <div id="setups" hidden>
+      <div class="eyebrow setuphd">Set up from drawings</div>
+      <div id="setupList"></div>
+    </div>
     <button type="button" class="toolbtn" id="stairsOpen">
       <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg></span>
       <span><strong>Measure a Stair</strong><span class="s">Fill in the stair sheet; saves it as a PDF for the office.</span></span>
@@ -744,7 +752,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.23-5e7487';
+var APP_VERSION = '2026.11.26-06412d';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -1965,6 +1973,7 @@ function unitHtml(u, i){
       (scrMounted() ? '' : '<label class="chk" for="u' + i + '_scr"><input type="checkbox" id="u' + i + '_scr" data-ufield="screen"' + (u.screen ? ' checked' : '') + '>Privacy screen</label>') +
       '<label class="chk" for="u' + i + '_nt"><input type="checkbox" id="u' + i + '_nt" data-ufield="hasnotes"' + (u.hasNotes ? ' checked' : '') + '>Notes</label>' +
       (unitSetup(u).mount === 'Top' ? '<label class="chk" for="u' + i + '_lz"><input type="checkbox" id="u' + i + '_lz" data-ufield="laser"' + (u.laser ? ' checked' : '') + '>Laser post heights</label>' : '') + '</div>' +
+    (u._hint ? '<div class="drawhint"><b>From the drawings</b> ' + esc(u._hint) + '</div>' : '') +
     (u.hasNotes ? '<div class="custbox"><div class="fld"><label for="u' + i + '_notes">Notes <em style="font-style:normal;color:var(--muted)">· saved to the job’s notes file for review before fabrication</em></label>' +
       '<textarea id="u' + i + '_notes" class="notes" data-ufield="notetext" rows="3" placeholder="Anything to check before fabrication">' + esc(u.notes || '') + '</textarea></div></div>' : '') +
     (u.custom ? '<div class="custbox"><div class="g2" data-fracslot>' +
@@ -4851,6 +4860,99 @@ el('radius').addEventListener('click', function(e){
     rad = { project: '', decks: [] }; radTried = false; radSaved = false; radStore(); renderRadius(); return;
   }
 });
+
+// ---------- Jobs set up from drawings ----------
+// Claude reads the architectural drawings and lists each job here: units, sections and end codes, no measurements.
+// A card on the start page opens the job in the regular measure flow with all of that filled in; every code can still be changed.
+// One entry per cut sheet (a cut sheet has one rail type). secs = [left end, right end] per section, left to right as you stand
+// on the deck looking out. mount on a unit = "Different mount" for that unit. radius: true = a Measure Radius Decks list.
+var SETUP_GAP = 'Recessed, wall to wall. If the gap between railing and wall would be over 4", make it three sections: E–ECO, EC–EC, ECO–E, short ends Non-Sub.';
+var SETUPS = [
+  { id: 'andmar-b-l3-picket', name: 'Andmar Building B Picket', floor: '3', kind: 'apt', label: 'Andmar Building B · 3rd Floor · Picket', mount: 'Fascia', rail: '', sheet: 'A2.3',
+    units: [
+      { u: '301', hint: 'NW corner deck: west side, then north side.', secs: [['E', 'F'], ['F', 'E']] },
+      { u: '302', hint: SETUP_GAP, secs: [['E', 'E']] },
+      { u: '303', mount: 'Inside', hint: SETUP_GAP, secs: [['E', 'E']] },
+      { u: '304', mount: 'Inside', hint: SETUP_GAP, secs: [['E', 'E']] },
+      { u: '305', hint: SETUP_GAP, secs: [['E', 'E']] },
+      { u: '310', hint: SETUP_GAP, secs: [['E', 'E']] },
+      { u: '311', mount: 'Inside', hint: SETUP_GAP, secs: [['E', 'E']] },
+      { u: '312', mount: 'Inside', hint: SETUP_GAP, secs: [['E', 'E']] },
+      { u: '313', hint: SETUP_GAP, secs: [['E', 'E']] },
+      { u: '314', hint: 'SW corner deck: south side, then west side.', secs: [['E', 'F'], ['F', 'E']] }
+    ] },
+  { id: 'andmar-b-l3-glass', name: 'Andmar Building B Glass', floor: '3', kind: 'apt', label: 'Andmar Building B · 3rd Floor · Glass', mount: 'Fascia', rail: 'Glass', sheet: 'A2.3',
+    units: [
+      { u: '306', hint: 'North deck: west return, front, east return. Check: the drawing is unclear on the returns, confirm there is one each side.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
+      { u: '309', hint: 'South deck: east return, then front to the 310 wall. Check: the east return is only about 23" on the drawing, confirm it is there.', secs: [['E', 'F'], ['F', 'E']] }
+    ] },
+  { id: 'andmar-b-l3-radius', radius: true, name: 'Andmar Building B 3rd Floor', label: 'Andmar Building B · 3rd Floor · Radius decks', mount: 'Fascia', sheet: 'A2.3',
+    decks: [
+      { u: '307', notes: 'NE radius deck, glass. Drawing also shows short returns at each end, about 19" (west) and 27" (south).' },
+      { u: '308', notes: 'SE radius deck, glass, from the stair wall around to the south. Drawing also shows a short return, about 19", at the south end.' }
+    ] }
+];
+function setupById(id){ return SETUPS.filter(function(s){ return s.id === id; })[0] || null; }
+function setupSecCount(s){ return (s.units || []).reduce(function(n, u){ return n + u.secs.length; }, 0); }
+function setupInfo(s){
+  if (s.radius) return s.decks.length + ' radius deck' + (s.decks.length === 1 ? '' : 's') + ' · units filled in from the drawings';
+  return s.units.length + ' units · ' + setupSecCount(s) + ' sections · end codes filled in from the drawings';
+}
+// the job as the regular measure flow expects it: header + units, measurements blank
+function setupRestore(s){
+  var fl = fmtFloor(s.kind || '', s.floor || '');
+  var h = { _name: s.name, _floor: fl, _kind: s.kind || '', _setup: s.id, B7: s.mount || '' };
+  h.B4 = joinJob(h); if (s.rail) h.B8 = s.rail;
+  var us = s.units.map(function(x){
+    var u = blankUnit(x.u);
+    u.secs = x.secs.map(function(c){ var r = blankRun(); r.l = c[0] || ''; r.r = c[1] || ''; return r; });
+    if (x.mount && x.mount !== s.mount){ u.mountDiff = true; u.mount = x.mount; u.standoff = ''; }
+    if (x.hint) u._hint = x.hint;
+    return u;
+  });
+  return { header: h, units: us, quiet: true, tab: 'job' };
+}
+function draftSetupId(d){
+  if (!d) return '';
+  var hs = (d.floors && d.floors.length ? d.floors.map(function(f){ return f && f.header; }) : []).concat([d.header]);
+  for (var i = 0; i < hs.length; i++) if (hs[i] && hs[i]._setup) return hs[i]._setup;
+  return '';
+}
+function openSetup(s){
+  if (!s) return;
+  if (s.radius) return openSetupRadius(s);
+  var d = readDraft('new-job');
+  // tapping the card again goes back into the same job with everything already measured
+  if (d && draftSetupId(d) === s.id){ d.quiet = true; d.tab = 'units'; return startNew(d); }
+  var go = function(){
+    startNew(setupRestore(s));
+    setTimeout(function(){ msg(s.label + ': ' + s.units.length + ' units set up from the drawings. Fill in Job Info, then measure. Every end code can still be changed.', true); }, 700);
+  };
+  if (d) return ask('Open ' + s.label + '? This replaces the unsaved draft on this tablet.', 'Open it', function(){ try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {} go(); }, 'Not now');
+  go();
+}
+function openSetupRadius(s){
+  var fill = function(){
+    rad.project = s.name; rad.mount = s.mount || ''; rad._setup = s.id;
+    rad.decks = s.decks.map(function(x){ var d = radBlank(); d.u = x.u; d.notes = x.notes || ''; return d; });
+    radSaved = false; radStore(); openRadius();
+  };
+  if (rad._setup === s.id) return openRadius();
+  if (rad.decks.some(radUsed)) return ask('Open ' + s.label + '? This replaces the radius deck list already on this tablet.', 'Open it', fill, 'Not now');
+  fill();
+}
+function renderSetups(){
+  var box = el('setups'), list = el('setupList'); if (!box || !list) return;
+  box.hidden = !SETUPS.length;
+  list.innerHTML = SETUPS.map(function(s){
+    return '<button type="button" class="toolbtn setupbtn" data-setup="' + esc(s.id) + '">' +
+      '<span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (s.radius ? '<path d="M3 19h6a9 9 0 0 0 9-9V5h3"/>' : '<path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5M8 8h4"/>') + '</svg></span>' +
+      '<span><strong>' + esc(s.label) + '</strong><span class="s">' + esc(setupInfo(s)) + '</span></span><span class="chev">›</span></button>';
+  }).join('');
+}
+el('setupList').addEventListener('click', function(e){ var b = e.target.closest('[data-setup]'); if (b) openSetup(setupById(b.getAttribute('data-setup'))); });
+renderSetups();
 
 function syncFloor(){ if (floors && floors[curFloor]){ floors[curFloor].header = header; floors[curFloor].units = units; } }
 function persist(){
