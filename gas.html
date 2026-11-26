@@ -402,6 +402,11 @@ body.hasfloors .wrap{padding-bottom:170px}
 .setuphd{margin-top:26px}
 .setupbtn{margin-top:10px;border-color:var(--accent)}
 .drawhint{margin:10px 0 2px;padding:10px 14px;border-radius:12px;background:var(--chip);color:var(--ink);font-size:15px;line-height:1.35}
+.typebox{margin:10px 0 2px}
+.typebox .chips{flex-wrap:wrap}
+.typerow{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:10px}
+.typehd{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:6px}
+.typehd .typen{margin-left:auto;font-size:14px;color:var(--muted)}
 .drawhint b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .toolbtn .chev{margin-left:auto;font-size:28px;color:var(--muted)}
 #calc{padding-bottom:60px}
@@ -752,7 +757,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.26-06412d';
+var APP_VERSION = '2026.11.26-83a75c';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -1157,6 +1162,21 @@ function chips(cell, label, options, labels, dots){
 }
 
 // ---------- job info ----------
+function anyGlassRail(){ return isGlassRail(header.B8) || jobTypes().some(function(t){ return isGlassRail(t.rail); }); }
+function typeUnits(t){ return units.filter(function(u){ return u.type === t.id; }).length; }
+function typesHtml(){
+  var ts = jobTypes(); if (!ts.length || isFence() || isScrOnly()) return '';
+  var jm = String(header.B7 || '');
+  return '<div class="card" id="typesCard"><h3>Other railing on this job</h3><p class="jobhelp" style="margin:0 0 6px">Rail setup above is <b>' + esc(mainTypeLabel()) + '</b>. Each type below saves to its own cut sheet. Every unit shows which one it is, and it can be changed there.</p>' +
+    ts.map(function(t, k){
+      var tm = MOUNTS.indexOf(t.mount) >= 0 ? t.mount : jm, same = tm === jm, n = typeUnits(t);
+      return '<div class="typerow" data-type="' + k + '"><div class="typehd"><span class="mdot" style="background:' + (MOUNT_COLOR[tm] || 'var(--muted)') + '"></span><b>' + esc(t.label) + '</b><span class="typen">' + n + ' unit' + (n === 1 ? '' : 's') + ' on this ' + nextWord() + '</span></div>' +
+        '<div class="g2">' + selField('ty' + k + '_rail', 'Rail type', lists.railTypes, t.rail || '', ' data-tt="' + k + '" data-tk="rail"', railLabel) + selField('ty' + k + '_mount', 'Mount', MOUNTS, t.mount || '', ' data-tt="' + k + '" data-tk="mount"') + '</div>' +
+        '<div class="g2" data-fracslot>' + (tm === 'Top' ? '<div></div>' : numField('ty' + k + '_so', 'Standoff (in)', t.so, { need: !same, ph: same && isNum(header.B11) ? 'Blank = job’s ' + inches(header.B11) : (tm === 'Fascia' ? 'Std 1 1/2' : 'Inside varies'), attrs: ' data-tt="' + k + '" data-tk="so"' })) + '<div></div></div>' +
+        '<div class="g2" data-fracslot>' + numField('ty' + k + '_post', 'Post height (in)', t.post, { need: !same, ph: same ? 'Blank = same as the job' : 'This type', attrs: ' data-tt="' + k + '" data-tk="post"' }) +
+          numField('ty' + k + '_block', 'Block height (in)', t.block, { need: !same, ph: same ? 'Blank = same as the job' : 'This type', attrs: ' data-tt="' + k + '" data-tk="block"' }) + '</div></div>';
+    }).join('') + '</div>';
+}
 function renderHeader(){
   ensureJobParts(header);
   parkFrac();
@@ -1188,8 +1208,9 @@ function renderHeader(){
       '<div class="g2" data-fracslot>' + numField('h_B12', 'Post height (in)', header.B12, { need: true, ph: scrMounted() ? 'Screen post height' : 'Std Fascia 49 1/2 · Top 40 1/2', attrs: ' data-cell="B12"' }) +
         numField('h_B13', 'Block height (in)', header.B13, { need: true, ph: scrMounted() ? 'Screen block height' : 'Std 38 5/16', attrs: ' data-cell="B13"' }) + '</div>' +
     '</div>' +
+    typesHtml() +
     // glass only for glass rail types; substrate on its own
-    '<div class="card" id="glassCard"' + (isGlassRail(header.B8) ? '' : ' hidden') + '><h3>Glass</h3><div class="g2">' + selField('h_B14', 'Glass', lists.glass, header.B14, ' data-cell="B14"') + '<div></div></div>' +
+    '<div class="card" id="glassCard"' + (anyGlassRail() ? '' : ' hidden') + '><h3>Glass</h3><div class="g2">' + selField('h_B14', 'Glass', lists.glass, header.B14, ' data-cell="B14"') + '<div></div></div>' +
       // glass bottom + distance down only matter with an extra channel, so they show once one is picked
       '<div class="g2" id="glassBot" data-fracslot' + (nChan ? '' : ' hidden') + '>' + selField('h_B15', 'Glass bottom', lists.glass, header.B15, ' data-cell="B15"') +
       numField('h_B16', 'Distance down (in)', header.B16, { attrs: ' data-cell="B16"' }) + '</div></div>' +
@@ -1212,8 +1233,17 @@ function renderHeader(){
   if (!isFence() && !isScrOnly()){ updStd(); updTopDim(); } updJobWarn();
   driveNamesQuick().then(function(){ updJobWarn(); });
 }
+// a box on one of the extra railing types (Job Info): rail type, mount, standoff, post or block height
+function typeEdit(t){
+  var k = t.getAttribute('data-tt'), key = t.getAttribute('data-tk'), ty = jobTypes()[+k]; if (k == null || !ty) return false;
+  ty[key] = t.value;
+  if (key === 'mount' || key === 'rail'){ renderHeader(); if (key === 'mount') renderRuns(); }
+  else if (t.hasAttribute('data-frac')) showHint(t);
+  changed(); return true;
+}
 el('tab-job').addEventListener('input', function(e){
   var t = e.target;
+  if (t.hasAttribute('data-tt') && t.tagName !== 'SELECT'){ typeEdit(t); return; }
   if (t.id === 'h_B6o'){ header.B6 = t.value; return changed(); }
   var jn = t.getAttribute('data-jn');
   if (jn){ if (jn === 'name'){ header._name = t.value; var bh = el('boardHint'); if (bh) bh.innerHTML = boardHint(); } else header._floor = fmtFloor(header._kind, t.value); header.B4 = joinJob(header); var fh = el('jobFileName'); if (fh) fh.innerHTML = jobFileHint(); updJobWarn(); changed(); if (floors) renderFloors(); return; }
@@ -1226,6 +1256,7 @@ el('tab-job').addEventListener('input', function(e){
 });
 el('tab-job').addEventListener('change', function(e){
   var t = e.target;
+  if (t.hasAttribute('data-tt')){ if (t.tagName === 'SELECT') typeEdit(t); return; }
   if (t.hasAttribute('data-scronly')){   // Privacy screens only: no railing, each unit is just its screens → the Privacy Screens sheet
     header.scrOnly = t.checked; if (t.checked){ header.fence = false; if (!header.scrT) header.scrT = 'Glass'; if (!header.scrMount) header.scrMount = 'RW'; if (scrMounted()) header.B7 = header.scrMount; }
     renderHeader(); renderRuns(); changed(); return;
@@ -1250,7 +1281,7 @@ el('tab-job').addEventListener('change', function(e){
     else { o.hidden = true; header.B6 = t.value; }
     return changed();
   }
-  var c = t.getAttribute('data-cell'); if (c && t.tagName === 'SELECT'){ header[c] = t.value; changed(); if ((c === 'fMeas' || c === 'fGateMeas') && el('fPostHint')){ el('fPostHint').textContent = fPostHintTxt(); var gd6 = el('h_fH6'); if (gd6) gd6.placeholder = fStdDef('fH6'); } if (c === 'B8' && el('glassCard')) el('glassCard').hidden = !isGlassRail(t.value); if (/^D[789]$/.test(c) && el('chanSum')){ var nc = [7,8,9].filter(function(r){ return String(header['D' + r] || '') !== ''; }).length; el('chanSum').textContent = nc ? nc + ' added' : 'None'; } if (/^D[789]$/.test(c) && el('glassBot')) el('glassBot').hidden = ![7,8,9].some(function(r){ return String(header['D' + r] || '') !== ''; }); }
+  var c = t.getAttribute('data-cell'); if (c && t.tagName === 'SELECT'){ header[c] = t.value; changed(); if ((c === 'fMeas' || c === 'fGateMeas') && el('fPostHint')){ el('fPostHint').textContent = fPostHintTxt(); var gd6 = el('h_fH6'); if (gd6) gd6.placeholder = fStdDef('fH6'); } if (c === 'B8' && el('glassCard')) el('glassCard').hidden = !anyGlassRail(); if (/^D[789]$/.test(c) && el('chanSum')){ var nc = [7,8,9].filter(function(r){ return String(header['D' + r] || '') !== ''; }).length; el('chanSum').textContent = nc ? nc + ' added' : 'None'; } if (/^D[789]$/.test(c) && el('glassBot')) el('glassBot').hidden = ![7,8,9].some(function(r){ return String(header['D' + r] || '') !== ''; }); }
 });
 el('tab-job').addEventListener('click', function(e){
   if (e.target.closest('[data-act="std"]')){
@@ -1357,8 +1388,8 @@ function pieceAdj(run, mount, so){
   var a = fl > 0 ? -fl - 2 : chDed(run.l, m, g, run.al), b = fr > 0 ? -fr - 2 : chDed(run.r, m, g, run.ar);
   return { v: (a === null ? 0 : a) + (b === null ? 0 : b), guess: a === null || b === null };
 }
-function chanInfo(W, run){
-  var I = railMax[String(header.B8 || '')] || 46, mid = (parseInt(run.mid, 10) || 0) + (run._tm > 0 ? run._tm : 0);
+function chanInfo(W, run, rail){
+  var I = railMax[String(rail != null ? rail : railOfRun(run))] || 46, mid = (parseInt(run.mid, 10) || 0) + (run._tm > 0 ? run._tm : 0);
   var V = Math.max(0, Math.max(0, Math.ceil((W - I) / (I + 2) - 1e-9)) + mid), P = V + 1;
   return { n: P, each: Math.round((W - 2 * V) / P * 16) / 16 };
 }
@@ -1371,7 +1402,7 @@ var TOWER_TOL = 6;
 function towerKey(u){ var m = String(u.unit == null ? '' : u.unit).trim().match(/^(\d+)(\d\d)([A-Za-z]*)$/); return m ? m[2] + m[3].toUpperCase() : null; }
 function natMids(u, run){
   var st = unitSetup(u), L = parseLen(String(run.len == null ? '' : run.len)); if (!(L > 0)) return null;
-  var I = railMax[String(header.B8 || '')] || 46, W = L + pieceAdj(run, st.mount, st.standoff).v;
+  var I = railMax[String(st.rail || '')] || 46, W = L + pieceAdj(run, st.mount, st.standoff).v;
   return Math.max(0, Math.ceil((W - I) / (I + 2) - 1e-9)) + (parseInt(run.mid, 10) || 0);
 }
 function towerMatch(){
@@ -1510,7 +1541,7 @@ function resplitUnit(u){
     if (!ok) return unlinkSplit(u, id);
     var pcs = js.map(function(j){ return u.secs[j]; }), res = splitLens(pcs, r._sp.total, u), cj = customJoints(pcs[0]._sp);
     if (cj){ var cut = [0].concat(cj, [r._sp.total]); res.lens = cut.slice(1).map(function(x, k){ return x - cut[k]; }); res.offs = res.lens.map(function(L){ return n * L - r._sp.total; }); res.W = null; }
-    var st = unitSetup(u), ch = pcs.map(function(p, k){ return chanInfo(res.W != null ? res.W : res.lens[k] + pieceAdj(p, st.mount, st.standoff).v, p); }), match = ch.every(function(c){ return c.n === ch[0].n && c.each === ch[0].each; });
+    var st = unitSetup(u), ch = pcs.map(function(p, k){ return chanInfo(res.W != null ? res.W : res.lens[k] + pieceAdj(p, st.mount, st.standoff).v, p, st.rail); }), match = ch.every(function(c){ return c.n === ch[0].n && c.each === ch[0].each; });
     var zsp = parseZones(pcs[0]._sp.np), at0 = 0;
     if (zsp.length) pcs.forEach(function(p, k){ var a0 = at0, a1 = at0 + res.lens[k]; at0 = a1;
       delete p.npz; p.np = fmtZones(zsp.filter(function(z){ return z.b > a0 && z.a < a1; }).map(function(z){ return { a: Math.round((Math.max(z.a, a0) - a0) * 16) / 16, b: Math.round((Math.min(z.b, a1) - a0) * 16) / 16 }; })); p._npSplit = true; });
@@ -1878,16 +1909,33 @@ function nextJobHeader(h, d){
 function jobFile(){ return String(header.B4 || '').trim().replace(/[\\\/:*?"<>|]+/g, '-') || '[Job name]'; }
 function endLabel(o, m){ var d = endDesc[(m == null ? (header.B7 || '') : m) + '|' + o] || endDesc['*|' + o]; return d ? o + ' – ' + d : o; }
 // ---------- per-unit setup: mount, post/block height, standoff; units with the same setup share a cut sheet ----------
+// A job can carry extra railing types (header.types: id, label, mount, rail, so, post, block), e.g. "Inside picket" and
+// "Fascia glass" beside the job's own setting. A unit picks one with u.type; blank type boxes use the job's number when the
+// type has the job's mount. Units of one type save together on their own cut sheet.
+function hasVal(v){ return String(v == null ? '' : v).trim() !== ''; }
+function jobTypes(){ return (header && Array.isArray(header.types)) ? header.types : []; }
+function unitType(u){ var ts = jobTypes(); if (!u || !u.type) return null; for (var i = 0; i < ts.length; i++) if (ts[i].id === u.type) return ts[i]; return null; }
+function mainTypeLabel(){ return String(header._mainLabel || '').trim() || 'Job setting'; }
 function unitSetup(u){
-  var m = (u.mountDiff && MOUNTS.indexOf(u.mount) >= 0) ? u.mount : String(header.B7 || '');
-  var so = m === 'Top' ? '' : ((u.mountDiff && String(u.standoff == null ? '' : u.standoff).trim() !== '') ? u.standoff : header.B11);
-  return { mount: m, post: u.custom ? u.post : header.B12, block: u.custom ? u.block : header.B13, standoff: so };
+  var t = unitType(u), jm = String(header.B7 || '');
+  var tm = t && MOUNTS.indexOf(t.mount) >= 0 ? t.mount : jm, same = !t || tm === jm;
+  var tso = t && hasVal(t.so) ? t.so : (same ? header.B11 : ''), tpost = t && hasVal(t.post) ? t.post : (same ? header.B12 : ''), tblock = t && hasVal(t.block) ? t.block : (same ? header.B13 : '');
+  var m = (u.mountDiff && MOUNTS.indexOf(u.mount) >= 0) ? u.mount : tm;
+  var so = m === 'Top' ? '' : ((u.mountDiff && hasVal(u.standoff)) ? u.standoff : tso);
+  return { mount: m, post: u.custom ? u.post : tpost, block: u.custom ? u.block : tblock, standoff: so, rail: t && hasVal(t.rail) ? t.rail : String(header.B8 || ''), type: t ? t.id : '', tlabel: t ? String(t.label || '') : '' };
+}
+// the rail type a section is cut for: its unit's type, else the job's
+function railOfRun(run){
+  if (run && run._u != null && units[run._u]) return unitSetup(units[run._u]).rail;
+  for (var i = 0; run && i < units.length; i++) if (units[i].secs && units[i].secs.indexOf(run) >= 0) return unitSetup(units[i]).rail;
+  return String(header.B8 || '');
 }
 function nkey(v){ var p = parseLen(String(v == null ? '' : v)); return (p === null || isNaN(p)) ? '?' : String(Math.round(p * 1e4) / 1e4); }
-function setupKey(s){ return s.mount + '|' + nkey(s.post) + '|' + nkey(s.block) + '|' + (s.mount === 'Top' ? '0' : nkey(s.standoff)); }
+function setupKey(s){ return s.mount + '|' + nkey(s.post) + '|' + nkey(s.block) + '|' + (s.mount === 'Top' ? '0' : nkey(s.standoff)) + '|' + String(s.rail == null ? (header.B8 || '') : s.rail); }
 function inches(v){ var p = parseLen(String(v == null ? '' : v)); return (p === null || isNaN(p)) ? '?' : fmtFrac(p).replace(/^≈ /, '').replace(/"$/, ''); }
 function sheetName(s){
   var m = unitSetup({}), parts = [];
+  if (s.type){ if (s.tlabel) parts.push(s.tlabel.replace(/[\\\/:*?"<>|]+/g, '-')); m = unitSetup({ type: s.type }); }   // a typed unit is named after its type; anything else different is added on
   if (s.mount && s.mount !== m.mount) parts.push(s.mount);
   if (nkey(s.post) !== nkey(m.post)) parts.push(inches(s.post) + ' in posts');
   else if (nkey(s.block) !== nkey(m.block)) parts.push(inches(s.block) + ' in blocks');
@@ -1962,8 +2010,11 @@ function unitHtml(u, i){
   var mountBox = u.mountDiff ? '<div class="custbox"><div class="fld"><div class="lbl" id="u' + i + '_mlbl">Mount for this unit</div><div class="chips" role="group" aria-labelledby="u' + i + '_mlbl" style="--n:' + others.length + '">' +
       others.map(function(m){ return '<button type="button" class="chip" data-umount="' + m + '" aria-pressed="' + (um === m) + '"><span class="mdot" style="background:' + MOUNT_COLOR[m] + '"></span>' + m + '</button>'; }).join('') + '</div></div>' +
       (um && um !== 'Top' ? '<div class="g2" data-fracslot>' + numField('u' + i + '_so', 'Standoff (in)', u.standoff, { ph: isNum(header.B11) ? 'Blank = job’s ' + inches(header.B11) : (um === 'Fascia' ? 'Std 1 1/2' : 'Inside varies'), attrs: ' data-ufield="standoff"' }) + '<div></div></div>' : '') + '</div>' : '';
-  var note = (u.custom || u.mountDiff) ? '<div class="custnote"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span id="u' + i + '_note">' + esc(noteText(u)) + '</span></div>' : '';
-  return '<div class="unit" data-u="' + i + '"' + (um ? ' data-mount="' + um + '"' : '') + '><div class="uhead"><div class="ucol">' +
+  var typeBox = jobTypes().length ? '<div class="typebox"><div class="lbl" id="u' + i + '_tlbl">Railing</div><div class="chips" role="group" aria-labelledby="u' + i + '_tlbl" style="--n:' + (jobTypes().length + 1) + '">' +
+      [{ id: '', label: mainTypeLabel() }].concat(jobTypes()).map(function(t){ var tmn = t.id ? (MOUNTS.indexOf(t.mount) >= 0 ? t.mount : jm) : jm; return '<button type="button" class="chip" data-utype="' + esc(t.id) + '" aria-pressed="' + (String(u.type || '') === t.id && (t.id === '' || !!unitType(u))) + '">' + (MOUNT_COLOR[tmn] ? '<span class="mdot" style="background:' + MOUNT_COLOR[tmn] + '"></span>' : '') + esc(t.label) + '</button>'; }).join('') + '</div></div>' : '';
+  var cm = unitSetup(u).mount, cardMount = cm && cm !== jm && MOUNTS.indexOf(cm) >= 0 ? cm : '';
+  var note = (u.custom || u.mountDiff || unitType(u)) ? '<div class="custnote"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span id="u' + i + '_note">' + esc(noteText(u)) + '</span></div>' : '';
+  return '<div class="unit" data-u="' + i + '"' + (cardMount ? ' data-mount="' + cardMount + '"' : '') + '><div class="uhead"><div class="ucol">' +
       '<input class="unum" id="u' + i + '_num" data-ufield="unit" type="text" autocomplete="off" aria-label="Unit number" placeholder="Unit #" value="' + esc(u.unit) + '">' +
       '<div class="dupwarn" id="u' + i + '_dup"' + (dupUnit(u) ? '' : ' hidden') + '>' + (dupUnit(u) ? esc(u.unit) + ' is already used' : '') + '</div></div>' +
     '<div class="uinfo"><div class="eyebrow">Unit</div><div class="usum" id="u' + i + '_sum">' + esc(unitSum(u)) + '</div></div>' +
@@ -1979,7 +2030,7 @@ function unitHtml(u, i){
     (u.custom ? '<div class="custbox"><div class="g2" data-fracslot>' +
       numField('u' + i + '_post', 'Post height (in)', u.post, { need: true, ph: 'This unit only', attrs: ' data-ufield="post"' }) +
       numField('u' + i + '_block', 'Block height (in)', u.block, { need: true, ph: 'This unit only', attrs: ' data-ufield="block"' }) + '</div></div>' : '') +
-    mountBox + note + (u.screen && !scrMounted() ? screenBox(u, i) : '') +
+    typeBox + mountBox + note + (u.screen && !scrMounted() ? screenBox(u, i) : '') +
     (u._dr ? drawHtml(u, i) : '') +
     (u._layout ? '<div class="layout' + (u._full ? ' full' : '') + '" id="u' + i + '_lay">' + layoutSvg(u) + '</div>' : '') +
     u.secs.map(function(run, j){ return secHtml(u, i, run, j); }).join('') +
@@ -2765,6 +2816,8 @@ el('units').addEventListener('click', function(e){
   if (qe){ var qs = qe.closest('.fld').querySelector('select'); if (qs){ qs.value = qe.getAttribute('data-qend'); qs.dispatchEvent(new Event('change', { bubbles: true })); var again = document.getElementById(qs.id); if (again) syncQuick(again); } return; }
   var se = e.target.closest('[data-scrend]');
   if (se){ var ps = at(se); if (!ps) return; var kk = se.getAttribute('data-scrend').split('|'); ps.u.screens[+kk[0]][kk[1]] = se.getAttribute('data-val'); renderRuns(); changed(); return; }
+  var tb = e.target.closest('[data-utype]');
+  if (tb){ var pt = at(tb); if (!pt) return; pt.u.type = tb.getAttribute('data-utype'); if (!pt.u.type) delete pt.u.type; renderRuns(); changed(); return; }
   var mb = e.target.closest('[data-umount]');
   if (mb){ var pm = at(mb); if (!pm) return; var v = mb.getAttribute('data-umount'); pm.u.mount = pm.u.mount === v ? '' : v; renderRuns(); changed(); return; }
   var b = e.target.closest('[data-act]'); if (!b) return;
@@ -3187,7 +3240,7 @@ function saveAllNext(){
 function saveNow(){
   clearMsg();
   units.forEach(resplitUnit);
-  var errs = [], seenU = {}, groups = {}, mainKey = setupKey(unitSetup({}));
+  var errs = [], seenU = {}, groups = {}, mainKey = setupKey(unitSetup({})), setupSkipped = [];
   if (!String(header.B4 || '').trim()) errs.push('Enter the job name (it becomes the file name)');
   else if (header._kind && !String(header._floor || '').trim()) errs.push(header._kind === 'th' ? 'Enter the building number (Job Info)' : 'Enter the floor number (Job Info)');
   else if (floors && floors.some(function(f, k){ return k !== curFloor && String(f.header.B4 || '').trim().toLowerCase() === String(header.B4).trim().toLowerCase(); })) errs.push('Another floor tab already has the name “' + String(header.B4).trim() + '”. Give this floor its own name so it doesn’t replace that one in Drive');
@@ -3195,6 +3248,8 @@ function saveNow(){
   (isFence() || isScrOnly() ? [] : units).forEach(function(u, ui){
     var filled = u.secs.filter(function(r){ return RUN_COLS.some(function(c){ return c.key !== 'tag' && String(r[c.key] == null ? '' : r[c.key]).trim() !== ''; }); });
     if (!filled.length) return;
+    // set up from the drawings (end codes only) but nothing measured yet: it stays off the sheets until it is
+    if (header._setup && !u.secs.some(function(r){ return hasVal(r.len); })){ setupSkipped.push(String(u.unit).trim()); return; }
     var un = String(u.unit).trim();
     if (!un) errs.push('Unit ' + (ui + 1) + ' on the list needs a unit number');
     else if (seenU[un]) errs.push('Unit ' + un + ' is entered twice');
@@ -3211,8 +3266,8 @@ function saveNow(){
     var s = unitSetup(u), who = 'Unit ' + (un || '?');
     if (u.mountDiff && MOUNTS.indexOf(u.mount) < 0) errs.push(who + ': pick its mount');
     if (u.custom){ if (!isNum(u.post) || !isNum(u.block)) errs.push(who + ' needs its own post and block height'); }
-    else { if (!isNum(header.B12)) errs.push('Enter the post height (Job Info)'); if (!isNum(header.B13)) errs.push('Enter the block height (Job Info)'); }
-    if (s.mount !== 'Top' && !isNum(s.standoff)) errs.push(u.mountDiff && s.mount !== String(header.B7 || '') && !isNum(header.B11) ? who + ' needs a standoff' : 'Enter the standoff (Job Info)');
+    else { var tfor = s.tlabel ? ' for ' + s.tlabel : ''; if (!isNum(s.post)) errs.push('Enter the post height' + tfor + ' (Job Info)'); if (!isNum(s.block)) errs.push('Enter the block height' + tfor + ' (Job Info)'); }
+    if (s.mount !== 'Top' && !isNum(s.standoff)) errs.push(s.tlabel && !u.mountDiff ? 'Enter the standoff for ' + s.tlabel + ' (Job Info)' : u.mountDiff && s.mount !== String(header.B7 || '') && !isNum(header.B11) ? who + ' needs a standoff' : 'Enter the standoff (Job Info)');
     var k = setupKey(s);
     if (!groups[k]) groups[k] = { setup: s, rows: [], units: 0 };
     groups[k].rows = groups[k].rows.concat(rows); groups[k].units++;
@@ -3224,7 +3279,7 @@ function saveNow(){
     return pa - pb || (a < b ? -1 : 1);
   }).map(function(k){
     var g = groups[k], s = g.setup;
-    return { name: k === mainKey ? mainFileName() : sheetName(s), main: k === mainKey, hdr: Object.assign({}, header, { B7: s.mount, B9: s.mount === 'Top' ? '' : header.B9, B11: s.mount === 'Top' ? 0 : s.standoff, B12: s.post, B13: s.block }), rows: g.rows, units: g.units };
+    return { name: k === mainKey ? mainFileName() : sheetName(s), main: k === mainKey, hdr: Object.assign({}, header, { B7: s.mount, B8: s.rail, B9: s.mount === 'Top' ? '' : header.B9, B11: s.mount === 'Top' ? 0 : s.standoff, B12: s.post, B13: s.block }), rows: g.rows, units: g.units };
   });
   if (isFence()) sheets = fenceSheets(errs);
   var rw = [], ww = [];
@@ -3304,7 +3359,7 @@ function saveNow(){
       el('draftPill').hidden = true;
       saveLast();
       if (!queued.length && savedDownload) msg('Downloaded to this computer: ' + done.join(' · ') + '. (The preview saves here instead of Drive; the tablets still save to Drive.)', true);
-      else if (!queued.length) msgLinks('Saved to the Rail Measure Sheets folder in Drive: ' + done.join(' · ') + '.', [['Open folder', CUT_FOLDER_URL]], true);
+      else if (!queued.length) msgLinks('Saved to the Rail Measure Sheets folder in Drive: ' + done.join(' · ') + '.' + (setupSkipped.length ? ' Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. Save again once they are.' : ''), [['Open folder', CUT_FOLDER_URL]], true);
       else msg((done.length ? 'Saved to Drive: ' + done.join(' · ') + '. ' : '') + 'No signal right now, so ' + queued.join(' · ') + (queued.length === 1 ? ' is' : ' are') + ' saved on this tablet and will go to Drive by itself once you’re on a hotspot or Wi-Fi. Keep the app open, or open it again when you have signal.', true);
       var nf = document.createElement('div'); nf.style.marginTop = '10px';
       nf.innerHTML = '<button type="button" class="btn pri" id="nextFloorGo">Start next ' + nextWord() + ' · same setup ›</button>';
@@ -4867,50 +4922,87 @@ el('radius').addEventListener('click', function(e){
 // One entry per cut sheet (a cut sheet has one rail type). secs = [left end, right end] per section, left to right as you stand
 // on the deck looking out. mount on a unit = "Different mount" for that unit. radius: true = a Measure Radius Decks list.
 var SETUP_GAP = 'Recessed, wall to wall. If the gap between railing and wall would be over 4", make it three sections: E–ECO, EC–EC, ECO–E, short ends Non-Sub.';
+var SETUP_RET = ' Check: confirm the short return is there.';
+// Andmar Building B, levels 3 to 6: the same 14 decks on every floor (sheets A2.3 to A2.6). n = floor number.
+function andmarTypical(n){
+  var seg = [['FA', 'FA'], ['FA', 'FA'], ['FA', 'FA'], ['FA', 'FA']];
+  var radHint = ' The corner is short straight pieces, FA to FA, about 3\' each. Four are set up from the drawing: add or delete sections to match what is built. Each FA needs its angle.';
+  return [
+    { u: n + '01', hint: 'NW corner deck: west side, then north side.', secs: [['E', 'F'], ['F', 'E']] },
+    { u: n + '02', hint: SETUP_GAP, secs: [['E', 'E']] },
+    { u: n + '03', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
+    { u: n + '04', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
+    { u: n + '05', hint: SETUP_GAP, secs: [['E', 'E']] },
+    { u: n + '06', t: 'gl', hint: 'North deck: west return, front, east return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
+    { u: n + '07', t: 'gl', hint: 'NE corner deck: short west return, north side, the corner pieces, east side, short south return.' + radHint, secs: [['E', 'F'], ['F', 'FA']].concat(seg, [['FA', 'F'], ['F', 'E']]) },
+    { u: n + '08', t: 'gl', hint: 'SE corner deck: east side from the stair wall, the corner pieces, south side, short return to the wall.' + radHint, secs: [['E', 'FA']].concat(seg, [['FA', 'F'], ['F', 'E']]) },
+    { u: n + '09', t: 'gl', hint: 'South deck: short east return, then the front to the ' + n + '10 wall.' + SETUP_RET, secs: [['E', 'F'], ['F', 'E']] },
+    { u: n + '10', hint: SETUP_GAP, secs: [['E', 'E']] },
+    { u: n + '11', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
+    { u: n + '12', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
+    { u: n + '13', hint: SETUP_GAP, secs: [['E', 'E']] },
+    { u: n + '14', hint: 'SW corner deck: south side, then west side.', secs: [['E', 'F'], ['F', 'E']] }
+  ];
+}
+var SETUP_POD = 'Podium patio (green on the drawing): the front runs from privacy screen to privacy screen (magenta on the drawing).';
 var SETUPS = [
-  { id: 'andmar-b-l3-picket', name: 'Andmar Building B Picket', floor: '3', kind: 'apt', label: 'Andmar Building B · 3rd Floor · Picket', mount: 'Fascia', rail: '', sheet: 'A2.3',
-    units: [
-      { u: '301', hint: 'NW corner deck: west side, then north side.', secs: [['E', 'F'], ['F', 'E']] },
-      { u: '302', hint: SETUP_GAP, secs: [['E', 'E']] },
-      { u: '303', mount: 'Inside', hint: SETUP_GAP, secs: [['E', 'E']] },
-      { u: '304', mount: 'Inside', hint: SETUP_GAP, secs: [['E', 'E']] },
-      { u: '305', hint: SETUP_GAP, secs: [['E', 'E']] },
-      { u: '310', hint: SETUP_GAP, secs: [['E', 'E']] },
-      { u: '311', mount: 'Inside', hint: SETUP_GAP, secs: [['E', 'E']] },
-      { u: '312', mount: 'Inside', hint: SETUP_GAP, secs: [['E', 'E']] },
-      { u: '313', hint: SETUP_GAP, secs: [['E', 'E']] },
-      { u: '314', hint: 'SW corner deck: south side, then west side.', secs: [['E', 'F'], ['F', 'E']] }
-    ] },
-  { id: 'andmar-b-l3-glass', name: 'Andmar Building B Glass', floor: '3', kind: 'apt', label: 'Andmar Building B · 3rd Floor · Glass', mount: 'Fascia', rail: 'Glass', sheet: 'A2.3',
-    units: [
-      { u: '306', hint: 'North deck: west return, front, east return. Check: the drawing is unclear on the returns, confirm there is one each side.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
-      { u: '309', hint: 'South deck: east return, then front to the 310 wall. Check: the east return is only about 23" on the drawing, confirm it is there.', secs: [['E', 'F'], ['F', 'E']] }
-    ] },
-  { id: 'andmar-b-l3-radius', radius: true, name: 'Andmar Building B 3rd Floor', label: 'Andmar Building B · 3rd Floor · Radius decks', mount: 'Fascia', sheet: 'A2.3',
-    decks: [
-      { u: '307', notes: 'NE radius deck, glass. Drawing also shows short returns at each end, about 19" (west) and 27" (south).' },
-      { u: '308', notes: 'SE radius deck, glass, from the stair wall around to the south. Drawing also shows a short return, about 19", at the south end.' }
+  { id: 'andmar-b', label: 'Andmar Building B', name: 'Andmar Building B', kind: 'apt', mount: 'Fascia', rail: '', mainLabel: 'Fascia picket',
+    types: [{ id: 'in', label: 'Inside picket', mount: 'Inside', rail: '' }, { id: 'gl', label: 'Fascia glass', mount: 'Fascia', rail: 'Glass' }],
+    floors: [
+      { floor: '2', sheet: 'A2.2', types: [{ id: 'pod', label: 'Podium', mount: '', rail: '' }], units: [
+        { u: '201', t: 'pod', hint: 'Podium patio (green on the drawing), west end: west side (about 236"), a short jog (about 51"), west side again (about 155"), then the front to the privacy screen. Check: pick the corner codes on site.', secs: [['E', ''], ['', ''], ['', ''], ['', 'CJ']] },
+        { u: '202', t: 'pod', hint: SETUP_POD, secs: [['CJO', 'CJ']] },
+        { u: '203', t: 'pod', hint: SETUP_POD, secs: [['CJO', 'CJ']] },
+        { u: '204', t: 'pod', hint: SETUP_POD, secs: [['CJO', 'CJ']] },
+        { u: '205', t: 'pod', hint: SETUP_POD, secs: [['CJO', 'CJ']] },
+        { u: '206', t: 'pod', hint: SETUP_POD, secs: [['CJO', 'CJ']] },
+        { u: '207', t: 'pod', hint: 'Podium patio (green on the drawing), east end: the front from the privacy screen, east side (about 168"), a short jog (about 33"), east side again (about 238"). Check: pick the corner codes on site.', secs: [['CJO', ''], ['', ''], ['', ''], ['', 'E']] },
+        { u: '208', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
+        { u: '209', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
+        { u: '210', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
+        { u: '211', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
+        { u: '212', hint: 'SW corner deck: south side, then west side.', secs: [['E', 'F'], ['F', 'E']] }
+      ] },
+      { floor: '3', sheet: 'A2.3', units: andmarTypical('3') },
+      { floor: '4', sheet: 'A2.4', units: andmarTypical('4') },
+      { floor: '5', sheet: 'A2.5', units: andmarTypical('5') },
+      { floor: '6', sheet: 'A2.6', units: andmarTypical('6') }
     ] }
 ];
 function setupById(id){ return SETUPS.filter(function(s){ return s.id === id; })[0] || null; }
-function setupSecCount(s){ return (s.units || []).reduce(function(n, u){ return n + u.secs.length; }, 0); }
+function setupFloors(s){ return s.floors || [{ floor: s.floor || '', units: s.units || [] }]; }
 function setupInfo(s){
   if (s.radius) return s.decks.length + ' radius deck' + (s.decks.length === 1 ? '' : 's') + ' · units filled in from the drawings';
-  return s.units.length + ' units · ' + setupSecCount(s) + ' sections · end codes filled in from the drawings';
+  var fl = setupFloors(s), nu = 0, ns = 0; fl.forEach(function(f){ nu += f.units.length; f.units.forEach(function(u){ ns += u.secs.length; }); });
+  return (fl.length > 1 ? fl.length + ' floors · ' : '') + nu + ' units · ' + ns + ' sections · end codes, mount and rail type filled in from the drawings';
 }
-// the job as the regular measure flow expects it: header + units, measurements blank
-function setupRestore(s){
-  var fl = fmtFloor(s.kind || '', s.floor || '');
-  var h = { _name: s.name, _floor: fl, _kind: s.kind || '', _setup: s.id, B7: s.mount || '' };
-  h.B4 = joinJob(h); if (s.rail) h.B8 = s.rail;
-  var us = s.units.map(function(x){
+// the job as the regular measure flow expects it: one tab per floor, each with its header and units, measurements blank
+function setupFloor(s, f){
+  var h = { _name: s.name, _floor: fmtFloor(s.kind || '', f.floor || ''), _kind: s.kind || '', _setup: s.id, B7: s.mount || '' };
+  h.B4 = joinJob(h); if (s.rail) h.B8 = s.rail; if (s.mainLabel) h._mainLabel = s.mainLabel;
+  var ts = (s.types || []).concat(f.types || []);
+  if (ts.length) h.types = ts.map(function(t){ return { id: t.id, label: t.label, mount: t.mount || '', rail: t.rail || '', so: '', post: '', block: '' }; });
+  var us = f.units.map(function(x){
     var u = blankUnit(x.u);
     u.secs = x.secs.map(function(c){ var r = blankRun(); r.l = c[0] || ''; r.r = c[1] || ''; return r; });
+    if (x.t) u.type = x.t;
     if (x.mount && x.mount !== s.mount){ u.mountDiff = true; u.mount = x.mount; u.standoff = ''; }
     if (x.hint) u._hint = x.hint;
     return u;
   });
-  return { header: h, units: us, quiet: true, tab: 'job' };
+  return { header: h, units: us };
+}
+function setupRestore(s){
+  var fl = setupFloors(s).map(function(f){ return setupFloor(s, f); });
+  return { header: fl[0].header, units: fl[0].units, floors: fl.length > 1 ? fl : null, cur: 0, quiet: true, tab: 'job' };
+}
+// the other floor tabs get the same blank template boxes as the one that just opened
+function setupFillFloors(id, tries){
+  if (el('app').hidden || !floors){ if ((tries || 0) < 40) setTimeout(function(){ setupFillFloors(id, (tries || 0) + 1); }, 100); return; }
+  if (header._setup !== id) return;
+  var skip = { B4: 1, _name: 1, _floor: 1, _kind: 1, _setup: 1, _mainLabel: 1, types: 1, B7: 1, B8: 1 };
+  floors.forEach(function(f, k){ if (k === curFloor) return; Object.keys(header).forEach(function(c){ if (!skip[c] && !(c in f.header)) f.header[c] = header[c]; }); });
+  renderFloors();
 }
 function draftSetupId(d){
   if (!d) return '';
@@ -4925,8 +5017,9 @@ function openSetup(s){
   // tapping the card again goes back into the same job with everything already measured
   if (d && draftSetupId(d) === s.id){ d.quiet = true; d.tab = 'units'; return startNew(d); }
   var go = function(){
-    startNew(setupRestore(s));
-    setTimeout(function(){ msg(s.label + ': ' + s.units.length + ' units set up from the drawings. Fill in Job Info, then measure. Every end code can still be changed.', true); }, 700);
+    startNew(setupRestore(s)); setupFillFloors(s.id);
+    var nf = setupFloors(s).length;
+    setTimeout(function(){ msg(s.label + ' is set up from the drawings' + (nf > 1 ? ', one tab per floor along the bottom' : '') + '. Fill in Job Info once, then measure. Units run in order around the building, each already set to its railing. Every end code can still be changed.', true); }, 700);
   };
   if (d) return ask('Open ' + s.label + '? This replaces the unsaved draft on this tablet.', 'Open it', function(){ try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {} go(); }, 'Not now');
   go();
@@ -4989,9 +5082,20 @@ function renderFloors(){
     '<button type="button" class="ftab add" data-floor="add">+ Next ' + nextWord() + '</button>';
   var on = fb.querySelector('.ftab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+var SHARE_CELLS = ['B6', 'B8', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15', 'B16', 'B17', 'D7', 'E7', 'D8', 'E8', 'D9', 'E9', 'measBy', 'inputBy', 'scrH', 'scrD', 'scrT'];
+function shareJobInfo(){
+  if (!floors || !header._setup) return;
+  floors.forEach(function(f, k){
+    if (k === curFloor || !f.header || f.header._setup !== header._setup) return;
+    var h = f.header, got = false;
+    SHARE_CELLS.forEach(function(c){ if (hasVal(header[c]) && !hasVal(h[c])){ h[c] = header[c]; got = true; } });
+    jobTypes().forEach(function(t){ var o = (h.types || []).filter(function(x){ return x.id === t.id; })[0]; if (!o) return; ['rail', 'so', 'post', 'block'].forEach(function(key){ if (hasVal(t[key]) && !hasVal(o[key])){ o[key] = t[key]; got = true; } }); });
+    if (got && f.saved) f.saved = false;
+  });
+}
 function switchFloor(k){
   if (!floors || !floors[k]) return;
-  syncFloor(); curFloor = k; header = floors[k].header; units = floors[k].units;
+  syncFloor(); shareJobInfo(); curFloor = k; header = floors[k].header; units = floors[k].units;
   try { towerMatch(); } catch (e) {}
   clearMsg(); renderHeader(); renderRuns(); applyMount(); showTab(tab); persist(); renderFloors();
 }
