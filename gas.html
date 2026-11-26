@@ -606,7 +606,7 @@ html[data-theme="dark"] .mdot{filter:brightness(1.7) saturate(1.1)}
     </button>
     <!-- hidden Nov 2026 (Matt): remove "hidden" to bring Measure Radius Decks back -->
     <button type="button" class="toolbtn" id="radiusOpen" hidden>
-      <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h6a9 9 0 0 0 9-9V5h3"/></svg></span>
+      <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h10a7 7 0 0 1 7 7v10"/><circle cx="2" cy="4" r="1.2" fill="currentColor"/><circle cx="19" cy="21" r="1.2" fill="currentColor"/></svg></span>
       <span><strong>Measure Radius Decks</strong><span class="s">Unit, E to Radius start, the curve, Radius end to E. One sheet for the whole list.</span></span>
       <span class="chev">›</span>
     </button>
@@ -762,7 +762,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.26-31e7e4';
+var APP_VERSION = '2026.11.26-fb7090';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -5104,7 +5104,7 @@ function renderSetups(){
   list.innerHTML = SETUPS.map(function(s){
     return '<button type="button" class="toolbtn setupbtn" data-setup="' + esc(s.id) + '">' +
       '<span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      (s.radius ? '<path d="M3 19h6a9 9 0 0 0 9-9V5h3"/>' : '<path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5M8 8h4"/>') + '</svg></span>' +
+      (s.radius ? '<path d="M2 4h10a7 7 0 0 1 7 7v10"/><circle cx="2" cy="4" r="1.2" fill="currentColor"/><circle cx="19" cy="21" r="1.2" fill="currentColor"/>' : '<path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5M8 8h4"/>') + '</svg></span>' +
       '<span><strong>' + esc(s.label) + '</strong><span class="s">' + esc(setupInfo(s)) + '</span></span><span class="chev">›</span></button>';
   }).join('');
 }
