@@ -765,7 +765,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.26-c0838c';
+var APP_VERSION = '2026.11.26-e23a4d';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -4955,9 +4955,14 @@ function andmarTypical(n){
 var SETUP_POD = 'Podium patio: the front runs from privacy screen to privacy screen.';
 var SETUP_SCR = ' The privacy screen on the east side of this patio is ticked on this unit: enter its size.';
 var SETUPS = [
-  { id: 'andmar-b', ver: 2, label: 'Andmar Building B', name: 'Andmar Building B', kind: 'apt', mount: 'Fascia', rail: '', mainLabel: 'Fascia picket',
+  { id: 'andmar-b', ver: 3, label: 'Andmar Building B', name: 'Andmar Building B', kind: 'apt', mount: 'Fascia', rail: '', mainLabel: 'Fascia picket',
     types: [{ id: 'in', label: 'Inside picket', mount: 'Inside', rail: '' }, { id: 'gl', label: 'Fascia glass', mount: 'Fascia', rail: 'Glass' }],
     floors: [
+      // top floor first: the crew starts at 6 and works down
+      { floor: '6', sheet: 'A2.6', units: andmarTypical('6') },
+      { floor: '5', sheet: 'A2.5', units: andmarTypical('5') },
+      { floor: '4', sheet: 'A2.4', units: andmarTypical('4') },
+      { floor: '3', sheet: 'A2.3', units: andmarTypical('3') },
       { floor: '2', sheet: 'A2.2', types: [{ id: 'ig', label: 'Inside glass', mount: 'Inside', rail: 'Glass' }], units: [
         { u: '201', t: 'ig', screen: true, hint: 'Podium patio, west end: west side (about 236"), a short jog (about 51"), west side again (about 155"), the corner, then the front to the privacy screen. Check: pick the two codes at the jog on site.' + SETUP_SCR, secs: [['E', ''], ['', ''], ['', 'IC'], ['ICO', 'CJ']] },
         { u: '202', t: 'ig', screen: true, hint: SETUP_POD + SETUP_SCR, secs: [['CJO', 'CJ']] },
@@ -4971,11 +4976,7 @@ var SETUPS = [
         { u: '210', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
         { u: '211', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
         { u: '212', hint: 'SW corner deck: south side, then west side.', secs: [['E', 'F'], ['F', 'E']] }
-      ] },
-      { floor: '3', sheet: 'A2.3', units: andmarTypical('3') },
-      { floor: '4', sheet: 'A2.4', units: andmarTypical('4') },
-      { floor: '5', sheet: 'A2.5', units: andmarTypical('5') },
-      { floor: '6', sheet: 'A2.6', units: andmarTypical('6') }
+      ] }
     ] }
 ];
 function setupById(id){ return SETUPS.filter(function(s){ return s.id === id; })[0] || null; }
@@ -5028,6 +5029,19 @@ function setupRefresh(d, s){
   });
   return n;
 }
+function draftMeasured(d){
+  var parts = (d.floors && d.floors.length ? d.floors.map(function(f, k){ return k === d.cur || !f.header ? d : f; }) : [d]);
+  return parts.some(function(f){ return (f.units || []).some(function(u){ return (u.secs || []).some(function(r){ return String(r.len == null ? '' : r.len).trim() !== ''; }) || (u.screens || []).some(function(x){ return String(x.size || '').trim() !== ''; }); }); });
+}
+function draftSetupVer(d){ var parts = (d.floors && d.floors.length ? d.floors.map(function(f, k){ return k === d.cur || !f.header ? d : f; }) : [d]), v = 1e9; parts.forEach(function(f){ if (f.header && f.header._setup) v = Math.min(v, f.header._sv || 1); }); return v; }
+function setupRestart(d, s){
+  var r = setupRestore(s), keep = d.header || {}, fl = r.floors || [{ header: r.header }];
+  fl.forEach(function(f){
+    Object.keys(keep).forEach(function(c){ if (/^(B6|B8|B9|B1[0-7]|[DE][789]|measBy|inputBy|scrH|scrD|scrT)$/.test(c) && String(keep[c] == null ? '' : keep[c]).trim() !== '') f.header[c] = keep[c]; });
+    (f.header.types || []).forEach(function(t){ var o = (keep.types || []).filter(function(x){ return x.id === t.id; })[0]; if (o) ['so', 'post', 'block'].forEach(function(k){ if (String(o[k] || '').trim()) t[k] = o[k]; }); });
+  });
+  return r;
+}
 function draftSetupId(d){
   if (!d) return '';
   var hs = (d.floors && d.floors.length ? d.floors.map(function(f){ return f && f.header; }) : []).concat([d.header]);
@@ -5039,6 +5053,7 @@ function openSetup(s){
   if (s.radius) return openSetupRadius(s);
   var d = readDraft('new-job');
   // tapping the card again goes back into the same job with everything already measured
+  if (d && draftSetupId(d) === s.id && draftSetupVer(d) < (s.ver || 1) && !draftMeasured(d)){ try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {} startNew(setupRestart(d, s)); setupFillFloors(s.id); setTimeout(function(){ msg(s.label + ' was updated from the drawings. Nothing was measured yet, so it opens fresh with the Job Info you had typed.', true); }, 700); return; }
   if (d && draftSetupId(d) === s.id){ var nr = setupRefresh(d, s); d.quiet = true; d.tab = 'units'; startNew(d); if (nr) setTimeout(function(){ msg(nr + ' floor' + (nr === 1 ? '' : 's') + ' not measured yet took the updated setup from the drawings. Floors with measurements were left as they are.', true); }, 700); return; }
   var go = function(){
     startNew(setupRestore(s)); setupFillFloors(s.id);
