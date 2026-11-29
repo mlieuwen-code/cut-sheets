@@ -846,7 +846,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.29-65ece5';
+var APP_VERSION = '2026.11.29-bc4e91';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -1155,6 +1155,7 @@ function loadData(data, name, isNew, opts, restore){
       header[c] = ov !== '' ? ov : (st && c in st ? fmtFrac(st[c]).replace(/"$/, '') : header[c]);
     });
     READ_ONLY.forEach(function(c){ header[c] = readCell(sheetXml, c); });
+    if (/ - (Not Ready|Missing)\b[^\/]*\.xlsx$/i.test(String(name || ''))) header._missing = true;   // a return visit for units that weren't ready
     if (/ - Privacy Screens\b[^\/]*\.xlsx$/i.test(String(name || ''))){ header.scrOnly = true; header.scrMount = MOUNTS.indexOf(String(header.B7)) >= 0 ? String(header.B7) : 'Top'; }   // a mounted screen job on the regular cut sheet
     var runs = [];
     for (var i = 0; i < MAX_RUNS; i++){
@@ -1929,7 +1930,8 @@ function driveNamesQuick(){
 }
 // the main sheet's file name: an opened sheet (e.g. "Woodbine - 42 in posts.xlsx") keeps its own name until the job name is changed
 function mainFileName(){
-  if (scrMounted()) return jobFile() + ' - Privacy Screens.xlsx';
+  if (scrMounted()) return jobFile() + visitTag() + ' - Privacy Screens.xlsx';
+  if (header._missing) return jobFile() + ' - Missing.xlsx';
   if (!floors && fileName && fileName !== 'new-job' && header._openB4 != null && String(header.B4 || '').trim() === String(header._openB4).trim()) return fileName.replace(/\s*\(\d+\)(?=\.xlsx$)/i, '');
   return jobFile() + '.xlsx';
 }
@@ -1962,7 +1964,9 @@ function floorBox(){
 }
 function kindOf(floor){ floor = String(floor || '').trim(); return !floor ? '' : /\b(bldg|building|block|blk)\b/i.test(floor) ? 'th' : 'apt'; }
 function ensureJobParts(h){ if (h._name == null || (!String(h._name).trim() && !String(h._floor || '').trim() && String(h.B4 || '').trim())){ var p = splitJob(h.B4); h._name = p[0]; h._floor = p[1]; } if (h._kind == null) h._kind = kindOf(h._floor); }
-function jobFileHint(){ return String(header.B4 || '').trim() ? 'Saves as <b>' + esc(jobFile()) + (isScrJob() ? ' - Privacy Screens' : '') + '.xlsx</b>' : ''; }
+function visitTag(){ return header && header._missing ? ' - Missing' : ''; }   // opened from a Not Ready list: this visit saves as "<Job> - Missing"
+function nrName(n){ var b = jobFile() + visitTag(); return n.indexOf(b) === 0 ? jobFile() + ' - Not Ready' + n.slice(b.length) : n.replace(/\.xlsx$/i, ' - Not Ready.xlsx'); }
+function jobFileHint(){ return String(header.B4 || '').trim() ? 'Saves as <b>' + esc(jobFile()) + visitTag() + (isScrJob() ? ' - Privacy Screens' : '') + '.xlsx</b>' : ''; }
 // next floor / next building: bump the number ("4th Floor" -> "5th Floor", "Bldg 12" -> "Bldg 13", "4" -> "5")
 function bumpPart(t, d){
   d = d || 1; t = String(t || '');
@@ -2035,7 +2039,7 @@ function sheetName(s){
   if (nkey(s.post) !== nkey(m.post)) parts.push(inches(s.post) + ' in posts');
   else if (nkey(s.block) !== nkey(m.block)) parts.push(inches(s.block) + ' in blocks');
   if (!parts.length && setupKey(s) !== setupKey(m)) parts.push(inches(s.standoff) + ' in standoff');
-  return jobFile() + (scrMounted() ? ' - Privacy Screens' : '') + (parts.length ? ' - ' + parts.join(' - ') : '') + '.xlsx';
+  return jobFile() + visitTag() + (scrMounted() ? ' - Privacy Screens' : '') + (parts.length ? ' - ' + parts.join(' - ') : '') + '.xlsx';
 }
 function noteText(u){
   if (u.mountDiff && MOUNTS.indexOf(u.mount) < 0) return 'Pick the mount for this unit.';
@@ -3410,13 +3414,16 @@ function saveAllNext(){
 function saveNow(){
   clearMsg();
   units.forEach(resplitUnit);
-  var errs = [], seenU = {}, groups = {}, mainKey = setupKey(unitSetup({})), setupSkipped = [], notReady = [];
+  var errs = [], seenU = {}, groups = {}, mainKey = setupKey(unitSetup({})), setupSkipped = [], notReady = [], nrGroups = {};
   if (!String(header.B4 || '').trim()) errs.push('Enter the job name (it becomes the file name)');
   else if (header._kind && !String(header._floor || '').trim()) errs.push(header._kind === 'th' ? 'Enter the building number (Job Info)' : 'Enter the floor number (Job Info)');
   else if (floors && floors.some(function(f, k){ return k !== curFloor && String(f.header.B4 || '').trim().toLowerCase() === String(header.B4).trim().toLowerCase(); })) errs.push('Another floor tab already has the name “' + String(header.B4).trim() + '”. Give this floor its own name so it doesn’t replace that one in Drive');
   else if (header._prev && String(header.B4).trim().toLowerCase() === String(header._prev).trim().toLowerCase()) errs.push('Change the job name for this floor. “' + header._prev + '” was the last floor, and the same name would replace it in Drive');
   (isFence() || isScrOnly() ? [] : units).forEach(function(u, ui){
-    if (u.notReady){ notReady.push(String(u.unit).trim() || '?'); return; }
+    if (u.notReady){ notReady.push(String(u.unit).trim() || '?');
+      var ns = unitSetup(u), nk = setupKey(ns); if (!nrGroups[nk]) nrGroups[nk] = { setup: ns, rows: [], units: 0 };
+      u.secs.forEach(function(r, j){ var c = JSON.parse(JSON.stringify(r)); c.tag = secLabel(u, j); delete c._lv; if (c.scr === 'Yes') c.cust = 'Yes'; nrGroups[nk].rows.push(c); });
+      nrGroups[nk].units++; return; }
     var filled = u.secs.filter(function(r){ return RUN_COLS.some(function(c){ return c.key !== 'tag' && String(r[c.key] == null ? '' : r[c.key]).trim() !== ''; }); });
     if (!filled.length) return;
     // set up from the drawings (end codes only) but nothing measured yet: it stays off the sheets until it is
@@ -3454,6 +3461,9 @@ function saveNow(){
     return { name: k === mainKey ? mainFileName() : sheetName(s), main: k === mainKey, hdr: Object.assign({}, header, { B7: s.mount, B8: s.rail, B9: s.mount === 'Top' ? '' : header.B9, B11: s.mount === 'Top' ? 0 : s.standoff, B12: s.post, B13: s.block }), rows: g.rows, units: g.units };
   });
   if (isFence()) sheets = fenceSheets(errs);
+  Object.keys(nrGroups).forEach(function(k){ var g = nrGroups[k], s = g.setup, nm = nrName(k === mainKey ? (header._missing ? jobFile() + ' - Missing.xlsx' : jobFile() + '.xlsx') : sheetName(s));
+    sheets.push({ name: nm, nr: true, hdr: Object.assign({}, header, { B7: s.mount, B8: s.rail, B9: s.mount === 'Top' ? '' : header.B9, B11: s.mount === 'Top' ? 0 : s.standoff, B12: s.post, B13: s.block }), rows: g.rows, units: g.units,
+      info: nm + ' (' + g.units + ' unit' + (g.units === 1 ? '' : 's') + ' to come back for)' }); });
   var rw = [], ww = [];
   (isFence() || scrMounted() ? [] : units).forEach(function(u, ui){
     if (!u.screen) return;
@@ -3482,6 +3492,7 @@ function saveNow(){
   sheets.forEach(function(s){ if (s.rows.length > MAX_RUNS) errs.push(s.name + ' has ' + s.rows.length + ' sections; a cut sheet holds ' + MAX_RUNS); });
   sheets.forEach(function(s){
     if (s.make) return;
+    if (s.nr){ s.xml = buildXml(s.hdr, s.rows, []); return; }   // the Not Ready list: whatever is known so far, no checks
     var plan = stepPlan(s.rows, s.hdr);
     if (plan.err) errs.push(s.name + ': ' + plan.err);
     else if (plan.any){ s.rows.forEach(function(r, k){ r.cust = plan.cust[k] ? 'Yes' : (String(r.cust || '') === 'Yes' ? 'Yes' : ''); }); s.steps = plan.cells; }
@@ -3531,7 +3542,7 @@ function saveNow(){
       el('draftPill').hidden = true;
       saveLast();
       if (!queued.length && savedDownload) msg('Downloaded to this computer: ' + done.join(' · ') + '. (The preview saves here instead of Drive; the tablets still save to Drive.)', true);
-      else if (!queued.length) msgLinks('Saved to the Rail Measure Sheets folder in Drive: ' + done.join(' · ') + '.' + (setupSkipped.length ? ' Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. Save again once they are.' : '') + (notReady.length ? ' Not ready for measure, left off: ' + notReady.join(', ') + '.' : ''), [['Open folder', CUT_FOLDER_URL]], true);
+      else if (!queued.length) msgLinks('Saved to the Rail Measure Sheets folder in Drive: ' + done.join(' · ') + '.' + (setupSkipped.length ? ' Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. Save again once they are.' : '') + (notReady.length ? ' Not ready for measure: ' + notReady.join(', ') + '. They are on the Not Ready list in Drive; open it next visit, and that visit saves as “' + jobFile() + ' - Missing”.' : header._missing ? ' Every unit from the Not Ready list is measured, so that list can be deleted from Drive.' : ''), [['Open folder', CUT_FOLDER_URL]], true);
       else msg((done.length ? 'Saved to Drive: ' + done.join(' · ') + '. ' : '') + 'No signal right now, so ' + queued.join(' · ') + (queued.length === 1 ? ' is' : ' are') + ' saved on this tablet and will go to Drive by itself once you’re on a hotspot or Wi-Fi. Keep the app open, or open it again when you have signal.', true);
       var nf = document.createElement('div'); nf.style.marginTop = '10px';
       nf.innerHTML = '<button type="button" class="btn pri" id="nextFloorGo">Start next ' + nextWord() + ' · same setup ›</button>';
