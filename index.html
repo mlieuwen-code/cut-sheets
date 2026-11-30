@@ -553,7 +553,7 @@ html[data-theme="dark"] .tmnote{background:#173d27;color:#bfeccd}html[data-theme
 html[data-theme="dark"] .swipebg{background:#5a2420}
 html[data-theme="dark"] .btn.danger{border-color:#6a2f2a}
 html[data-theme="dark"] .btn:not(.pri){box-shadow:inset 0 0 0 1.5px var(--dash)}
-html[data-theme="dark"] .chk input{background:var(--field)}
+html[data-theme="dark"] .chk input:not(:checked){background:var(--field)}
 html[data-theme="dark"] .stepbadge.up,html[data-theme="dark"] .stepbox.up{background:#183128;color:#A6DCC8;border-color:#3F8A73}
 html[data-theme="dark"] .stepbadge.down,html[data-theme="dark"] .stepbox.down{background:#33240C;color:#F3CD8C;border-color:#D9A04A}
 html[data-theme="dark"] .fld input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#62778C}
@@ -630,7 +630,7 @@ html.glass .btn,html.glass .chip,html.glass .tchip,html.glass .ftab,html.glass .
 html.glass .btn:not(.pri):not(.danger),html.glass .chip:not(.on),html.glass .navtab:not([aria-current="page"]),html.glass .ftab:not(.on){background:var(--gl-btn);border-color:var(--gl-border);box-shadow:inset 1.5px 1.5px 0 var(--gl-rim),inset -1px -1px 0 var(--gl-rim2),0 4px 12px var(--gl-drop)}
 html.glass .btn.pri,html.glass .savebtn,html.glass .bigbtn.pri{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(255,255,255,.15),0 6px 18px var(--gl-drop)}
 html.glass .bigbtn.pri{background:linear-gradient(135deg,rgba(255,255,255,.18),transparent 45%),linear-gradient(160deg,rgba(33,88,126,.86),rgba(15,38,56,.86));border-color:rgba(255,255,255,.22)}
-html.glass input:not(.unum),html.glass select,html.glass textarea{background:var(--gl-in)}
+html.glass input:not(.unum):not([type="checkbox"]):not([type="radio"]),html.glass select,html.glass textarea{background:var(--gl-in)}
 html.glass .bottombar{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));border-radius:26px;border:1px solid var(--gl-border);background:var(--gl-bar);
   -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 1.5px 1.5px 0 var(--gl-rim),inset -1px -1px 0 var(--gl-rim2),0 12px 30px var(--gl-drop)}
 html.glass .modal{background:rgba(5,8,20,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
@@ -851,7 +851,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.30-ef5403';
+var APP_VERSION = '2026.11.30-df1e5f';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
