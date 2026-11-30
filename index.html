@@ -253,6 +253,7 @@ details.fold .in{padding:0 20px 20px;display:flex;flex-direction:column;gap:14px
 .layhd{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .layhd b{display:block;font-size:17px;font-weight:900}.layhd span{font-size:14px;color:var(--muted);font-weight:700}
 .layx{width:52px;height:52px;border-radius:26px;border:2px solid var(--line);background:var(--card);font-size:30px;line-height:1;font-weight:700;color:var(--ink)}
+.layfeet{cursor:grab}.layfeet.drag{cursor:grabbing;fill:var(--accent)}
 svg.laysvg{width:100%;height:auto;max-height:min(60vh,560px);min-height:220px;display:block}
 .layout.full{position:fixed;inset:0;z-index:60;border-radius:0;border:0;overflow:auto;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
 .layout.full svg.laysvg{max-height:none;height:calc(100vh - 200px);min-height:320px}
@@ -637,6 +638,7 @@ html.glass .bottombar{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-b
 html.glass .modal{background:rgba(5,8,20,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 html.glass[data-theme="dark"] .unit.notready{background:repeating-linear-gradient(135deg,rgba(8,22,36,.55) 0 14px,rgba(120,80,10,.35) 14px 28px)}
 html.glass[data-theme="light"] .unit.notready{background:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 14px,rgba(232,184,100,.32) 14px 28px)}
+html.glass[data-theme="light"] .boardac,html.glass[data-theme="light"] .drawpick{background:#F8FBFE;-webkit-backdrop-filter:none;backdrop-filter:none}html.glass[data-theme="dark"] .boardac,html.glass[data-theme="dark"] .drawpick{background:#0C1B2A;-webkit-backdrop-filter:none;backdrop-filter:none}
 html.glass .themeseg{background:var(--gl-btn)}html.glass .themeseg button[aria-pressed="true"]{background:var(--gl-on);color:var(--ink)}
 .glasstog{min-height:52px;padding:0 18px;border-radius:14px;border:1.5px solid var(--line);background:var(--chip);color:var(--sub);font:800 16px/1 var(--font);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 .glasstog::before{content:"";width:18px;height:18px;border-radius:6px;border:2px solid currentColor;opacity:.7}
@@ -852,7 +854,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.30-d6db84';
+var APP_VERSION = '2026.11.30-b71a4b';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2328,11 +2330,11 @@ function layoutSvg(u){
     }
     boxes.push(fbox(fx, fy));
     var cap = 'Standing on the deck, looking out', cp = place([{ x: fx, y: fy + f * 3.8, a: 'middle' }, { x: fx, y: fy - f * 3.8, a: 'middle' }, { x: fx + f * 3.2, y: fy, a: 'start' }, { x: fx - f * 3.2, y: fy, a: 'end' }, { x: fx, y: fy + f * 5.2, a: 'middle' }], cap, fs * 0.8);
-    feet = '<g transform="translate(' + fx + ' ' + fy + ') rotate(' + ang + ')" fill="var(--muted)" aria-hidden="true">' +
+    feet = '<g class="layfeet" data-fx="' + fx + '" data-fy="' + fy + '" data-ang="' + ang + '" transform="translate(' + fx + ' ' + fy + ') rotate(' + ang + ')" fill="var(--muted)" aria-hidden="true"><circle r="' + f * 2.8 + '" fill="transparent"/>' +   // press and drag to move (the clear circle is the finger target)
       '<ellipse cx="' + (-f * 0.9) + '" cy="' + (-f * 0.5) + '" rx="' + f * 0.55 + '" ry="' + f * 1.05 + '"/><ellipse cx="' + (-f * 0.9) + '" cy="' + f * 1.05 + '" rx="' + f * 0.42 + '" ry="' + f * 0.45 + '"/>' +
       '<ellipse cx="' + (f * 0.9) + '" cy="' + (-f * 0.5) + '" rx="' + f * 0.55 + '" ry="' + f * 1.05 + '"/><ellipse cx="' + (f * 0.9) + '" cy="' + f * 1.05 + '" rx="' + f * 0.42 + '" ry="' + f * 0.45 + '"/>' +
       '<path d="M0 ' + (-f * 2.6) + ' l' + (-f * 0.7) + ' ' + f * 0.9 + ' h' + f * 1.4 + 'z"/></g>' +
-      '<text x="' + cp.x + '" y="' + cp.y + '" dominant-baseline="middle" font-size="' + fs * 0.8 + '" text-anchor="' + cp.a + '" fill="var(--muted)" font-weight="700">' + cap + '</text>';
+      '<text class="layfeetcap" x="' + cp.x + '" y="' + cp.y + '" dominant-baseline="middle" font-size="' + fs * 0.8 + '" text-anchor="' + cp.a + '" fill="var(--muted)" font-weight="700">' + cap + '</text>';
   }
   var posts = '', lpz = laserPosts(u), numbered = !!u.laser && mnt === 'Top', marks = '';
   // mid posts (same spacing as the cut sheet) as small open dots on the rail; with laser post heights on, every post gets its number from the list
@@ -2689,6 +2691,31 @@ function applyDrawing(u, i){
   if (filled) return ask('Replace the ' + u.secs.length + ' section' + (u.secs.length === 1 ? '' : 's') + ' in this unit with the ' + d.runs.length + ' you drew?', 'Replace', go);
   go();
 }
+// drag the feet on the layout: press, move, let go (snaps clear of rails and posts when dropped)
+var feetDrag = null, feetDragEnd = 0;
+function feetPt(svg, e){ var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+el('units').addEventListener('touchstart', function(e){ if (e.target.closest && e.target.closest('.layfeet')) e.preventDefault(); }, { passive: false });   // no page scroll while dragging
+el('units').addEventListener('pointerdown', function(e){
+  var g = e.target.closest && e.target.closest('.layfeet'); if (!g) return;
+  var svg = g.ownerSVGElement, p = at(svg); if (!p) return; e.preventDefault();
+  var q = feetPt(svg, e);
+  feetDrag = { g: g, svg: svg, p: p, cap: svg.querySelector('.layfeetcap'), fx: +g.getAttribute('data-fx'), fy: +g.getAttribute('data-fy'), ang: g.getAttribute('data-ang'), sx: q.x, sy: q.y, nx: 0, ny: 0, moved: false };
+  feetDrag.nx = feetDrag.fx; feetDrag.ny = feetDrag.fy; g.classList.add('drag');
+});
+document.addEventListener('pointermove', function(e){
+  var d = feetDrag; if (!d) return; e.preventDefault();
+  var q = feetPt(d.svg, e), dx = q.x - d.sx, dy = q.y - d.sy;
+  var vb = d.svg.viewBox.baseVal; if (Math.abs(dx) + Math.abs(dy) > vb.width * 0.01) d.moved = true;
+  d.nx = d.fx + dx; d.ny = d.fy + dy;
+  d.g.setAttribute('transform', 'translate(' + d.nx + ' ' + d.ny + ') rotate(' + d.ang + ')');
+  if (d.cap) d.cap.setAttribute('transform', 'translate(' + dx + ' ' + dy + ')');
+});
+function feetDrop(e){
+  var d = feetDrag; if (!d) return; feetDrag = null; d.g.classList.remove('drag');
+  if (!d.moved || e.type === 'pointercancel'){ d.g.setAttribute('transform', 'translate(' + d.fx + ' ' + d.fy + ') rotate(' + d.ang + ')'); if (d.cap) d.cap.removeAttribute('transform'); return; }
+  feetDragEnd = Date.now(); d.p.u._feetXY = { x: d.nx, y: d.ny }; d.p.u._feetMove = false; updLayout(d.p.i); changed();
+}
+document.addEventListener('pointerup', feetDrop); document.addEventListener('pointercancel', feetDrop);
 function updLayout(i){ var b = el('u' + i + '_lay'); if (b && units[i]) b.innerHTML = layoutSvg(units[i]); }
 // ---------- privacy screens: R (railing) / W (wall) ends, all saved on one screen cut sheet ----------
 function screenType(sc){ var a = sc.l, b = sc.r; if (a === 'W' && b === 'W') return 'WW'; if ((a === 'R' && b === 'W') || (a === 'W' && b === 'R')) return 'RW'; if (a === 'R' && b === 'R') return 'RR'; return ''; }
@@ -2970,6 +2997,7 @@ el('units').addEventListener('click', function(e){
   var fa = e.target.closest && e.target.closest('[data-foldall]');
   if (fa){ var shut = fa.getAttribute('data-foldall') === 'close'; units.forEach(function(u){ u._fold = shut; }); renderRuns(); changed(); return; }
   var lsv = e.target.closest && e.target.closest('svg.laysvg');
+  if (lsv && Date.now() - feetDragEnd < 400) return;
   if (lsv){ var pf = at(lsv); if (pf && pf.u._feetMove){
     var pt = lsv.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; var q = pt.matrixTransform(lsv.getScreenCTM().inverse());
     pf.u._feetXY = { x: q.x, y: q.y }; pf.u._feetMove = false; updLayout(pf.i); changed(); return; } }
