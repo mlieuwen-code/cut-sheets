@@ -554,6 +554,7 @@ html[data-theme="dark"] .swipebg{background:#5a2420}
 html[data-theme="dark"] .btn.danger{border-color:#6a2f2a}
 html[data-theme="dark"] .btn:not(.pri){box-shadow:inset 0 0 0 1.5px var(--dash)}
 html[data-theme="dark"] .chk input:not(:checked){background:var(--field)}
+html[data-theme="dark"] .calctog,html[data-theme="dark"] details.more>summary{color:#7DB6E0}html[data-theme="dark"] .bh-off{color:#F2978B}html[data-theme="dark"] .bh-on{color:#7FD3A0}
 html[data-theme="dark"] .stepbadge.up,html[data-theme="dark"] .stepbox.up{background:#183128;color:#A6DCC8;border-color:#3F8A73}
 html[data-theme="dark"] .stepbadge.down,html[data-theme="dark"] .stepbox.down{background:#33240C;color:#F3CD8C;border-color:#D9A04A}
 html[data-theme="dark"] .fld input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#62778C}
@@ -627,7 +628,7 @@ html.glass .card,html.glass .unit,html.glass .bigbtn,html.glass .toolbtn,html.gl
 html.glass .hero,html.glass .topbrand{background:linear-gradient(135deg,rgba(255,255,255,.16) 0%,transparent 40%),var(--gl-brand);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 html.glass .sec{background:var(--gl-sec);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 1px 1px 0 var(--gl-rim)}
 html.glass .btn,html.glass .chip,html.glass .tchip,html.glass .ftab,html.glass .navtab,html.glass .ufold{-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%)}
-html.glass .btn:not(.pri):not(.danger),html.glass .chip:not(.on),html.glass .navtab:not([aria-current="page"]),html.glass .ftab:not(.on){background:var(--gl-btn);border-color:var(--gl-border);box-shadow:inset 1.5px 1.5px 0 var(--gl-rim),inset -1px -1px 0 var(--gl-rim2),0 4px 12px var(--gl-drop)}
+html.glass .btn:not(.pri):not(.danger):not([aria-pressed="true"]),html.glass .chip:not(.on):not([aria-pressed="true"]),html.glass .navtab:not([aria-current="page"]),html.glass .ftab:not(.on){background:var(--gl-btn);border-color:var(--gl-border);box-shadow:inset 1.5px 1.5px 0 var(--gl-rim),inset -1px -1px 0 var(--gl-rim2),0 4px 12px var(--gl-drop)}
 html.glass .btn.pri,html.glass .savebtn,html.glass .bigbtn.pri{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(255,255,255,.15),0 6px 18px var(--gl-drop)}
 html.glass .bigbtn.pri{background:linear-gradient(135deg,rgba(255,255,255,.18),transparent 45%),linear-gradient(160deg,rgba(33,88,126,.86),rgba(15,38,56,.86));border-color:rgba(255,255,255,.22)}
 html.glass input:not(.unum):not([type="checkbox"]):not([type="radio"]),html.glass select,html.glass textarea{background:var(--gl-in)}
@@ -851,7 +852,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.30-df1e5f';
+var APP_VERSION = '2026.11.30-d6db84';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
