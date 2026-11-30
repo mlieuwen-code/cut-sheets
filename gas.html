@@ -843,7 +843,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 'use strict';
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.30-5a1545';
+var APP_VERSION = '2026.11.30-ef5403';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -1106,7 +1106,7 @@ function parseSpecs(L, RT, ET, inputXml){
     // mount standards from LISTS (E:H): standoff, post height, block height
     for (var sr = 3; sr <= 8; sr++){ var smt = String(readCell(L, 'E' + sr) || ''); if (MOUNTS.indexOf(smt) < 0) continue; STD[smt] = { B11: readCell(L, 'F' + sr), B12: readCell(L, 'G' + sr), B13: readCell(L, 'H' + sr) }; }
     var dv = inputXml.match(/<dataValidation\b[^>]*sqref="B20:C119"[^>]*>\s*<formula1>"([^"<]*)"<\/formula1>/);
-    lists.ends = dv ? dv[1].split(',') : ['E','F','FA','I6','I6A','6EP','6EPA','W','EC','ECO','IC','ICO','FC','FCO','CJ','CJO','CJO-1','3x2E','3x2FE','3x2IE','3x2TE','T','TO'];
+    lists.ends = dv ? dv[1].split(',') : ['E','F','FA','I','IA','6EP','6EPA','W','EC','ECO','IC','ICO','FC','FCO','CJ','CJO','CJO-1','3x2E','3x2FE','3x2IE','3x2TE','T','TO'];
     // most-used codes first in the drop-downs, the rest after in their usual order
     var FIRST_ENDS = ['E','F','EC','ECO','IC','ICO','CJ','CJO','FA'];
     lists.ends = FIRST_ENDS.filter(function(c){ return lists.ends.indexOf(c) >= 0; }).concat(lists.ends.filter(function(c){ return FIRST_ENDS.indexOf(c) < 0; }));
@@ -1115,7 +1115,7 @@ function parseSpecs(L, RT, ET, inputXml){
     var gnum = function(ref, d){ var v = readCell(ET, ref); return typeof v === 'number' ? v : d; };
     geo = { p: gnum('S7', 2), ang: gnum('S10', 90), gap: gnum('S11', 1.25), top: gnum('W15', 0), dir: {} };
     for (var q2 = 11; q2 <= 13; q2++){ var gc = readCell(ET, 'V' + q2), gd = readCell(ET, 'W' + q2); if (gc !== '' && typeof gd === 'number') geo.dir[String(gc)] = gd; }
-    if (!Object.keys(geo.dir).length) geo.dir = { FA: 1, I6A: -1, '6EPA': -1 };
+    if (!Object.keys(geo.dir).length) geo.dir = { FA: 1, IA: -1, '6EPA': -1 };
     for (var q3 = 4; q3 <= 21; q3++){ var rn = readCell(RT, 'A' + q3), rm = readCell(RT, 'E' + q3); if (rn !== '' && typeof rm === 'number') railMax[String(rn)] = rm; }
     for (var r = 4; r <= 94; r++){ var mt = readCell(ET,'B'+r), cd = readCell(ET,'C'+r), ds = readCell(ET,'D'+r); if (cd !== '' && ds !== ''){ ds = String(ds).trim().replace(/\bFasica\b/g, 'Fascia'); endDesc[mt + '|' + cd] = ds; if (!endDesc['*|' + cd]) endDesc['*|' + cd] = ds; } }
     specsReady = true;
@@ -1157,7 +1157,7 @@ function loadData(data, name, isNew, opts, restore){
     var runs = [];
     for (var i = 0; i < MAX_RUNS; i++){
       var row = FIRST_ROW + i, run = {}, any = false;
-      RUN_COLS.forEach(function(c){ var v = readCell(sheetXml, c.col + row); run[c.key] = v; if (v !== '') any = true; });
+      RUN_COLS.forEach(function(c){ var v = readCell(sheetXml, c.col + row); if (c.key === 'l' || c.key === 'r') v = renameCode(v); run[c.key] = v; if (v !== '') any = true; });
       var fm = (sheetXml.match(cellRe('F' + row)) || [])[2], ff = fm && fm.match(/<f(?:\s[^>]*)?>\s*=?\(\s*(\d+(?:\.\d+)?)\s*(?:[+-]\s*\d+(?:\.\d+)?)?\s*\)\s*\/\s*(\d)\s*<\/f>/);
       if (ff) run._spLoad = { total: parseFloat(ff[1]), n: +ff[2] };
       if (any){ var sd0 = fNum(run.slope), L0 = parseLen(String(run.len)); if (sd0 > 0 && sd0 < 90 && L0 > 0){ run._sw = true; run.rise = numVal(Math.round(L0 * Math.sin(sd0 * Math.PI / 180) * 16) / 16); if (!run.hi) run.hi = 'R'; } runs.push(run); }
@@ -1168,12 +1168,12 @@ function loadData(data, name, isNew, opts, restore){
     units = groupUnits(runs); units.forEach(relinkSplits); units.forEach(adoptLaser);
     if (!units.length) units.push(blankUnit(''));
     var fileB4 = String(header.B4 || '');   // the job name inside the opened file, before any draft is laid over it
-    if (restore){ header = Object.assign(header, restore.header); units = restore.units || units; if (restore.header && restore.header._name == null){ delete header._name; delete header._floor; } }
+    if (restore){ header = Object.assign(header, restore.header); units = renameUnits(restore.units) || units; if (restore.header && restore.header._name == null){ delete header._name; delete header._floor; } }
     if (!isNew && name !== 'new-job' && header._openB4 == null) header._openB4 = fileB4;
     if (isNew && !restore){ header._name = ''; header._floor = ''; header._kind = ''; } ensureJobParts(header);
     // new jobs from the template are a "building": one tab per floor along the bottom
     if (name === 'new-job'){
-      if (restore && restore.floors && restore.floors.length){ floors = restore.floors; curFloor = Math.min(restore.cur || 0, floors.length - 1); floors[curFloor].header = header; floors[curFloor].units = units; header = floors[curFloor].header; units = floors[curFloor].units; }
+      if (restore && restore.floors && restore.floors.length){ floors = restore.floors; floors.forEach(function(f){ renameUnits(f.units); }); curFloor = Math.min(restore.cur || 0, floors.length - 1); floors[curFloor].header = header; floors[curFloor].units = units; header = floors[curFloor].header; units = floors[curFloor].units; }
       else floors = [{ header: header, units: units }], curFloor = 0;
     } else floors = null;
     if (!isNew){ (srcOpts.base64 ? Promise.resolve(data) : blobToB64(data)).then(function(b64){ kvSet('open-src', { name: name, b64: b64 }); }, function(){}); }
@@ -1189,7 +1189,7 @@ function loadData(data, name, isNew, opts, restore){
 function openFence(name, isNew, restore, data){
   var fh = isPostsXml(sheetXml) ? postsFromSheet(sheetXml) : fenceFromSheet(sheetXml), fileB4 = String(fh.B4 || '');
   header = fh; units = [blankUnit('')];
-  if (restore){ header = Object.assign(header, restore.header); units = restore.units || units; }
+  if (restore){ header = Object.assign(header, restore.header); units = renameUnits(restore.units) || units; }
   if (name !== 'new-job' && header._openB4 == null) header._openB4 = fileB4;
   ensureJobParts(header); floors = null;
   (srcOpts.base64 ? Promise.resolve(data) : blobToB64(data)).then(function(b64){ kvSet('open-src', { name: name, b64: b64 }); }, function(){});
@@ -1407,6 +1407,9 @@ function showHint(inp){
 }
 
 // ---------- units ----------
+var CODE_RENAME = { I6: 'I', I6A: 'IA' };
+function renameCode(v){ return Object.prototype.hasOwnProperty.call(CODE_RENAME, String(v)) ? CODE_RENAME[String(v)] : v; }
+function renameUnits(list){ (list || []).forEach(function(u){ (u.secs || []).forEach(function(r){ r.l = renameCode(r.l); r.r = renameCode(r.r); }); }); return list; }
 function blankRun(){ var r = {}; RUN_COLS.forEach(function(c){ r[c.key] = ''; }); return r; }
 function blankUnit(num){ return { unit: num, custom: false, post: '', block: '', secs: [blankRun()] }; }
 function groupUnits(flat){
@@ -1459,7 +1462,7 @@ function swLine(run){ var c = swCalc(run); if (!c) return 'Enter the length alon
 function swNotes(u){ return u.secs.map(function(r, j){ var c = swOn(r) ? swCalc(r) : null; return c && !c.bad ? secLabel(u, j) + ': sloping wall, ' + fmtFrac(parseLen(String(r.len))) + ' along the slope, rise ' + fmtFrac(fNum(r.rise)) + ' (' + c.deg.toFixed(1) + '°, level run ' + fmtFrac(c.run) + ', high end ' + (r.hi === 'L' ? 'L' : 'R') + ')' : ''; }).filter(Boolean).join('\n'); }
 
 // ---------- long-rail splitter: over 255" splits into pieces joined by CJ / CJO, every piece gets the same channels ----------
-var MAX_RAIL = 255, endCh = {}, railMax = {}, railFam = {}, geo = { p: 2, ang: 90, gap: 1.25, top: 0, dir: { FA: 1, I6A: -1, '6EPA': -1 } };
+var MAX_RAIL = 255, endCh = {}, railMax = {}, railFam = {}, geo = { p: 2, ang: 90, gap: 1.25, top: 0, dir: { FA: 1, IA: -1, '6EPA': -1 } };
 // channel deduction for one end, the same way the ENGINE tab works it out (base + coeff x standoff; angled double corners by geometry)
 function chDed(code, mount, g, ang){
   var d = geo.dir[code] || 0;
@@ -1682,8 +1685,8 @@ function stepDelta(u, j){
   return d ? d : null;
 }
 function stepTxt(d){ return (d > 0 ? '▲ Step up ' : '▼ Step down ') + fmtFrac(Math.abs(d)); }
-// angled double-corner codes (FA, I6A, 6EPA) take an angle; read from the template, fall back to codes ending in A
-function isAngled(code){ code = String(code || ''); if (!code) return false; return geo && geo.dir && code in geo.dir ? true : /^(FA|I6A|6EPA)$/.test(code); }
+// angled double-corner codes (FA, IA, 6EPA) take an angle; read from the template, fall back to codes ending in A
+function isAngled(code){ code = String(code || ''); if (!code) return false; return geo && geo.dir && code in geo.dir ? true : /^(FA|IA|6EPA)$/.test(code); }
 // ---------- triangle calculator: corner angle from three tape measurements ----------
 // index of an existing last section that's already .1's mirror by its codes (ends on .1's first code), or -1
 function mirrorTarget(u){
@@ -2090,7 +2093,7 @@ function secHtml(u, i, run, j){
       (j === 2 && u.secs[0] && u.secs.length <= 3 ? '<button type="button" class="btn" data-act="same1">Same as .1, flipped</button> ' : '')   /* U decks only: gone once a 4th section is added */ + '<button type="button" class="btn danger" data-act="del">Delete</button></span></div>' +
     (isGateSec(u, run) ? '' : '<div class="g2 endpair"><div class="fld"><label for="' + id + 'l">Left end' + carried + '</label><select id="' + id + 'l" data-key="l">' + optList(lists.ends, run.l, endLabelU) + '</select>' + quickEnds('Left', run.l, run.ns === 'Yes' ? 'Top' : unitSetup(u).mount) + '</div>' +
       '<div class="fld"><label for="' + id + 'r">Right end</label><select id="' + id + 'r" data-key="r">' + optList(lists.ends, run.r, endLabelU) + '</select>' + quickEnds('Right', run.r, run.ns === 'Yes' ? 'Top' : unitSetup(u).mount) + '</div></div>') +
-    // angled corner posts (FA, I6A, 6EPA…): ask for the angle right here instead of under More options
+    // angled corner posts (FA, IA, 6EPA…): ask for the angle right here instead of under More options
     (angL || angR ? '<div class="anglebox"><div class="anglehd">Angled post: enter the angle between the two rails <span>(blank = 90°)</span></div><div class="g2">' +
       (angL ? numField(id + 'al', 'Angle L (°) · ' + esc(run.l), run.al, { nofrac: true, ph: 'e.g. 135', attrs: ' data-key="al"' }) : '<div></div>') +
       (angR ? numField(id + 'ar', 'Angle R (°) · ' + esc(run.r), run.ar, { nofrac: true, ph: 'e.g. 135', attrs: ' data-key="ar"' }) : '<div></div>') + '</div>' +
@@ -2203,7 +2206,7 @@ function renderRuns(){
 // ---------- bird's-eye layout: sections drawn to scale, joints straight, EC/FC turn out, IC turns in ----------
 var JOINT_CODES = { CJ:1, CJO:1, 'CJO-1':1, T:1, TO:1 };
 // bird's-eye turn direction for each corner code, by mount (+1 right, -1 left)
-var DOUBLE_CORNER_POSTS = { F:1, FA:1, I6:1, I6A:1, '6EP':1, '6EPA':1 };
+var DOUBLE_CORNER_POSTS = { F:1, FA:1, I:1, IA:1, '6EP':1, '6EPA':1 };
 var CORNER_DIR = {
   Fascia: { EC: 1, ECO: 1, FC: 1, FCO: 1, IC: -1, ICO: -1 },
   Top:    { EC: 1, ECO: 1, FC: 1, FCO: 1, IC: -1, ICO: -1 },
@@ -2490,7 +2493,7 @@ function shapePts(pt){
   pt.r.lens.forEach(function(L, j){ x += L * Math.cos(h * Math.PI / 180); y += L * Math.sin(h * Math.PI / 180); Q.push({ x: x, y: y }); if (j < pt.r.turns.length) h += pt.r.turns[j].dir * pt.r.turns[j].deg; });
   return Q;
 }
-var CORNER_PICKS = [['F','F'],['FA','FA'],['EC','ECO'],['ECO','EC'],['IC','ICO'],['FC','FCO'],['I6','I6'],['I6A','I6A'],['CJ','CJO'],['T','TO']];
+var CORNER_PICKS = [['F','F'],['FA','FA'],['EC','ECO'],['ECO','EC'],['IC','ICO'],['FC','FCO'],['I','I'],['IA','IA'],['CJ','CJO'],['T','TO']];
 var END_PICKS = ['E','W','3x2E','3x2FE','3x2IE','3x2TE'];
 // tap a post on the drawing: pick its code
 function drawHit(u, x, y){
@@ -5388,7 +5391,7 @@ function offerDraft(){
   var d = readDraft(fileName); if (!d || !(d.units || d.runs)) return;
   var m = el('msg'); m.hidden = false; m.className = 'msg ok';
   m.innerHTML = 'You have unsaved entries for this file from ' + esc(new Date(d.t).toLocaleString()) + '. <button class="btn" type="button" id="restore">Restore them</button>';
-  el('restore').onclick = function(){ header = Object.assign(header, d.header); if (d.header && d.header._name == null){ delete header._name; delete header._floor; } units = d.units || groupUnits(d.runs); units.forEach(function(u){ if (u.custom == null){ u.custom = false; u.post = ''; u.block = ''; } }); renderHeader(); renderRuns(); applyMount(); msg('Restored your unsaved entries.', true); };
+  el('restore').onclick = function(){ header = Object.assign(header, d.header); if (d.header && d.header._name == null){ delete header._name; delete header._floor; } units = renameUnits(d.units || groupUnits(d.runs)); units.forEach(function(u){ if (u.custom == null){ u.custom = false; u.post = ''; u.block = ''; } }); renderHeader(); renderRuns(); applyMount(); msg('Restored your unsaved entries.', true); };
 }
 
 // ---------- Crew Board link: job names come from the Crew Job Board's jobsite list ----------
