@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.01-1251e4';
+var APP_VERSION = '2026.12.01-f10c84';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7698,17 +7698,21 @@ function v3dBuildGame(){
 }
 function v3dGameJob(G, picks, only){
   // only (sandbox): build just these rows as one run; rows that aren't next to each other (either side of a T branch) join straight
-  var s = G.s, m = s.m, ix = only || s.secs.map(function(x, j){ return j; }), runs = ix.map(function(j){ var x = s.secs[j]; return { l: picks ? (picks[j][0] || 'E') : x[0], r: picks ? (picks[j][1] || 'E') : x[1], len: String(x[2]) }; });
+  var s = G.s, m = s.m, ix = only || s.secs.map(function(x, j){ return j; }), runs = ix.map(function(j){ var x = s.secs[j]; return { l: v3dCode(m, picks ? (picks[j][0] || 'E') : x[0]), r: v3dCode(m, picks ? (picks[j][1] || 'E') : x[1]), len: String(x[2]) }; });
   var st = { mount: m, rail: G.sandbox ? (v3dSb.rail || 'Glass') : v3dRail === 'Picket' ? V3D_PICKET : 'Glass', standoff: m === 'Top' ? '' : '1 1/2', post: m === 'Top' ? '40 1/2' : m === 'Inside' ? '39' : '49 1/2', block: m === 'Inside' ? '27 7/8' : '38 5/16',   // inside mount: block set so the bottom channel sits 1/4 in above the cap flashing on a 12 in pony wall (Matt, 30 Nov)
     colour: 'Carbon Black' };
   return v3dMake(runs, ix.map(function(j){ return String(j + 1); }), st, function(run, k){ var t = ix[k + 1] === ix[k] + 1 ? String(s.turns[ix[k]] || 'S') : 'S', a = /45$/.test(t) ? 45 : 90; return t.charAt(0) === 'R' ? a : t.charAt(0) === 'L' ? -a : 0; }, 'Practice deck');
 }
 // every end code the cut sheet template has for this mount, the everyday ones first. W stays out of practice (Matt: almost never used).
 function v3dGameCodes(m){
-  var first = ['E', 'F', 'EC', 'ECO', 'IC', 'ICO', 'FC', 'FCO', 'CJ', 'CJO'], all = (lists.ends && lists.ends.length ? lists.ends : first).map(String);
-  var ok = function(c){ return c !== 'W' && (!specET || !!codeRow(m, c)); };
-  return first.filter(function(c){ return all.indexOf(c) >= 0 && ok(c) && (m !== 'Top' || !/^F/.test(c)); }).concat(all.filter(function(c){ return first.indexOf(c) < 0 && ok(c); }));
+  var first = ['E', 'F', 'FA', 'EC', 'ECO', 'IC', 'ICO', 'FC', 'FCO', 'CJ', 'CJO'], all = (lists.ends && lists.ends.length ? lists.ends : first).map(String);
+  var valid = all.filter(function(c){ return c !== 'W' && (!specET || !!codeRow(m, c)); }).map(function(c){ return v3dShow(m, c); });
+  var head = first.filter(function(c){ return valid.indexOf(c) >= 0 && (c !== 'FA' || m === 'Top'); });
+  return head.concat(valid.filter(function(c){ return head.indexOf(c) < 0; }));
 }
+// Top mount's two-post corner is F (angled: FA) to the crew and on the End Codes page; the cut sheet template's own name for it is 6EP / 6EPA.
+function v3dShow(m, c){ return m === 'Top' ? (c === '6EP' ? 'F' : c === '6EPA' ? 'FA' : c) : c; }
+function v3dCode(m, c){ return m === 'Top' ? (c === 'F' ? '6EP' : c === 'FA' ? '6EPA' : c) : c; }
 // each end and each corner: right, or what it should have been
 function v3dGameCheck(G){
   var s = G.s, P = G.picks, last = s.secs.length - 1, out = [], gwE = v3dWalls(s), atB = function(first){ return gwE.back === 'x0' || gwE.sides.indexOf(first ? 'x0' : 'x1') >= 0; }, endWhy = function(first){ return s.ret ? 'The rail stops at the pony wall return on its own post, with an end cap.' : atB(first) ? 'It stops at the building on its own post, with an end cap.' : 'The run stops here on its own post, with an end cap.'; };
@@ -7730,7 +7734,7 @@ try { if (localStorage.getItem('v3dRail') === 'Picket') v3dRail = 'Picket'; } ca
 var V3D_SB_PARTNER = { F: 'F', FA: 'FA', FC: 'FCO', EC: 'ECO', IC: 'ICO', CJ: 'CJO', I: 'I', IA: 'IA', '6EP': '6EP', '6EPA': '6EPA', T: 'TO' };
 // which way a junction goes, from its codes: joints run straight, this mount's outside corner codes turn right, its inside corner codes turn left
 function v3dSbTurn(m, a, b, flip){
-  var OUT = { Fascia: /^(F|FA|FC|EC|3x2FE)$/, Top: /^(EC|6EP|6EPA)$/, Inside: /^(IC|FC|F|FA|3x2FE)$/ }[m], IN = { Fascia: /^(IC|I|IA|3x2IE)$/, Top: /^IC$/, Inside: /^(EC|I|IA|3x2IE)$/ }[m];
+  var OUT = { Fascia: /^(F|FA|FC|EC|3x2FE)$/, Top: /^(EC|F|FA|6EP|6EPA)$/, Inside: /^(IC|FC|F|FA|3x2FE)$/ }[m], IN = { Fascia: /^(IC|I|IA|3x2IE)$/, Top: /^IC$/, Inside: /^(EC|I|IA|3x2IE)$/ }[m];
   var one = function(c){ return /^(CJ|T)/.test(c) ? 'S' : OUT.test(c) ? 'R' : IN.test(c) ? 'L' : ''; };   // joints and T posts carry straight on
   var A = String(a || ''), B = String(b || ''), t = one(A) || one(B.replace(/^(IC|EC|FC|CJ|T)O(-1)?$/, '$1')) || 'S';
   if (flip && t !== 'S') t = t === 'R' ? 'L' : 'R';
