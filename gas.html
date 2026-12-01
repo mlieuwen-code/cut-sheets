@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.01-f10c84';
+var APP_VERSION = '2026.12.01-3f661d';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7403,7 +7403,7 @@ function v3dBuild(){
   if (MOUNTS.indexOf(job.mount) >= 0) S.w.setAttribute('data-mount', job.mount); else S.w.removeAttribute('data-mount');   // the whole 3D screen wears the mount's colour, like the rest of the app
   S.mountCol = MOUNT_COLOR[job.mount] || '';
   S.picks = []; S.picked = null; S.fade = null;
-  var lay = RV3D.layoutUnit(job, job.sections, d.ov);
+  var lay = RV3D.layoutUnit(job, job.sections, d.ov); S.splits = d.splits || {};
   if (G && G.sandbox) v3dSbBranches(G, lay);   // sections that come off a T are laid out on their own and hung off the T
   // practice deck: the deck and building always come from the right codes; the railing comes from the codes picked
   var dk = G && !G.sandbox ? v3dGameJob(G, null) : d, deckLay = G && !G.sandbox ? RV3D.layoutUnit(dk.job, dk.job.sections, dk.ov) : lay, showRail = !G || G.built;
@@ -7441,7 +7441,7 @@ function v3dBuild(){
       if (q.kind === 'glass') mesh.renderOrder = 5;
       mesh.userData = q; grp.add(mesh); S.picks.push(mesh);
     });
-    var lb = v3dLabel((G ? 'Section ' + (G.sandbox ? p.sec.tag : pi + 1) : p.sec.tag) + '  ' + (p.sec.unknown ? '?' : RV3D.fmtIn(p.sec.M)), S.mountCol); lb.position.set(p.sec.M / 2, 0, railH + 9); grp.add(lb);
+    var lb = v3dLabel((G ? 'Section ' + p.sec.tag : p.sec.tag) + '  ' + (p.sec.unknown ? '?' : RV3D.fmtIn(p.sec.M)), S.mountCol); lb.position.set(p.sec.M / 2, 0, railH + 9); grp.add(lb);
     world.add(grp); legs.push({ x: p.x + c * p.sec.M / 2, y: p.y + s * p.sec.M / 2, nx: s, ny: -c, len: p.sec.M });
   });
   // deck: its edge follows the measured lines; corners where neighbouring edges meet
@@ -7658,8 +7658,8 @@ function v3dGameScen(){
   ])();
   if (v3dLevel === 1) return pick([[40, fU], [30, fL], [15, fE], [15, fS]])();
   if (v3dLevel === 2) return pick([
-    [14, function(){ return mk('Fascia', 'eej', 'Long recessed deck, rail split with a joint', [['E', 'CJ', L(96, 156)], ['CJO', 'E', L(96, 156)]], ['S'], REC); }],
-    [18, function(){ side = L(48, 96); return mk('Fascia', 'uj', 'Shared balcony, two units meet at a joint', [['E', 'F', side], ['F', 'CJ', L(96, 156)], ['CJO', 'F', L(96, 156)], ['F', 'E', side]], ['R', 'S', 'R'], X0); }],
+    [14, function(){ return mk('Fascia', 'eel', 'Long recessed deck, one rail over 255″', [['E', 'E', L(264, 330)]], [], REC); }],
+    [18, function(){ side = L(48, 96); return mk('Fascia', 'ul', 'Wide balcony, front rail over 255″', [['E', 'F', side], ['F', 'F', L(264, 336)], ['F', 'E', side]], ['R', 'R'], X0); }],
     [12, fS], [8, fU],
     [18, function(){ side = L(42, 96); return mk('Top', 'u', 'Ground level patio, curb on three sides', [['E', 'EC', side], ['ECO', 'EC', L(96, 216)], ['ECO', 'E', side]], ['R', 'R'], X0); }],
     [12, function(){ return mk('Top', 'l', 'Corner patio, curb on two sides', [['E', 'EC', L(42, 96)], ['ECO', 'E', L(72, 180)]], ['R'], X0); }],
@@ -7670,14 +7670,14 @@ function v3dGameScen(){
     [18, function(){ d = L(24, 48); return mk('Fascia', 'bump', 'Deck with a bump-out in the middle', [['E', 'IC', L(48, 96)], ['ICO', 'F', d], ['F', 'F', L(72, 144)], ['F', 'IC', d], ['ICO', 'E', L(48, 96)]], ['L', 'R', 'R', 'L'], REC); }],
     [14, function(){ return mk('Fascia', 'step2', 'Deck that steps out twice', [['E', 'IC', L(48, 96)], ['ICO', 'F', L(24, 48)], ['F', 'IC', L(48, 96)], ['ICO', 'F', L(24, 48)], ['F', 'E', L(48, 96)]], ['L', 'R', 'L', 'R'], REC); }],
     [12, function(){ return mk('Fascia', 'notch', 'Deck that steps back in', [['E', 'F', L(60, 120)], ['F', 'IC', L(24, 48)], ['ICO', 'E', L(60, 120)]], ['R', 'L'], REC); }],
-    [14, function(){ return mk('Fascia', 'stepj', 'Stepped deck, long rail split with a joint', [['E', 'IC', L(48, 96)], ['ICO', 'F', L(24, 48)], ['F', 'CJ', L(96, 144)], ['CJO', 'E', L(96, 144)]], ['L', 'R', 'S'], REC); }],
-    [12, function(){ side = L(48, 96); return mk('Fascia', 'ujj', 'Long shared balcony, three units', [['E', 'F', side], ['F', 'CJ', L(96, 144)], ['CJO', 'CJ', L(96, 144)], ['CJO', 'F', L(96, 144)], ['F', 'E', side]], ['R', 'S', 'S', 'R'], X0); }],
+    [14, function(){ return mk('Fascia', 'stepl', 'Stepped deck, long rail over 255″', [['E', 'IC', L(48, 96)], ['ICO', 'F', L(24, 48)], ['F', 'E', L(264, 320)]], ['L', 'R'], REC); }],
+    [12, function(){ side = L(48, 96); return mk('Fascia', 'ull', 'Very long balcony, front rail splits in three', [['E', 'F', side], ['F', 'F', L(520, 640)], ['F', 'E', side]], ['R', 'R'], X0); }],
     [10, function(){ d = L(24, 48); return mk('Top', 'bump', 'Curb with a bump-out in the middle', [['E', 'IC', L(48, 96)], ['ICO', 'EC', d], ['ECO', 'EC', L(72, 144)], ['ECO', 'IC', d], ['ICO', 'E', L(48, 96)]], ['L', 'R', 'R', 'L'], Y0); }],
-    [8, function(){ return mk('Top', 'stepj', 'Stepped curb, long run split with a joint', [['E', 'IC', L(48, 96)], ['ICO', 'EC', L(24, 48)], ['ECO', 'CJ', L(96, 144)], ['CJO', 'E', L(96, 144)]], ['L', 'R', 'S'], Y0); }],
-    [10, function(){ d = L(24, 48); return mk('Top', 'bumpj', 'Curb with a bump-out, front split with a joint', [['E', 'IC', L(48, 96)], ['ICO', 'EC', d], ['ECO', 'CJ', L(72, 120)], ['CJO', 'EC', L(72, 120)], ['ECO', 'IC', d], ['ICO', 'E', L(48, 96)]], ['L', 'R', 'S', 'R', 'L'], Y0); }],
+    [8, function(){ return mk('Top', 'stepl', 'Stepped curb, long run over 255″', [['E', 'IC', L(48, 96)], ['ICO', 'EC', L(24, 48)], ['ECO', 'E', L(264, 320)]], ['L', 'R'], Y0); }],
+    [10, function(){ d = L(24, 48); return mk('Top', 'bumpl', 'Curb with a bump-out, front over 255″', [['E', 'IC', L(48, 96)], ['ICO', 'EC', d], ['ECO', 'EC', L(264, 320)], ['ECO', 'IC', d], ['ICO', 'E', L(48, 96)]], ['L', 'R', 'R', 'L'], Y0); }],
     [10, function(){ return mk('Top', 'step2', 'Curb that steps out twice', [['E', 'IC', L(48, 96)], ['ICO', 'EC', L(24, 48)], ['ECO', 'IC', L(48, 96)], ['ICO', 'EC', L(24, 48)], ['ECO', 'E', L(48, 96)]], ['L', 'R', 'L', 'R'], Y0); }],
-    [10, function(){ side = L(60, 120); return mk('Top', 'u5', 'Large patio, front curb in three pieces', [['E', 'EC', side], ['ECO', 'CJ', L(84, 132)], ['CJO', 'CJ', L(84, 132)], ['CJO', 'EC', L(84, 132)], ['ECO', 'E', side]], ['R', 'S', 'S', 'R'], X0); }],
-    [10, function(){ side = L(72, 120); return mk('Top', 'u6', 'Large patio, every side split with a joint', [['E', 'CJ', side], ['CJO', 'EC', L(72, 120)], ['ECO', 'CJ', L(84, 132)], ['CJO', 'EC', L(84, 132)], ['ECO', 'CJ', L(72, 120)], ['CJO', 'E', side]], ['S', 'R', 'S', 'R', 'S'], X0); }]
+    [10, function(){ side = L(60, 120); return mk('Top', 'ul', 'Large patio, front curb over 255″', [['E', 'EC', side], ['ECO', 'EC', L(264, 400)], ['ECO', 'E', side]], ['R', 'R'], X0); }],
+    [10, function(){ d = L(24, 48); return mk('Top', 'bumpr', 'Curb with a bump-out, then a return to the building', [['E', 'IC', L(48, 96)], ['ICO', 'EC', d], ['ECO', 'EC', L(72, 144)], ['ECO', 'IC', d], ['ICO', 'EC', L(48, 96)], ['ECO', 'E', L(36, 72)]], ['L', 'R', 'R', 'L', 'R'], Y0); }]
   ])();
 }
 function v3dSetLevel(n){ v3dLevel = n; try { localStorage.setItem('v3dLevel', String(n)); } catch (e1){} v3dBuildGame(); }
@@ -7693,7 +7693,25 @@ function v3dGameJob(G, picks, only){
   var s = G.s, m = s.m, ix = only || s.secs.map(function(x, j){ return j; }), runs = ix.map(function(j){ var x = s.secs[j]; return { l: v3dCode(m, picks ? (picks[j][0] || 'E') : x[0]), r: v3dCode(m, picks ? (picks[j][1] || 'E') : x[1]), len: String(x[2]) }; });
   var st = { mount: m, rail: G.sandbox ? (v3dSb.rail || 'Glass') : v3dRail === 'Picket' ? V3D_PICKET : 'Glass', standoff: m === 'Top' ? '' : '1 1/2', post: m === 'Top' ? '40 1/2' : m === 'Inside' ? '39' : '49 1/2', block: m === 'Inside' ? '27 7/8' : '38 5/16',   // inside mount: block set so the bottom channel sits 1/4 in above the cap flashing on a 12 in pony wall (Matt, 30 Nov)
     colour: 'Carbon Black' };
-  return v3dMake(runs, ix.map(function(j){ return String(j + 1); }), st, function(run, k){ var t = ix[k + 1] === ix[k] + 1 ? String(s.turns[ix[k]] || 'S') : 'S', a = /45$/.test(t) ? 45 : 90; return t.charAt(0) === 'R' ? a : t.charAt(0) === 'L' ? -a : 0; }, 'Practice deck');
+  // A rail over MAX_RAIL is split the way the app splits it on Confirm: N matching pieces joined CJ → CJO, every piece with the same channel run.
+  var so = m === 'Top' ? '' : '1 1/2', R2 = [], tags = [], src = [], splits = {};
+  runs.forEach(function(run, k){
+    var total = v3dNum(run.len), N = 1, lens = [total], pcs = [run];
+    if (total > MAX_RAIL){
+      for (N = 2; N <= 6; N++){
+        pcs = []; for (var q = 0; q < N; q++) pcs.push({ l: q ? 'CJO' : run.l, r: q < N - 1 ? 'CJ' : run.r, len: '' });
+        var adj = pcs.map(function(pc){ return pieceAdj(pc, m, so).v; }), sum = adj.reduce(function(t, x){ return t + x; }, 0), W = (total + sum) / N;
+        lens = adj.map(function(x){ return W - x; }); if (Math.max.apply(null, lens) <= MAX_RAIL) break;
+      }
+      N = pcs.length; splits[ix[k]] = { n: N, lens: lens };
+    }
+    pcs.forEach(function(pc, q){ R2.push({ l: pc.l, r: pc.r, len: N > 1 ? String(Math.round(lens[q] * 16) / 16) : run.len }); tags.push(String(ix[k] + 1) + (N > 1 ? String.fromCharCode(97 + q) : '')); src.push(k); });
+  });
+  var out = v3dMake(R2, tags, st, function(run, e){
+    if (src[e + 1] === src[e]) return 0;   // two pieces of one split rail: a straight joint
+    var k = src[e], t = ix[k + 1] === ix[k] + 1 ? String(s.turns[ix[k]] || 'S') : 'S', mm = t.match(/^[RL](\d+(?:\.\d+)?)$/), a = mm ? +mm[1] : 90;
+    return t.charAt(0) === 'R' ? a : t.charAt(0) === 'L' ? -a : 0; }, 'Practice deck');
+  out.splits = splits; return out;
 }
 // every end code the cut sheet template has for this mount, the everyday ones first. W stays out of practice (Matt: almost never used).
 function v3dGameCodes(m){
@@ -7725,12 +7743,13 @@ var v3dSb = null, v3dSbTimer = null, v3dRail = 'Glass', V3D_PICKET = '5/8"';   /
 try { if (localStorage.getItem('v3dRail') === 'Picket') v3dRail = 'Picket'; } catch (e2){}
 var V3D_SB_PARTNER = { F: 'F', FA: 'FA', FC: 'FCO', EC: 'ECO', IC: 'ICO', CJ: 'CJO', I: 'I', IA: 'IA', '6EP': '6EP', '6EPA': '6EPA', T: 'TO' };
 // which way a junction goes, from its codes: joints run straight, this mount's outside corner codes turn right, its inside corner codes turn left
-function v3dSbTurn(m, a, b, flip){
+function v3dSbTurn(m, a, b, flip, ang){
   var OUT = { Fascia: /^(F|FA|FC|EC|3x2FE)$/, Top: /^(EC|F|FA|6EP|6EPA)$/, Inside: /^(IC|FC|F|FA|3x2FE)$/ }[m], IN = { Fascia: /^(IC|I|IA|3x2IE)$/, Top: /^IC$/, Inside: /^(EC|I|IA|3x2IE)$/ }[m];
   var one = function(c){ return /^(CJ|T)/.test(c) ? 'S' : OUT.test(c) ? 'R' : IN.test(c) ? 'L' : ''; };   // joints and T posts carry straight on
   var A = String(a || ''), B = String(b || ''), t = one(A) || one(B.replace(/^(IC|EC|FC|CJ|T)O(-1)?$/, '$1')) || 'S';
   if (flip && t !== 'S') t = t === 'R' ? 'L' : 'R';
-  return t !== 'S' && (/^(FA|IA|6EPA)$/.test(A) || /^(FA|IA|6EPA)$/.test(B)) ? t + '45' : t;   // angled codes are drawn as a 45 degree turn (a 135 degree corner)
+  var an = v3dNum(ang); if (!(an > 91 && an < 179)) an = 135;
+  return t !== 'S' && (/^(FA|IA|6EPA)$/.test(A) || /^(FA|IA|6EPA)$/.test(B)) ? t + (180 - an) : t;   // angled codes turn by 180 minus the corner angle entered (135 until one is typed)
 }
 // Which rows are the main run and which come off a T. After a row that ends in T, the following rows are a branch off the T
 // until a row marked main (added with "Carry on from the T"), which continues straight from the other end of the T.
@@ -7746,7 +7765,7 @@ function v3dSbGroups(){
 function v3dSbBranches(G, lay){
   var grp = v3dSbGroups(), b = v3dSb; if (!grp.branches.length) return;
   grp.branches.forEach(function(br, n){
-    var host = lay.placed.filter(function(p){ return p.sec.tag === String(br.at + 1); })[0]; if (!host) return;
+    var host = lay.placed.filter(function(p){ return parseInt(p.sec.tag, 10) === br.at + 1; }).pop(); if (!host) return;   // the last piece when that row was split
     var eR = host.built.eR || {}, xj = host.sec.M - (eR.ded || 0) + (eR.pw || 0) / 2, flip = !!b.flip[br.at], thb = host.th + (flip ? 1 : -1) * Math.PI / 2;   // off the deck side unless flipped
     var tee = host.built.parts.filter(function(q){ return q.tee; });
     if (!tee.length){   // a T with nothing carrying on past it yet still gets its sleeve
@@ -7768,7 +7787,7 @@ function v3dSbBranches(G, lay){
 function v3dSbSync(G){
   var b = v3dSb, s = G.s; s.m = b.m;
   s.secs = b.rows.map(function(r){ return [r.l || 'E', r.r || 'E', r.len]; });
-  s.turns = b.rows.slice(0, -1).map(function(r, j){ return v3dSbTurn(b.m, r.r, b.rows[j + 1].l, b.flip[j]); });
+  s.turns = b.rows.slice(0, -1).map(function(r, j){ return v3dSbTurn(b.m, r.r, b.rows[j + 1].l, b.flip[j], (b.ang || {})[j]); });
   s.kinds = s.turns.map(function(t){ return t === 'S' ? 'joint' : t.charAt(0) === 'L' ? 'in' : 'out'; });
 }
 function v3dSandbox(){
@@ -7778,14 +7797,14 @@ function v3dSandbox(){
 }
 function v3dSbRedo(full){ var S = v3d; if (!S || !S.game || !S.game.sandbox) return; if (full) S.sbKey = ''; v3dSbSync(S.game); v3dBuild(); v3dView(S.kind || 'iso'); }
 function v3dSbPanel(lay, d){
-  var S = v3d, b = v3dSb, codes = v3dGameCodes(b.m), box = el('v3dSum'), grp = v3dSbGroups(), lastRow = b.rows[b.rows.length - 1], key = b.m + ':' + grp.kind.join('') + ':' + (lastRow.r === 'T'), last = b.rows.length - 1;
+  var S = v3d, b = v3dSb, codes = v3dGameCodes(b.m), box = el('v3dSum'), grp = v3dSbGroups(), lastRow = b.rows[b.rows.length - 1], angled = b.rows.map(function(r, j){ return j < b.rows.length - 1 && (/^(FA|IA|6EPA)$/.test(r.r) || /^(FA|IA|6EPA)$/.test(b.rows[j + 1].l)) ? 'a' : '-'; }).join(''), key = b.m + ':' + grp.kind.join('') + ':' + (lastRow.r === 'T') + ':' + angled, last = b.rows.length - 1;
   if (S.sbKey !== key){
     S.sbKey = key; parkFrac();   // the fraction bar may be docked inside this panel: take it out before the panel is redrawn
     var sel = function(j, side){ var cur = b.rows[j][side ? 'r' : 'l']; return '<select data-sbc="' + j + ':' + side + '" aria-label="Section ' + (j + 1) + (side ? ' right end' : ' left end') + '">' + codes.map(function(c){ return '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>'; };
     box.innerHTML = '<div class="v3lv"><button type="button" class="btn" id="v3dSbBack">‹ Levels</button> <span class="mdot" id="v3dSbDot" style="background:' + MOUNT_COLOR[b.m] + '"></span><b>Mount</b> <select id="v3dSbM" aria-label="Mount">' + MOUNTS.map(function(m){ return '<option' + (m === b.m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select> <b>Rail</b> <select id="v3dSbR" aria-label="Rail type">' + ((lists.railTypes && lists.railTypes.length ? lists.railTypes : ['Glass', V3D_PICKET]).map(function(r){ return '<option value="' + esc(r) + '"' + (r === (b.rail || 'Glass') ? ' selected' : '') + '>' + esc(railLabel(r)) + '</option>'; }).join('')) + '</select></div>' +
       b.rows.map(function(r, j){ return '<div class="v3row' + (grp.kind[j] === 'b' ? ' v3sbbr' : '') + '" data-fracslot><b>' + (grp.kind[j] === 'b' ? '↳ ' : '') + (j + 1) + '</b> ' + sel(j, 0) + ' ' + sel(j, 1) + ' <input class="v3sbl" data-sbl="' + j + '" type="text" inputmode="decimal" enterkeyhint="done" data-frac autocomplete="off" placeholder="Length" aria-label="Section ' + (j + 1) + ' length in inches" value="' + esc(String(r.len || '')) + '">' +
           (b.rows.length > 1 ? ' <button type="button" class="btn v3sbx" data-sbx="' + j + '" aria-label="Remove section ' + (j + 1) + '">×</button>' : '') + ' <span class="muted" id="v3sbI' + j + '"></span></div>' +
-        (j < last ? '<div class="muted v3sbj"><span id="v3sbJ' + j + '"></span> <button type="button" class="btn v3sbx" data-sbf="' + j + '">Flip</button></div>' : ''); }).join('') +
+        (j < last ? '<div class="muted v3sbj"><span id="v3sbJ' + j + '"></span> ' + (angled.charAt(j) === 'a' ? '<input class="v3sbl" data-sba="' + j + '" type="text" inputmode="decimal" autocomplete="off" placeholder="Angle" aria-label="Corner angle between sections ' + (j + 1) + ' and ' + (j + 2) + ', in degrees" value="' + esc(String((b.ang || {})[j] || '135')) + '">° ' : '') + '<button type="button" class="btn v3sbx" data-sbf="' + j + '">Flip</button></div>' : ''); }).join('') +
       '<div>' + (b.rows.length < 12 ? '<button type="button" class="btn pri" id="v3dSbAdd">' + (grp.open ? '+ Add to the branch' : grp.kind[last] === 'm' && lastRow.r === 'T' ? '+ Add a section off the T' : '+ Add section') + '</button> ' + (grp.open || (grp.kind[last] === 'm' && lastRow.r === 'T') ? '<button type="button" class="btn pri" id="v3dSbAddMain">+ Carry on from the T</button> ' : '') : '') + '<button type="button" class="btn" id="v3dSbClr">Clear</button></div><div class="muted" id="v3sbT"></div>';
     el('v3dSbBack').onclick = v3dBuildGame;
     el('v3dSbR').onchange = function(){ b.rail = this.value; v3dSbRedo(false); };
@@ -7793,22 +7812,25 @@ function v3dSbPanel(lay, d){
     box.querySelectorAll('[data-sbc]').forEach(function(q){ q.onchange = function(){ var a = q.getAttribute('data-sbc').split(':'); b.rows[+a[0]][+a[1] ? 'r' : 'l'] = q.value; v3dSbRedo(false); }; });
     box.querySelectorAll('[data-sbl]').forEach(function(q){ q.oninput = function(){ b.rows[+q.getAttribute('data-sbl')].len = q.value; clearTimeout(v3dSbTimer); v3dSbTimer = setTimeout(function(){ v3dSbRedo(false); }, 350); };
       q.onfocus = function(){ setTimeout(function(){ if (!fracBar.hidden && fracBar.parentNode && box.contains(fracBar)) fracBar.scrollIntoView({ block: 'nearest' }); }, 380); }; });
+    box.querySelectorAll('[data-sba]').forEach(function(q){ q.oninput = function(){ b.ang = b.ang || {}; b.ang[+q.getAttribute('data-sba')] = q.value; clearTimeout(v3dSbTimer); v3dSbTimer = setTimeout(function(){ v3dSbRedo(false); }, 400); }; });
     box.querySelectorAll('[data-sbx]').forEach(function(q){ q.onclick = function(){ var j = +q.getAttribute('data-sbx'); b.rows.splice(j, 1); b.flip.splice(Math.min(j, b.flip.length - 1), 1); v3dSbRedo(true); }; });
     box.querySelectorAll('[data-sbf]').forEach(function(q){ q.onclick = function(){ var j = +q.getAttribute('data-sbf'); b.flip[j] = !b.flip[j]; v3dSbRedo(false); }; });
     if (el('v3dSbAdd')) el('v3dSbAdd').onclick = function(){ var pr = b.rows[b.rows.length - 1]; b.rows.push({ l: V3D_SB_PARTNER[pr.r] || 'E', r: 'E', len: '' }); v3dSbRedo(true); };
     if (el('v3dSbAddMain')) el('v3dSbAddMain').onclick = function(){ b.rows.push({ l: 'TO', r: 'E', len: '', main: true }); v3dSbRedo(true); };
-    el('v3dSbClr').onclick = function(){ b.rows = [{ l: 'E', r: 'E', len: '' }]; b.flip = []; v3dSbRedo(true); };
+    el('v3dSbClr').onclick = function(){ b.rows = [{ l: 'E', r: 'E', len: '' }]; b.flip = []; b.ang = {}; v3dSbRedo(true); };
   }
   // what the codes made, per section
   var posts = 0, glass = 0, pick2 = 0, G = S.game;
-  lay.placed.forEach(function(p){
-    var j = +p.sec.tag - 1, nP = p.built.parts.filter(function(q){ return q.kind === 'post'; }).length, o = el('v3sbI' + j); posts += nP; p.built.parts.forEach(function(q){ if (q.kind === 'glass') glass++; if (q.kind === 'picket') pick2++; });
-    if (o){ o.className = p.sec.unknown ? 'v3warn' : 'muted'; o.textContent = p.sec.unknown ? 'no length yet, drawn 3 ft' : nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + p.sec.chText + (p.built.notes.length ? ' · check: ' + p.built.notes.join(' ') : ''); }
+  var perRow = {}; lay.placed.forEach(function(p){ var j0 = parseInt(p.sec.tag, 10) - 1; (perRow[j0] = perRow[j0] || []).push(p); p.built.parts.forEach(function(q){ if (q.kind === 'glass') glass++; if (q.kind === 'picket') pick2++; }); });
+  b.rows.forEach(function(row, j){
+    var ps = perRow[j] || [], p = ps[0], o = el('v3sbI' + j); if (!p) return;
+    var nP = ps.reduce(function(n, q){ return n + q.built.parts.filter(function(z){ return z.kind === 'post'; }).length; }, 0), sp = S.splits[j]; posts += nP;
+    if (o){ o.className = p.sec.unknown ? 'v3warn' : 'muted'; o.textContent = p.sec.unknown ? 'no length yet, drawn 3 ft' : (sp ? 'over ' + MAX_RAIL + '″: split into ' + sp.n + ' × ' + RV3D.fmtIn(sp.lens[0]) + ', joined CJ → CJO · ' : '') + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + p.sec.chText + (sp ? ' each' : '') + (p.built.notes.length ? ' · check: ' + p.built.notes.join(' ') : ''); }
     var jn = el('v3sbJ' + j), fb0 = jn && jn.parentNode.querySelector('[data-sbf]');
     if (jn && grp.kind[j] === 'm' && grp.kind[j + 1] === 'b'){ jn.className = ''; jn.textContent = '↳ T sleeve (7″ across): section ' + (j + 2) + ' comes off the T' + (b.flip[j] ? ', on the outside' : ', on the deck side'); if (fb0) fb0.hidden = false; }
     else if (jn && grp.kind[j] === 'b' && grp.kind[j + 1] === 'm'){ jn.className = ''; jn.textContent = '↳ branch done: section ' + (j + 2) + ' carries straight on from the T'; if (fb0) fb0.hidden = true; }
     else if (jn){ var t = G.s.turns[j], a = b.rows[j].r, c = b.rows[j + 1].l, pair = V3D_SB_PARTNER[a] === c;
-      jn.className = pair ? '' : 'v3warn'; jn.textContent = '↳ ' + a + ' / ' + c + ': ' + (t === 'S' ? (pair ? (a === 'T' ? 'T sleeve (7″ across), the run carries straight on' : 'joins straight on') : 'these two don’t make a corner or a joint, drawn straight') : (t.charAt(0) === 'R' ? 'turns right' : 'turns left') + (/45$/.test(t) ? ' at an angle (drawn at 135°)' : '') + (pair ? '' : ', but the codes don’t pair up'));
+      jn.className = pair ? '' : 'v3warn'; jn.textContent = '↳ ' + a + ' / ' + c + ': ' + (t === 'S' ? (pair ? (a === 'T' ? 'T sleeve (7″ across), the run carries straight on' : 'joins straight on') : 'these two don’t make a corner or a joint, drawn straight') : (t.charAt(0) === 'R' ? 'turns right' : 'turns left') + (/\d$/.test(t) ? ' at the angle entered' : '') + (pair ? '' : ', but the codes don’t pair up'));
       var fb = jn.parentNode.querySelector('[data-sbf]'); if (fb) fb.hidden = t === 'S'; }
   });
   if (el('v3sbT')) el('v3sbT').textContent = b.m + ' mount · ' + posts + ' post' + (posts === 1 ? '' : 's') + (glass ? ' · ' + glass + ' glass' : '') + (pick2 ? ' · ' + pick2 + ' pickets' : '') + (b.m === 'Top' ? ' · on a curb' : b.m === 'Inside' ? ' · on a pony wall' : ' · on a deck');
@@ -7818,7 +7840,7 @@ function v3dGamePanel(){
   var sel = function(j, side){ var cur = G.picks[j][side]; return '<select data-b3="' + j + ':' + side + '" aria-label="Section ' + (j + 1) + (side ? ' right end' : ' left end') + '"' + (G.built ? ' disabled' : '') + '><option value="">' + (side ? 'Right end' : 'Left end') + '</option>' + codes.map(function(c){ return '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>'; };
   var html = '<div class="v3lv"><b>Level</b> ' + V3D_LEVELS.map(function(nm, i){ return '<button type="button" class="btn' + (v3dLevel === i + 1 ? ' pri' : '') + '" id="v3dLv' + (i + 1) + '" aria-pressed="' + (v3dLevel === i + 1) + '">' + (i + 1) + ' · ' + nm + '</button>'; }).join(' ') + ' <button type="button" class="btn" id="v3dSb">Sandbox</button> <b>Rail</b><select id="v3dRailSel" aria-label="Rail type">' + ['Glass', 'Picket'].map(function(r){ return '<option' + (r === v3dRail ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
     '<div><span class="mdot" style="background:' + MOUNT_COLOR[s.m] + '"></span><b style="color:var(--accent)">' + esc(s.m) + ' mount' + (s.name ? ' · ' + esc(s.name) : '') + '.</b> ' + (s.m === 'Top' ? 'The posts sit on a curb on the ground. Stand inside the curb looking out.' : s.m === 'Inside' ? 'The posts bracket onto the inside face of the pony wall. Stand on the patio looking out.' : 'Stand on the deck looking out.') + ' Sections run left to right. Pick both end codes for each section.</div>' +
-    s.secs.map(function(x, j){ return '<div class="v3row"><b>Section ' + (j + 1) + '</b> · ' + f(x[2]) + ' ' + sel(j, 0) + ' ' + sel(j, 1) + '</div>'; }).join('');
+    s.secs.map(function(x, j){ var sp = v3d.splits && v3d.splits[j]; return '<div class="v3row"><b>Section ' + (j + 1) + '</b> · ' + f(x[2]) + ' ' + sel(j, 0) + ' ' + sel(j, 1) + (sp ? '<div class="muted">Over ' + MAX_RAIL + '″, so it splits into ' + sp.n + ' matching pieces of ' + f(sp.lens[0]) + ', joined CJ → CJO. You only code the two ends.</div>' : '') + '</div>'; }).join('');
   if (!G.built){
     var ready = G.picks.every(function(p){ return p[0] && p[1]; });
     html += '<div><button type="button" class="btn pri" id="v3dGo"' + (ready ? '' : ' disabled') + '>Build it</button></div>';
