@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.01-925cb7';
+var APP_VERSION = '2026.12.01-bbc80e';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -5668,20 +5668,69 @@ function openingHtml(o, i){
       '<button type="button" class="btn danger" data-fact="del">Delete</button>' +
     '</div></div>';
 }
+// ---------- Layout: the fence from above, drawn from what was measured, to check it against the site (Matt, 1 Dec) ----------
+// Openings are walked in order. A shared post that is a corner turns the run: Cor / Tran C right, InCor / Float IC / Tran IC left.
+// A new run starts wherever an opening has its own left post and the one before has its own right post; runs are stacked down the page.
+var FENCE_TURN = { 'Cor': 90, 'Tran C': 90, 'InCor': -90, 'Float IC': -90, 'Tran IC': -90 };
+function fenceLayoutHtml(){
+  var ops = fenceOps(), segs = [], posts = [], runs = 1, x = 0, y = 0, h = 0, minX = 0, maxX = 0, minY = 0, maxY = 0, tot = 0, unk = 0, gates = 0, corners = 0, lens = [];
+  var grow = function(px, py){ minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py); };
+  ops.forEach(function(o, i){
+    var L = fNum(o.oo), known = L > 0, nx = ops[i + 1]; if (!known){ L = 48; unk++; } else { tot += L; lens.push(L); }
+    var r = h * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), x2 = x + L * c, y2 = y + L * s, ri = isRun(o) ? runInfo(o) : null;
+    if (o.lp !== 'Open' || !i) posts.push({ x: x, y: y, code: o.lp === 'Open' ? '' : o.lp, c: c, s: s });
+    segs.push({ i: i, x1: x, y1: y, x2: x2, y2: y2, c: c, s: s, L: L, known: known, u: String(o.u || i + 1), gate: !!o.gate, mids: ri ? ri.n - 1 : 0, step: o.stepon ? stepTxtF(o) : '' });
+    if (o.gate) gates++;
+    var code = o.rp !== 'Open' ? o.rp : (nx ? nx.lp : 'Open'), joined = !!nx && (o.rp === 'Open' || nx.lp === 'Open'), t = joined ? (FENCE_TURN[code] || 0) : 0;
+    posts.push({ x: x2, y: y2, code: code === 'Open' ? '' : code, c: c, s: s, corner: !!t, t: t });
+    grow(x2, y2); x = x2; y = y2;
+    if (t){ h += t; corners++; }
+    else if (!joined && nx){ runs++; x = minX; y = maxY + 60; h = 0; grow(x, y); }   // next run starts on a new line
+  });
+  var span = Math.max(maxX - minX, maxY - minY, 96), med = lens.length ? lens.slice().sort(function(a, b){ return a - b; })[Math.floor(lens.length / 2)] : 60;
+  // readable first: at least ~64 px for a typical opening, and never smaller than fits the screen; the box scrolls when the fence is long
+  var boxW = Math.max(280, Math.min(900, (el('fence').clientWidth || 700) - 4)), sc = Math.max(boxW / (span * 1.25), 64 / med), pad = 44 / sc;
+  var W = (maxX - minX + 2 * pad) * sc, H = (maxY - minY + 2 * pad) * sc, fs = 13 / sc, ps = 9 / sc, sw = 4 / sc;
+  var X = function(v){ return (v - minX + pad).toFixed(2); }, Y = function(v){ return (v - minY + pad).toFixed(2); };
+  var txt = function(px, py, t, size, fill, anchor, weight){ return '<text x="' + X(px) + '" y="' + Y(py) + '" font-size="' + size.toFixed(2) + '" fill="' + fill + '" text-anchor="' + (anchor || 'middle') + '" dominant-baseline="middle" font-weight="' + (weight || 800) + '">' + esc(t) + '</text>'; };
+  var out = '';
+  segs.forEach(function(g){
+    var mx = (g.x1 + g.x2) / 2, my = (g.y1 + g.y2) / 2, lx = g.s, ly = -g.c, off = 15 / sc;   // labels sit on the left of the direction of travel
+    out += '<g data-fgo="' + g.i + '" role="button" tabindex="0" aria-label="Opening ' + esc(g.u) + (g.known ? ', ' + fmtFrac(g.L) : ', not measured yet') + (g.gate ? ', gate' : '') + '" style="cursor:pointer">' +
+      '<line x1="' + X(g.x1) + '" y1="' + Y(g.y1) + '" x2="' + X(g.x2) + '" y2="' + Y(g.y2) + '" stroke="transparent" stroke-width="' + (30 / sc).toFixed(2) + '"/>' +
+      '<line x1="' + X(g.x1) + '" y1="' + Y(g.y1) + '" x2="' + X(g.x2) + '" y2="' + Y(g.y2) + '" stroke="' + (g.gate ? 'var(--amberink)' : g.known ? 'var(--accent)' : 'var(--muted)') + '" stroke-width="' + sw.toFixed(2) + '"' + (g.gate || !g.known ? ' stroke-dasharray="' + (8 / sc).toFixed(2) + ' ' + (5 / sc).toFixed(2) + '"' : '') + ' stroke-linecap="round"/>';
+    for (var k = 1; k <= g.mids; k++){ var fx = g.x1 + (g.x2 - g.x1) * k / (g.mids + 1), fy = g.y1 + (g.y2 - g.y1) * k / (g.mids + 1); out += '<rect x="' + (+X(fx) - ps * 0.35).toFixed(2) + '" y="' + (+Y(fy) - ps * 0.35).toFixed(2) + '" width="' + (ps * 0.7).toFixed(2) + '" height="' + (ps * 0.7).toFixed(2) + '" fill="var(--ink)"/>'; }
+    var an = Math.abs(lx) > 0.6 ? (lx > 0 ? 'start' : 'end') : 'middle';
+    out += txt(mx + lx * off, my + ly * off - (an === 'middle' ? 0 : fs * 0.6), g.u + (g.gate ? ' · Gate' : ''), fs, 'var(--ink)', an) +
+      txt(mx + lx * off + (an === 'middle' ? 0 : 0), my + ly * off + (an === 'middle' ? -fs * 1.15 : fs * 0.6), g.known ? fmtFrac(g.L) : 'not measured', fs * 0.92, g.known ? 'var(--deep)' : 'var(--amberink)', an, 700) +
+      (g.step ? txt(mx - lx * off, my - ly * off, g.step, fs * 0.85, 'var(--amberink)', Math.abs(lx) > 0.6 ? (lx > 0 ? 'end' : 'start') : 'middle', 700) : '') + '</g>';
+  });
+  posts.forEach(function(p){
+    var big = p.code && p.code !== 'Mid', z = big ? ps : ps * 0.7, rx = -p.s, ry = p.c, off = 15 / sc;   // post names sit on the right of the direction of travel
+    if (p.t){ var sg = p.t > 0 ? 1 : -1, dx = p.c + sg * p.s, dy = p.s - sg * p.c, dl = Math.sqrt(dx * dx + dy * dy) || 1; rx = dx / dl; ry = dy / dl; off = 20 / sc; }   // a corner's name goes diagonally outside the corner, clear of both runs
+    out += '<rect x="' + (+X(p.x) - z / 2).toFixed(2) + '" y="' + (+Y(p.y) - z / 2).toFixed(2) + '" width="' + z.toFixed(2) + '" height="' + z.toFixed(2) + '" rx="' + (1.5 / sc).toFixed(2) + '" fill="' + (p.corner ? 'var(--accent)' : 'var(--ink)') + '"/>';
+    if (big) out += txt(p.x + rx * off, p.y + ry * off, p.code, fs * 0.8, 'var(--muted)', Math.abs(rx) > 0.6 ? (rx > 0 ? 'start' : 'end') : 'middle', 700);
+  });
+  var ft = Math.floor(tot / 12), inch = tot - ft * 12;
+  return '<div class="card"><h3>Layout, from above</h3><div class="hint">Drawn from the openings in order. Cor turns right, InCor turns left. Tap an opening to go to it.</div>' +
+    '<div class="flayout" style="overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:12px;background:var(--field)"><svg xmlns="http://www.w3.org/2000/svg" width="' + Math.ceil(W) + '" height="' + Math.ceil(H) + '" viewBox="0 0 ' + (W / sc).toFixed(2) + ' ' + (H / sc).toFixed(2) + '" role="img" aria-label="Fence layout from above">' + out + '</svg></div>' +
+    '<div class="hint" id="fLayTot">' + segs.length + ' opening' + (segs.length === 1 ? '' : 's') + (runs > 1 ? ' in ' + runs + ' runs' : '') + ' · ' + ft + '′ ' + fmtFrac(Math.round(inch * 16) / 16) + ' measured' + (corners ? ' · ' + corners + ' corner' + (corners === 1 ? '' : 's') : '') + (gates ? ' · ' + gates + ' gate' + (gates === 1 ? '' : 's') : '') +
+    (unk ? ' · <b style="color:var(--amberink)">' + unk + ' not measured yet (drawn dashed, 4 ft)</b>' : '') + '</div></div>';
+}
 function renderFence(){
   if (isPostsOnly()) return renderPosts();
   el('addOpening').textContent = '+ New opening';
   parkFrac();
   var ops = fenceOps(); if (!ops.length) ops.push(blankOpening(null));
-  if (!fLaserOn()) fenceView = 'ops';
+  if (!fLaserOn() && fenceView === 'laser') fenceView = 'ops';
   var L = fLaserOn() ? fenceLaser() : [], dn = L.filter(function(p){ return p.h != null; }).length;
-  var sw = fLaserOn() ? '<div class="stepdir fview">' + [['ops', 'Openings'], ['laser', 'Laser readings · ' + dn + '/' + L.length]].map(function(v){ var on = fenceView === v[0]; return '<button type="button" class="btn' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-fview="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>' : '';
-  el('addOpening').hidden = fenceView === 'laser';
+  var sw = '<div class="stepdir fview">' + [['ops', 'Openings'], ['layout', 'Layout']].concat(fLaserOn() ? [['laser', 'Laser readings · ' + dn + '/' + L.length]] : []).map(function(v){ var on = fenceView === v[0]; return '<button type="button" class="btn' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-fview="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
+  el('addOpening').hidden = fenceView !== 'ops';
   el('fenceDone').hidden = true;   // Done lives in each card now
   updDoneLbl();
-  var lg = el('laserGo'); lg.hidden = fenceView === 'laser' || !ops.some(function(o){ return fNum(o.oo) > 0; });
+  var lg = el('laserGo'); lg.hidden = fenceView !== 'ops' || !ops.some(function(o){ return fNum(o.oo) > 0; });
   lg.textContent = fLaserOn() ? 'Laser readings · ' + dn + ' of ' + L.length + ' posts ›' : 'Next: laser post heights ›';
-  el('fence').innerHTML = sw + '<div class="fhead">' + esc(fenceTotals(ops)) + '</div>' + (fenceView === 'laser' ? laserListHtml() : ops.map(openingHtml).join(''));
+  el('fence').innerHTML = sw + '<div class="fhead">' + esc(fenceTotals(ops)) + '</div>' + (fenceView === 'laser' ? laserListHtml() : fenceView === 'layout' ? fenceLayoutHtml() : ops.map(openingHtml).join(''));
   el('unitCount').textContent = ops.length;
 }
 function fenceTotals(ops){
@@ -5716,8 +5765,11 @@ el('fence').addEventListener('change', function(e){
   renderFence(); changed();
   if (k === 'stepon' && t.checked){ var s = el('f' + p.i + 'st'); if (s) s.focus(); }
 });
+el('fence').addEventListener('keydown', function(e){ if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-fgo]')){ e.preventDefault(); e.target.closest('[data-fgo]').dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 el('fence').addEventListener('click', function(e){
   var vw = e.target.closest('[data-fview]'); if (vw){ fenceView = vw.getAttribute('data-fview'); renderFence(); window.scrollTo(0, 0); return; }
+  var go = e.target.closest('[data-fgo]');   // layout: tap an opening to go to its card
+  if (go){ var gi = +go.getAttribute('data-fgo'), gop = fenceOps()[gi]; if (gop) gop._open = true; fenceView = 'ops'; renderFence(); var card = el('fence').querySelector('[data-fo="' + gi + '"]'); if (card) card.scrollIntoView({ block: 'start' }); return; }
   var b = e.target.closest('[data-fpost],[data-fact]'); if (!b) return;
   var p = fenceAt(b); if (!p) return;
   var ops = fenceOps(), o = p.o;
