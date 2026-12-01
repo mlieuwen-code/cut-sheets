@@ -255,6 +255,25 @@ details.fold .in{padding:0 20px 20px;display:flex;flex-direction:column;gap:14px
 .layx{width:52px;height:52px;border-radius:26px;border:2px solid var(--line);background:var(--card);font-size:30px;line-height:1;font-weight:700;color:var(--ink)}
 .layfeet{cursor:grab}.layfeet.drag{cursor:grabbing;fill:var(--accent)}
 .practicebar{position:sticky;top:0;z-index:25;margin:0 0 10px;padding:9px 14px;border-radius:12px;background:var(--amberbg);color:var(--amberink);border:1.5px solid var(--need);font-size:15px;font-weight:700;text-align:center}.practicebar b{font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+.codesmount{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.codesmount .chip{display:flex;align-items:center;justify-content:center;gap:8px}
+.codeskey{font-size:14px;color:var(--sub);background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 6px;line-height:1.45}.codeskey b{color:var(--accent);font-weight:900}
+.codesh{margin:18px 0 2px;font-size:20px}.codesnote{margin:0 0 8px;color:var(--muted);font-size:15px}
+.codecard{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 10px}
+.codepic{--deck:rgba(27,120,182,.16);width:150px;height:84px;border-radius:10px;background:var(--field);display:block}
+.codetag{font-family:var(--hfont);font-size:24px;font-weight:900;color:var(--accent);line-height:1.1;letter-spacing:.01em}
+.codewhat{font-weight:800;font-size:16px;margin:3px 0 2px}.codeuse{color:var(--sub);font-size:15px;line-height:1.4}
+.codenums{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:14px;color:var(--muted)}.codenums b{color:var(--ink);font-size:16px;margin-left:3px}
+.codeang{border-collapse:collapse;margin-top:6px;font-size:14px}.codeang th,.codeang td{padding:3px 10px 3px 0;text-align:left}.codeang th{color:var(--muted);font-weight:700}.codeang td{font-weight:800}
+@media (max-width:520px){.codecard{grid-template-columns:1fr}.codepic{width:100%;height:auto}}
+.quizprog{display:flex;justify-content:space-between;font-weight:800;color:var(--muted);margin:0 0 8px}
+.quizqt{font-size:19px;font-weight:800;line-height:1.35;margin:0 0 12px}
+.quizq .codepic{margin:0 0 12px;width:220px;height:auto}.quizpic{width:100%;max-width:520px;height:auto;display:block;margin:0 0 12px;border-radius:12px;background:var(--field)}
+.quizopts{display:grid;gap:10px}.quizopt{text-align:left;font:inherit;font-size:17px;font-weight:700;padding:14px 16px;min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+.quizopt.pre{white-space:pre-line;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}
+.quizopt.right{border-color:#2F7D4F;background:rgba(47,125,79,.14)}.quizopt.wrong{border-color:#A12D22;background:rgba(161,45,34,.12)}.quizopt.dim{opacity:.55}
+.quizwhy{margin:14px 0 12px;padding:12px 14px;border-radius:12px;font-size:16px;line-height:1.45}.quizwhy.ok{background:rgba(47,125,79,.14)}.quizwhy.no{background:var(--amberbg);color:var(--amberink)}
+.quizend{text-align:center;padding:28px 18px}.quizscore{font-family:var(--hfont);font-size:56px;font-weight:900;color:var(--accent)}.quizbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+html[data-theme="dark"] .quizopt.right{border-color:#7FD3A0}html[data-theme="dark"] .quizopt.wrong{border-color:#F2978B}
 svg.laysvg{width:100%;height:auto;max-height:min(60vh,560px);min-height:220px;display:block}
 .layout.full{position:fixed;inset:0;z-index:60;border-radius:0;border:0;overflow:auto;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
 .layout.full svg.laysvg{max-height:none;height:calc(100vh - 200px);min-height:320px}
@@ -718,6 +737,11 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
       <span><strong>Practice Job</strong><span class="s">Learn the app on a pretend job. Nothing saves or sends.</span></span>
       <span class="chev">›</span>
     </button>
+    <button type="button" class="toolbtn" id="codesOpen">
+      <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 7h6M9 11h4"/></svg></span>
+      <span><strong>End Codes</strong><span class="s">What every end code means, with a picture and its deductions.</span></span>
+      <span class="chev">›</span>
+    </button>
     <div class="resume" id="resume" hidden>
       <div class="eyebrow">Pick up where you left off</div>
       <div class="row">
@@ -788,6 +812,30 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
     <div class="card calcres" id="calcRes" hidden></div>
   </section>
 
+  <section id="practice" hidden>
+    <div class="calctop"><button type="button" class="btn" id="pracBack">‹ Start page</button></div>
+    <h1 class="calch">Practice</h1>
+    <p class="calcsub">Learn the app and the end codes. Nothing here saves or sends.</p>
+    <div class="stack">
+    <button type="button" class="toolbtn" id="pracJob"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span><strong>Practice job</strong><span class="s">A pretend job that works like the real thing.</span></span><span class="chev">›</span></button>
+    <button type="button" class="toolbtn" id="pracCodes"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V14"/><path d="M12 18h.01"/><circle cx="12" cy="12" r="10"/></svg></span><span><strong>End Codes quiz</strong><span class="s">10 questions: pictures, meanings and corners.</span></span><span class="chev">›</span></button>
+    <button type="button" class="toolbtn" id="pracMeasure"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3 8.7 2.7a1 1 0 0 0-1.4 0L2.7 7.3a1 1 0 0 0 0 1.4l12.6 12.6a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4Z"/><path d="m7.5 10.5 2-2M10.5 13.5l2-2M13.5 16.5l2-2"/></svg></span><span><strong>Measuring quiz</strong><span class="s">Read a deck and pick the sections, plus the measuring rules.</span></span><span class="chev">›</span></button>
+    </div>
+  </section>
+
+  <section id="quiz" hidden>
+    <div class="calctop"><button type="button" class="btn" id="quizBack">‹ Practice</button></div>
+    <h1 class="calch" id="quizTitle">Quiz</h1>
+    <div id="quizBody"></div>
+  </section>
+
+  <section id="codes" hidden>
+    <div class="calctop"><button type="button" class="btn" id="codesBack">‹ Start page</button></div>
+    <h1 class="calch">End Codes</h1>
+    <p class="calcsub">What each end code means and when to use it. Pictures are from above, standing on the deck (shaded) looking out.</p>
+    <div id="codesBody"><div class="lvmiss">Loading the cut sheet template…</div></div>
+  </section>
+
   <section id="app" hidden>
     <div class="practicebar" id="practiceBar" hidden><b>Practice job</b> · nothing here saves, sends or stays on the tablet</div>
     <div class="apphead">
@@ -806,6 +854,7 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
       <button type="button" class="btn big pri" id="laserGo" hidden>Next: laser post heights ›</button>
       <button type="button" class="btn big" id="addUnit" style="background:var(--chip2)">+ New unit</button>
     </div>
+    <div id="tab-codes" class="stack" hidden><div id="tabCodesBody"></div></div>
   </section>
 </div>
 
@@ -814,6 +863,7 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
   <div class="in">
     <button type="button" class="navtab on" data-t="job">Job Info</button>
     <button type="button" class="navtab" data-t="units"><span id="unitsWord">Units</span> · <span id="unitCount">0</span></button>
+    <button type="button" class="navtab" data-t="codes">Codes</button>
     <button type="button" class="savebtn" id="save">Save<span class="badge" id="checkBadge" hidden></span></button>
   </div>
 </nav>
@@ -862,7 +912,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.11.30-18bd53';
+var APP_VERSION = '2026.12.01-2f32a2';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -1113,6 +1163,7 @@ function removeDraft(d){
 // the template's lists and tables: end codes, deductions, rail limits, mount standards
 var specsReady = false;
 function parseSpecs(L, RT, ET, inputXml){
+    specET = ET;
     endCat = {};
     for (var ec4 = 4; ec4 <= 94; ec4++){ var eck = readCell(ET, 'A' + ec4), ecv = readCell(ET, 'M' + ec4); if (eck !== '') endCat[String(eck)] = String(ecv || '').toLowerCase(); }
     lists.colours = colRange(L, 'A', 2, 40).filter(function(s){ return s.length < 40; });
@@ -2504,7 +2555,7 @@ function drawCodes(mount, turn){
     if (mount === 'Top') return ['EC', 'ECO'];
     return ang ? ['FA', 'FA'] : ['F', 'F'];
   }
-  return mount === 'Inside' ? ['EC', 'ECO'] : ['IC', 'ICO'];
+  return mount === 'Inside' ? ['FC', 'FCO'] : ['IC', 'ICO'];   // inside mount, deck wraps around: an outside corner for the rail (Matt, Dec 2026)
 }
 function drawStrokes(u){ var d = u._dr; if (!d.ov) d.ov = {}; return (d.done || []).concat(d.pts.length ? [d] : []); }
 function shapePts(pt){
@@ -3142,9 +3193,10 @@ function showTab(t){
   tab = t; rememberOpen();
   if (t === 'units' && (units.length || isFence())) renderRuns();
   el('tab-job').hidden = t !== 'job'; el('tab-units').hidden = t !== 'units';
+  if (el('tab-codes')){ el('tab-codes').hidden = t !== 'codes'; if (t === 'codes'){ var jm = String(header.B7 || ''); if (MOUNTS.indexOf(jm) >= 0) codesMount = jm; renderCodes('tabCodesBody', true); } }
   Array.prototype.forEach.call(document.querySelectorAll('.navtab'), function(x){ x.classList.toggle('on', x.getAttribute('data-t') === t); });
   el('eyebrow').textContent = t === 'job' ? 'Step 1 of 2' : (String(header.B4 || '').trim() || 'New job') + ' · Step 2 of 2';
-  el('screenTitle').textContent = t === 'job' ? 'Job Info' : (isPostsOnly() ? 'Posts' : isFence() ? 'Openings' : 'Units');
+  el('screenTitle').textContent = t === 'codes' ? 'End Codes' : t === 'job' ? 'Job Info' : (isPostsOnly() ? 'Posts' : isFence() ? 'Openings' : 'Units');
   applyMount(); window.scrollTo(0, 0);
 }
 Array.prototype.forEach.call(document.querySelectorAll('.navtab'), function(x){ x.onclick = function(){ showTab(x.getAttribute('data-t')); }; });
@@ -3218,10 +3270,6 @@ el('newJob').onclick = function(){
   startNew();
 };
 // start page tool: a practice job for learning the app (nothing is saved, sent or kept)
-el('practiceOpen').onclick = function(){
-  PRACTICE = true; document.documentElement.classList.add('practice'); el('practiceBar').hidden = false;
-  loadData(TEMPLATE_B64, 'practice-job', true, { base64: true });
-};
 function practiceSaved(sheets){
   msg('', true); var m = el('msg');
   var h = document.createElement('div'); h.style.fontWeight = '900'; h.style.marginBottom = '6px';
@@ -3907,6 +3955,260 @@ function calcResult(){
     }).join('') + '</tbody></table>' +
     (over ? '<div class="lvmiss">Over ' + MAX_RAIL + '": in a job this rail would be split, which moves the posts. Split it yourself and run each piece.</div>' : '');
 }
+// ---------- End Codes guide: what every end code means, with a picture and its deductions (start page tool + Codes tab in a job) ----------
+var CODES_ON = false;   // build.py turns this off in the live app until the guide is approved
+var specET = null, codesMount = 'Fascia';
+var CODE_GROUPS = [
+  { h: 'Ends', note: 'Where a run stops.', items: [
+    { c: ['E'], pic: 'end', what: 'End post, finished with an end cap. The rail stops at its own post.', use: 'Where the rail stops without clipping into anything: short of a wall, beside stairs, or at a gate gap.' },
+    { c: ['W'], pic: 'wall', what: 'Wall end post. The rail clips into the wall.', use: 'Used when a top sleeve clip will attach the rail to the wall.' } ] },
+  { h: 'Corners with two posts', note: 'Each rail gets its own post at the corner. Code both sections the same.', mounts: ['Fascia', 'Inside'], items: [
+    { c: ['F'], pic: 'dout', what: 'Fascia end post (double corner). Outside corner, two posts.', use: { Fascia: 'Outside corners: F on both sections.', Inside: 'Outside corners: F on both sections. On inside mount that’s where the deck wraps around the corner, because the rail is on the deck side.' } },
+    { c: ['FA'], pic: 'dout', ang: true, what: 'Same as F, but the corner isn’t square.', use: 'Angled outside corners, and the short straight pieces of a curved fascia (FA–FA).' },
+    { c: ['I'], pic: 'din', what: 'Inside end post (double corner). Inside corner, two posts.', use: { Fascia: 'Inside corners where each rail needs its own post: I on both sections.', Inside: 'Inside corners: I on both sections. On inside mount that’s where the deck corner sticks out, because the rail is on the deck side.' } },
+    { c: ['IA'], pic: 'din', ang: true, what: 'Same as I, but the corner isn’t square.', use: 'Angled inside corners.' } ] },
+  { h: 'Corners with two posts', note: 'Each rail gets its own post at the corner. Code both sections the same.', mounts: ['Top'], items: [
+    { c: ['F'], row: '6EP', pic: 'dout', what: 'Double corner: two posts at the corner.', use: 'Top mount outside corners where each rail gets its own post: F on both sections.' },
+    { c: ['FA'], row: '6EPA', pic: 'dout', ang: true, what: 'Same as F, but the corner isn’t square.', use: 'Angled top mount corners with two posts.' } ] },
+  { h: 'Corners with one post', note: 'One post is shared. The section that owns it gets the plain code; the next section starts on that same post with the O (open) code.', items: [
+    { c: ['EC', 'ECO'], pic: 'sout', what: 'End corner. One post at the corner.', use: 'One-post corners on any mount: top, fascia or inside. Most often top mount outside corners and inside mount inside corners.' },
+    { c: ['IC', 'ICO'], pic: 'sin', what: 'Inside corner. One post at the corner.', use: { Fascia: 'Inside corners on fascia mount.', Top: 'Inside corners on top mount.', Inside: 'Inside corners on inside mount: where the deck corner sticks out, because the rail is on the deck side.' } },
+    { c: ['FC', 'FCO'], pic: 'sout', mounts: ['Fascia', 'Inside'], what: 'Fascia corner. One post at the corner.', use: { Fascia: 'Single-post outside corners on fascia mount. Not used on top mount.', Inside: 'Outside corners on inside mount: where the deck wraps around, because the rail is on the deck side. Not used on top mount.' } } ] },
+  { h: 'Joints', note: 'Two sections share one post along a straight line.', items: [
+    { c: ['CJ', 'CJO'], pic: 'joint', what: 'Center joint. CJ owns the post, CJO starts open on it.', use: 'A long rail split in two, or where two units meet on a shared deck (where a privacy screen lines up).' },
+    { c: ['CJO-1'], pic: 'joint', one: true, what: 'Center joint open, with the top rail 1" shorter.', use: 'An open joint that needs the extra top rail gap.' },
+    { c: ['T', 'TO', 'TO'], pic: 'tee', what: 'T post. A third rail comes in from the side.', use: 'T owns the post. The other two rails start open on it: TO and TO.' } ] },
+  { h: '3x2 posts', note: '3x2s are commonly used for rails that need to receive a top sleeve clip, or for screens.', items: [
+    { c: ['3x2E'], pic: 'end32', what: '3x2 end post.', use: 'The end of a run that needs the bigger post.' },
+    { c: ['3x2FE'], pic: 'end32', mounts: ['Fascia', 'Inside'], what: '3x2 fascia end.', use: 'For example, where a clip is needed to attach.' },
+    { c: ['3x2IE'], pic: 'end32', mounts: ['Fascia', 'Inside'], what: '3x2 inside end.', use: 'A 3x2 end on the inside of a corner.' },
+    { c: ['3x2TE'], pic: 'end32', mounts: ['Top'], what: '3x2 top end.', use: 'A 3x2 end on top mount.' } ] },
+  { h: 'Mid posts', items: [
+    { c: ['M'], pic: 'mid', what: 'Mid post. The posts in between the ends.', use: 'You don’t enter these. The app spaces them out from the length, the same way the cut sheet does.' } ] }
+];
+function codeRow(mount, code){
+  if (!specET) return null;
+  for (var r = 4; r <= 61; r++){ if (String(readCell(specET, 'B' + r)) === mount && String(readCell(specET, 'C' + r)) === code){
+    var n = function(c){ var v = readCell(specET, c + r); return typeof v === 'number' ? v : null; };
+    return { name: String(readCell(specET, 'D' + r) || '').trim().replace(/\bFasica\b/g, 'Fascia'), ch: [n('E'), n('F')], nf: [n('G'), n('H')], fl: [n('I'), n('J')] }; } }
+  return null;
+}
+function sFrac(v){ if (v === null || isNaN(v)) return '—'; var r = Math.round(v * 16) / 16; if (Math.abs(r) < 1e-9) return '0'; return (r < 0 ? '−' : '+') + fmtFrac(Math.abs(r)).replace(/^≈ /, '').replace(/"$/, '').replace(/^0 /, ''); }
+// plan view, standing on the deck looking out (the deck is the shaded side, marked DECK)
+function codePic(kind, codes, o){
+  o = o || {};
+  var A = o.mount ? MOUNT_COLOR[o.mount] : o.col ? MOUNT_COLOR[o.col] : 'var(--accent)', P = 'var(--ink)', D = 'var(--deck)', M = 'var(--muted)', post = function(x, y, w, h){ return '<rect x="' + (x - (w || 9) / 2) + '" y="' + (y - (h || 9) / 2) + '" width="' + (w || 9) + '" height="' + (h || 9) + '" rx="1.5" fill="' + P + '"/>'; };
+  var rail = function(x1, y1, x2, y2){ return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + A + '" stroke-width="5" stroke-linecap="round"/>'; };
+  var lab = function(x, y, t, a){ return '<text x="' + x + '" y="' + y + '" font-size="11" font-weight="900" fill="' + A + '" text-anchor="' + (a || 'middle') + '">' + t + '</text>'; };
+  var note = function(x, y, t, a){ return '<text x="' + x + '" y="' + y + '" font-size="8.5" font-weight="800" fill="' + M + '" text-anchor="' + (a || 'middle') + '">' + t + '</text>'; };
+  var wall = function(x){ return '<rect x="' + x + '" y="10" width="16" height="74" fill="var(--line)"/><path d="M' + x + ' 20l16-10M' + x + ' 34l16-10M' + x + ' 48l16-10M' + x + ' 62l16-10M' + x + ' 76l16-10" stroke="' + M + '" stroke-width="1.2"/>'; };
+  var c0 = codes[0], c1 = codes[1] || codes[0], s = '';
+  if (kind === 'end'){ s = '<rect x="0" y="44" width="128" height="40" fill="' + D + '"/>' + wall(128) + rail(8, 44, 104, 44) + post(108, 44) + '<rect x="112.5" y="38.5" width="3" height="11" rx="1" fill="' + M + '"/>' + note(124, 62, 'end cap', 'end') + lab(104, 30, c0); }
+  else if (kind === 'end32'){ s = '<rect x="0" y="44" width="150" height="40" fill="' + D + '"/>' + rail(8, 44, 110, 44) + post(116, 44, 14, 9) + lab(116, 30, c0); }
+  else if (kind === 'wall'){ s = '<rect x="0" y="44" width="128" height="40" fill="' + D + '"/>' + wall(128) + rail(8, 44, 114, 44) + post(118, 44) + '<path d="M118 37.5h10M118 50.5h10" stroke="' + M + '" stroke-width="2.4"/>' + note(124, 62, 'clip', 'end') + lab(104, 30, c0); }
+  else if (kind === 'dout'){
+    // two posts on the outside of the deck corner, one on each face (tucked in on the deck side would be an I)
+    var rot = function(cx, cy, ang){ return '<rect x="' + (cx - 4.5) + '" y="' + (cy - 4.5) + '" width="9" height="9" rx="1.5" fill="' + P + '" transform="rotate(' + ang + ' ' + cx + ' ' + cy + ')"/>'; };
+    if (o.ang) s = '<path d="M0 34H110L150 74V84H0Z" fill="' + D + '"/>' + rail(8, 29.5, 103, 29.5) + post(109.5, 29.5) + rail(124, 43, 146, 65) + rot(117.4, 36.4, 45) + lab(92, 18, c0) + lab(140, 46, c1) + note(98, 44, '45°') + note(126, 30, '45°', 'start');
+    else s = '<path d="M0 34H110V84H0Z" fill="' + D + '"/>' + rail(8, 29.5, 103, 29.5) + post(109.5, 29.5) + rail(114.5, 45, 114.5, 82) + post(114.5, 38.5) + lab(92, 18, c0) + lab(132, 64, c1); }
+  else if (kind === 'din'){
+    if (o.ang) s = '<path d="M0 50H96L146 0H150V84H0Z" fill="' + D + '"/>' + rail(8, 50, 84, 50) + post(89, 50) + rail(100, 39, 132, 7) + post(96, 43) + lab(68, 68, c0) + lab(126, 34, c1) + note(84, 38, '45°', 'end') + note(108, 56, '45°', 'start');
+    else s = '<path d="M0 50H96V0H150V84H0Z" fill="' + D + '"/>' + rail(8, 50, 84, 50) + post(89, 50) + rail(96, 38, 96, 6) + post(96, 43) + lab(70, 70, c0) + lab(118, 26, c1); }
+  else if (kind === 'sout'){ s = '<path d="M0 34H110V84H0Z" fill="' + D + '"/>' + rail(8, 34, 105, 34) + post(110, 34) + rail(110, 40, 110, 82) + lab(92, 22, c0) + lab(132, 64, c1); }
+  else if (kind === 'sin'){ s = '<path d="M0 50H96V0H150V84H0Z" fill="' + D + '"/>' + rail(8, 50, 91, 50) + post(96, 50) + rail(96, 44, 96, 6) + lab(70, 70, c0) + lab(118, 26, c1); }
+  else if (kind === 'joint'){ s = '<rect x="0" y="44" width="150" height="40" fill="' + D + '"/>' + rail(6, 44, 70, 44) + post(75, 44) + rail(80, 44, 144, 44) + (codes.length > 1 ? lab(42, 32, c0) + lab(108, 32, c1) : lab(108, 32, c0) + lab(42, 32, 'CJ')); }
+  else if (kind === 'tee'){ s = '<rect x="0" y="40" width="150" height="44" fill="' + D + '"/>' + rail(6, 40, 70, 40) + post(75, 40) + rail(80, 40, 144, 40) + rail(75, 46, 75, 82) + lab(40, 28, c0) + lab(112, 28, c1) + lab(90, 70, codes[2] || c1); }
+  else if (kind === 'mid'){ s = '<rect x="0" y="44" width="150" height="40" fill="' + D + '"/>' + rail(10, 44, 140, 44) + post(10, 44) + post(140, 44) + post(53, 44, 7, 7) + post(97, 44, 7, 7) + lab(53, 32, 'M') + lab(97, 32, 'M'); }
+  var dx = 6, dy = 79;
+  if (o.mount === 'Inside'){   // inside mount: same rails and posts, deck on the other side of them
+    var FLIP = { 'M0 34H110V84H0Z': ['M0 0H150V84H110V34H0Z', 124, 14], 'M0 34H110L150 74V84H0Z': ['M0 0H150V74L110 34H0Z', 120, 14], 'M0 50H96V0H150V84H0Z': ['M0 0H96V50H0Z', 6, 14], 'M0 50H96L146 0H150V84H0Z': ['M0 0H146L96 50H0Z', 6, 14] };
+    s = s.replace(/<path d="([^"]+)" fill="var\(--deck\)"\/>/, function(m0, d){ var f = FLIP[d]; if (!f) return m0; dx = f[1]; dy = f[2]; return '<path d="' + f[0] + '" fill="var(--deck)"/>'; });
+  }
+  s += '<text x="' + dx + '" y="' + dy + '" font-size="9" font-weight="900" letter-spacing=".08em" fill="' + M + '">DECK</text>';
+  return '<svg class="codepic" viewBox="0 0 150 84" aria-hidden="true">' + s + '</svg>';
+}
+
+function codesHtml(inJob){
+  var m = codesMount, g = m === 'Top' ? 0 : (inJob && isNum(header.B11) ? parseLen(String(header.B11)) : 1.5);
+  var out = '<div class="codesmount" role="group" aria-label="Mount">' + MOUNTS.map(function(x){ return '<button type="button" class="chip" data-codesm="' + x + '" aria-pressed="' + (x === m) + '"><span class="mdot" style="background:' + (MOUNT_COLOR[x] || 'var(--accent)') + '"></span>' + x + '</button>'; }).join('') + '</div>' +
+    '<div class="codeskey"><b>O</b> = open: no post of its own, it starts on the post before it · <b>A</b> = angled corner · <b>3x2</b> = 3x2 post · ' +
+    'Numbers are what comes off the measurement' + (m === 'Top' ? '' : ' on a 2x2 post at a ' + fmtFrac(g).replace(/^≈ /, '') + ' standoff' + (inJob && isNum(header.B11) ? ' (this job)' : '')) + '. − is shorter, + is longer.</div>';
+  CODE_GROUPS.forEach(function(gr){
+    if (gr.mounts && gr.mounts.indexOf(m) < 0) return;
+    var items = gr.items.filter(function(it){ return !it.mounts || it.mounts.indexOf(m) >= 0; }); if (!items.length) return;
+    out += '<h3 class="codesh">' + esc(gr.h) + '</h3>' + (gr.note ? '<p class="codesnote">' + esc(gr.note) + '</p>' : '');
+    items.forEach(function(it){
+      var use = typeof it.use === 'string' ? it.use : it.use[m];
+      var row = it.c[0] === 'M' ? null : codeRow(m, it.row || it.c[0]), nums = '';
+      if (it.ang) nums = '<div class="codenums">Works out from the corner angle you enter.</div>';
+      else if (row && row.ch[0] !== null){ var v = function(p){ return p[0] === null ? null : p[0] + (p[1] || 0) * g; };
+        nums = '<div class="codenums"><span>Channel <b>' + sFrac(v(row.ch)) + '</b></span><span>Top rail <b>' + sFrac(v(row.nf)) + '</b></span><span>Flat top rail <b>' + sFrac(v(row.fl)) + '</b></span></div>'; }
+      else if (it.c[0] === 'M') nums = '<div class="codenums">Each mid post takes its width out of the run (2" on a 2x2).</div>';
+      out += '<div class="codecard">' + codePic(it.pic, it.c, { ang: it.ang, one: it.one, mount: m }) + '<div class="codetxt"><div class="codetag" style="color:' + MOUNT_COLOR[m] + '">' + it.c.map(esc).join(' · ') + '</div><div class="codewhat">' + esc(it.what) + '</div><div class="codeuse">' + esc(use || '') + '</div>' + nums + '</div></div>';
+    });
+  });
+  return out;
+}
+function renderCodes(box, inJob){ loadSpecs(function(ok){ var b = el(box); if (!b) return; b.innerHTML = ok ? codesHtml(inJob) : '<div class="lvmiss">Couldn’t load the cut sheet template. Open the app once with signal first.</div>'; }); }
+function openCodes(){ el('start').hidden = true; el('codes').hidden = false; window.scrollTo(0, 0); renderCodes('codesBody', false); }
+el('codesOpen').onclick = openCodes;
+el('codesBack').onclick = function(){ el('codes').hidden = true; el('start').hidden = false; };
+document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-codesm]'); if (!b) return; codesMount = b.getAttribute('data-codesm'); var inJob = !!b.closest('#tab-codes'); renderCodes(inJob ? 'tabCodesBody' : 'codesBody', inJob); });
+if (!CODES_ON){ el('codesOpen').remove(); var ct = document.querySelector('.navtab[data-t="codes"]'); if (ct) ct.remove(); }
+// ---------- Practice quizzes: End Codes and Measuring (10 random questions, right/wrong with the reason, score at the end) ----------
+var QUIZ_ON = false;   // build.py turns this off in the live app until approved; Practice Job then opens straight into the practice job
+var quiz = null;
+function qpick(a){ return a[Math.floor(Math.random() * a.length)]; }
+function qshuffle(a){ a = a.slice(); for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function qopts(right, wrong, n){ var w = qshuffle(wrong.filter(function(x, k){ return x !== right && wrong.indexOf(x) === k; })).slice(0, (n || 4) - 1); return qshuffle([right].concat(w)); }
+// which codes a square corner gets, by mount (the same rules the drawing setup uses)
+// deckOut = the deck corner sticks out. On inside mount the rail is on the deck side, so that is an INSIDE corner for the rail.
+function cornerCodes(mount, deckOut){ if (mount === 'Inside') return deckOut ? ['IC', 'ICO'] : ['FC', 'FCO']; return deckOut ? (mount === 'Top' ? ['EC', 'ECO'] : ['F', 'F']) : ['IC', 'ICO']; }
+function codeItems(m){ var out = []; CODE_GROUPS.forEach(function(g){ if (g.mounts && g.mounts.indexOf(m) < 0) return; g.items.forEach(function(it){ if ((!it.mounts || it.mounts.indexOf(m) >= 0) && it.c[0] !== 'M') out.push(it); }); }); return out; }
+var CODE_Q = [
+  function(){ var m = qpick(MOUNTS), items = codeItems(m), sig = function(x){ return x.pic + (x.ang ? 'a' : '') + (x.one ? '1' : ''); }, uniq = items.filter(function(x){ return items.filter(function(y){ return sig(y) === sig(x); }).length === 1; }), it = qpick(uniq), right = it.c.join(' · ');
+    return { q: m + ' mount. Which code goes on the post marked ?', pic: codePic(it.pic, ['?'].concat(it.c.slice(1).map(function(){ return '?'; })), it), opts: qopts(right, items.map(function(x){ return x.c.join(' · '); })), ans: right, why: right + ': ' + it.what }; },
+  function(){ var m = qpick(MOUNTS), items = codeItems(m), it = qpick(items), whats = items.map(function(x){ return x.what; });
+    return { q: 'What does ' + it.c.join(' / ') + ' mean?', opts: qopts(it.what, whats), ans: it.what, why: it.c.join(' / ') + ' is used for: ' + (typeof it.use === 'string' ? it.use : it.use[m]) }; },
+  function(){
+    var cases = [['Fascia', true, 2, 'F and F'], ['Fascia', false, 2, 'I and I'], ['Fascia', false, 1, 'IC and ICO'], ['Inside', true, 2, 'F and F'], ['Inside', true, 1, 'FC and FCO'], ['Inside', false, 2, 'I and I'], ['Inside', false, 1, 'IC and ICO'], ['Top', true, 2, 'F and F'], ['Top', true, 1, 'EC and ECO'], ['Top', false, 1, 'IC and ICO']];   // [mount, rail outside corner, posts, answer]
+    var c = qpick(cases), m = c[0], out = c[1], two = c[2] === 2, right = c[3];
+    var pool = two ? ['F and F', 'I and I', 'EC and ECO', 'IC and ICO', 'CJ and CJO'] : (m === 'Top' ? ['EC and ECO', 'IC and ICO', 'F and F', 'CJ and CJO'] : ['FC and FCO', 'IC and ICO', 'F and F', 'I and I', 'CJ and CJO']);
+    var wrong = pool.filter(function(x){ return x !== right; });
+    var deck = m === 'Inside' ? (out ? ' (the deck wraps around it, the rail is on the deck side)' : ' (the deck corner sticks out, the rail is on the deck side)') : (out ? ' (the deck corner sticks out)' : ' (the deck wraps around it)');
+    return { q: m + ' mount. A square ' + (out ? 'outside' : 'inside') + ' corner' + deck + (two ? ', with two posts: one on the end of each rail.' : ', with one shared post.') + ' What do the two sections get at the corner?',
+      pic: codePic(two ? (out ? 'dout' : 'din') : (out ? 'sout' : 'sin'), ['?', '?'], { mount: m }),
+      opts: qopts(right, wrong), ans: right,
+      why: m + ' mount ' + (out ? 'outside' : 'inside') + ' corner, ' + (two ? 'two posts: ' + right + ', one post on each rail.' : 'one shared post: ' + right.replace(' and ', ' / ') + '. The first section owns the post, the next starts open on it.') }; },
+  function(){ return { q: 'Fascia mount. The deck edge is curved, so the fascia is built from short straight pieces. What do those pieces get?', opts: qopts('FA and FA', ['F and F', 'EC and ECO', 'CJ and CJO', 'E and E']), ans: 'FA and FA', why: 'Each short straight piece of a curved fascia is FA–FA: an angled two-post corner at every bend.' }; },
+  function(){ return { q: 'The rail runs into a wall and a top sleeve clip will hold it to the wall. Which code?', pic: codePic('wall', ['?']), opts: qopts('W', ['E', 'EC', 'CJO', '3x2E']), ans: 'W', why: 'W, wall end post: used when a top sleeve clip attaches the rail to the wall.' }; },
+  function(){ return { q: 'The rail stops on its own post short of the wall, with an end cap. It doesn’t clip into anything. Which code?', pic: codePic('end', ['?']), opts: qopts('E', ['W', 'ECO', 'CJ', 'M']), ans: 'E', why: 'E, end post: the rail stops at its own post and gets an end cap.' }; },
+  function(){ return { q: 'What does the O mean on ECO, ICO, FCO, CJO or TO?', opts: qopts('Open: no post of its own, it starts on the post of the section before it', ['Outside corner', 'Offset post', 'Oversized 3x2 post']), ans: 'Open: no post of its own, it starts on the post of the section before it', why: 'The section that owns a shared post gets the plain code (EC, IC, CJ…). The next section starts open on that same post (ECO, ICO, CJO…).' }; },
+  function(){ var p = qpick([['EC', 'ECO'], ['IC', 'ICO'], ['CJ', 'CJO']]);
+    return { q: 'Section 1 ends ' + p[0] + '. Section 2 starts on that same post. What is section 2’s first end?', opts: qopts(p[1], [p[0], 'E', 'W', 'F', p[1] === 'CJO' ? 'ECO' : 'CJO']), ans: p[1], why: p[0] + ' owns the post, so the next section starts ' + p[1] + ' (open).' }; },
+  function(){ return { q: 'Two units share a deck and a privacy screen will divide them. What goes where the screen lines up?', pic: codePic('joint', ['?', '?']), opts: qopts('CJ and CJO', ['E and E', 'W and W', 'F and F', 'EC and ECO']), ans: 'CJ and CJO', why: 'A center joint where the screen lines up. Each unit keeps its own sections under its own unit number, with the joint between them.' }; },
+  function(){ return { q: 'Which codes are never used on top mount?', opts: qopts('FC and FCO', ['EC and ECO', 'IC and ICO', 'CJ and CJO', 'E and W']), ans: 'FC and FCO', why: 'FC / FCO (fascia corner) are for fascia and inside mount only. Top mount uses EC / ECO at outside corners.' }; },
+  function(){ return { q: 'What does 3x2E mean?', pic: codePic('end32', ['?']), opts: qopts('A 3x2 end post', ['Three end posts, 2" apart', 'An end post 3" from the wall', 'A double corner with 2 posts']), ans: 'A 3x2 end post', why: '3x2s are commonly used for rails that need to receive a top sleeve clip, or for screens.' }; },
+  function(){ var c = qpick(['E', 'W', 'EC', 'CJ', 'IC']), row = codeRow('Fascia', c); if (!row) return null; var val = function(cd){ var r = codeRow('Fascia', cd); return r ? sFrac(r.ch[0] + (r.ch[1] || 0) * 1.5) : null; };
+    var right = val(c), wrong = ['E', 'W', 'EC', 'CJ', 'IC', 'F', 'I', 'FC'].map(val).filter(Boolean);
+    return { q: 'Fascia mount, 2x2 post, 1 1/2 standoff. How much does the ' + c + ' end take off the channel?', opts: qopts(right, wrong), ans: right, why: c + ' channel: ' + right + ' (− is shorter than the measurement). The End Codes guide lists every code.' }; }
+];
+// measuring scenarios: a deck from above, standing on it looking out (up). Building at the bottom.
+function scenFrac(v){ return fmtFrac(v).replace(/^≈ /, '').replace(/"$/, ''); }
+function scenLen(a, b){ return Math.round((a + Math.random() * (b - a)) * 4) / 4; }
+function scenario(){
+  var m = qpick(MOUNTS), shape = qpick(['ww', 'ee', 'u', 'l', 'step']), O = cornerCodes(m, true), I = cornerCodes(m, false), secs, pts, walls = [];
+  if (shape === 'ww'){ secs = [['W', 'W', scenLen(70, 180)]]; pts = [[40, 50], [260, 50]]; walls = [[24, 20, 16, 120], [260, 20, 16, 120]]; }
+  else if (shape === 'ee'){ secs = [['E', 'E', scenLen(60, 160)]]; pts = [[50, 50], [250, 50]]; }
+  else if (shape === 'u'){ secs = [['W', O[0], scenLen(40, 90)], [O[1], O[0], scenLen(90, 200)], [O[1], 'W', 0]]; secs[2][2] = secs[0][2]; pts = [[60, 140], [60, 30], [240, 30], [240, 140]]; }
+  else if (shape === 'l'){ secs = [['W', O[0], scenLen(40, 90)], [O[1], 'W', scenLen(90, 200)]]; pts = [[60, 140], [60, 30], [256, 30]]; walls = [[256, 10, 18, 130]]; }
+  else { secs = [['W', I[0], scenLen(50, 110)], [I[1], O[0], scenLen(30, 60)], [O[1], 'W', scenLen(50, 120)]]; pts = [[40, 100], [150, 100], [150, 30], [262, 30]]; walls = [[24, 70, 16, 70], [262, 0, 16, 140]]; }
+  var clip = shape !== 'ee' && Math.random() < 0.35;
+  if (!clip) secs.forEach(function(x){ if (x[0] === 'W') x[0] = 'E'; if (x[1] === 'W') x[1] = 'E'; });
+  var corners = shape === 'u' ? [1, 1] : shape === 'l' ? [1] : shape === 'step' ? [0, 1] : [];
+  ownCorners(secs, shape);
+  return { m: m, shape: shape, secs: secs, pts: pts, walls: walls, clip: clip, corners: corners };
+}
+// one-post corners: on a U deck the middle (.2) rail owns both posts; otherwise the longer rail owns it (the other starts open)
+function ownCorners(secs, shape){
+  for (var k = 0; k < secs.length - 1; k++){
+    var a = secs[k][1], b = secs[k + 1][0]; if (!/O$/.test(b) && !/O$/.test(a)) continue;
+    var plain = /O$/.test(b) ? a : b, open = plain + 'O';
+    var nextOwns = shape === 'u' ? k === 0 : secs[k + 1][2] > secs[k][2];
+    secs[k][1] = nextOwns ? open : plain; secs[k + 1][0] = nextOwns ? plain : open;
+  }
+  return secs;
+}
+function scenPic(s){
+  var A = 'var(--accent)', P = 'var(--ink)', o = '';
+  var deck = s.shape === 'step' ? 'M40 100H150V30H262V140H40Z' : s.shape === 'ww' || s.shape === 'ee' ? 'M' + (s.shape === 'ww' ? 40 : 50) + ' 50H' + (s.shape === 'ww' ? 260 : 250) + 'V140H' + (s.shape === 'ww' ? 40 : 50) + 'Z' : s.shape === 'l' ? 'M60 30H256V140H60Z' : 'M60 30H240V140H60Z';
+  o += '<path d="' + deck + '" fill="rgba(27,120,182,.16)"/>';
+  o += '<rect x="0" y="140" width="300" height="26" fill="var(--line)"/><text x="150" y="157" font-size="11" font-weight="800" fill="var(--muted)" text-anchor="middle">BUILDING</text>';
+  if (s.shape === 'ee') [[22, 48], [252, 278]].forEach(function(x){ for (var y = 56; y < 140; y += 9) o += '<line x1="' + x[0] + '" y1="' + y + '" x2="' + x[1] + '" y2="' + y + '" stroke="var(--muted)" stroke-width="1.5"/>'; o += '<text x="' + (x[0] + x[1]) / 2 + '" y="48" font-size="10" font-weight="800" fill="var(--muted)" text-anchor="middle">STAIRS</text>'; });
+  s.walls.forEach(function(w){ var cx = w[0] + w[2] / 2, cy = w[1] + w[3] / 2; o += '<rect x="' + w[0] + '" y="' + w[1] + '" width="' + w[2] + '" height="' + w[3] + '" fill="var(--line)"/><text x="' + cx + '" y="' + (cy + 3) + '" font-size="9" font-weight="900" letter-spacing=".12em" fill="var(--muted)" text-anchor="middle" transform="rotate(-90 ' + cx + ' ' + cy + ')">WALL</text>'; });
+  var dbl = s.pts.map(function(p, k){ return k > 0 && k < s.pts.length - 1 && !/O$/.test(s.secs[k - 1][1]) && !/O$/.test(s.secs[k][0]); });   // F, FA, I, IA, 6EP: two posts
+  var pull = function(p, q, d){ var dx = q[0] - p[0], dy = q[1] - p[1], L = Math.sqrt(dx * dx + dy * dy) || 1; return [p[0] + dx / L * d, p[1] + dy / L * d]; };
+  for (var k = 0; k < s.pts.length - 1; k++){ var a = s.pts[k], b = s.pts[k + 1];
+    if (dbl[k]) a = pull(a, b, 9); if (dbl[k + 1]) b = pull(b, a, 5);
+    o += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + A + '" stroke-width="5" stroke-linecap="round"/>';
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, vert = a[0] === b[0], dx = vert ? (mx < 150 ? -8 : 8) : 0, dy = vert ? 4 : -9;
+    o += '<text x="' + (mx + dx) + '" y="' + (my + dy) + '" font-size="12" font-weight="900" fill="' + P + '" text-anchor="' + (vert ? (mx < 150 ? 'end' : 'start') : 'middle') + '">' + scenFrac(s.secs[k][2]) + '"</text>';
+    o += '<circle cx="' + (mx + (vert ? (mx < 150 ? 12 : -12) : 0)) + '" cy="' + (my + (vert ? 0 : 14)) + '" r="8" fill="' + A + '"/><text x="' + (mx + (vert ? (mx < 150 ? 12 : -12) : 0)) + '" y="' + (my + (vert ? 4 : 18)) + '" font-size="11" font-weight="900" fill="#fff" text-anchor="middle">' + (k + 1) + '</text>'; }
+  // two-post corners: posts sit on the outside faces of the deck corner (the deck is always on the right of the run direction)
+  var out2 = function(p, k){ var a = [p[0] - s.pts[k - 1][0], p[1] - s.pts[k - 1][1]], b = [s.pts[k + 1][0] - p[0], s.pts[k + 1][1] - p[1]], la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]); a = [a[0] / la, a[1] / la]; b = [b[0] / lb, b[1] / lb];
+    var na = [a[1], -a[0]], nb = [b[1], -b[0]]; return [[p[0] - a[0] * 0.5 + na[0] * 4.5, p[1] - a[1] * 0.5 + na[1] * 4.5], [p[0] + b[0] * 4.5 + nb[0] * 4.5, p[1] + b[1] * 4.5 + nb[1] * 4.5]]; };
+  s.pts.forEach(function(p, k){ (dbl[k] ? out2(p, k) : [p]).forEach(function(q){ o += '<rect x="' + (q[0] - 4.5) + '" y="' + (q[1] - 4.5) + '" width="9" height="9" rx="1.5" fill="' + P + '"/>'; }); });
+  o += '<text x="150" y="124" font-size="10" font-weight="700" fill="var(--muted)" text-anchor="middle">you, looking out ↑</text>';
+  return '<svg class="quizpic" viewBox="0 0 300 166" aria-hidden="true">' + o + '</svg>';
+}
+function scenText(secs){ return secs.map(function(x, k){ return (k + 1) + ': ' + x[0] + '–' + x[1] + '  ' + scenFrac(x[2]) + '"'; }).join('\n'); }
+var MEASURE_Q = [
+  function(){ var s = scenario(), right = scenText(s.secs), O = cornerCodes(s.m, true), I = cornerCodes(s.m, false);
+    var wrongs = [], other = MOUNTS.filter(function(x){ return x !== s.m; });
+    // another mount's corner codes, corner by corner (the section end gets the first, the next section's start the second)
+    var asMount = function(om){ var c = s.secs.map(function(x){ return x.slice(); }); s.corners.forEach(function(out, k){ var cc = cornerCodes(om, !!out); c[k][1] = cc[0]; c[k + 1][0] = cc[1]; }); return scenText(ownCorners(c, s.shape)); };
+    if (s.corners.length) other.forEach(function(om){ wrongs.push(asMount(om)); });
+    // the common slip: the left section always owning the corner post
+    if (s.secs.some(function(x){ return /O$/.test(x[0]) || /O$/.test(x[1]); })) wrongs.push(scenText(s.secs.map(function(x, k){ var a = x[0], b = x[1]; if (k > 0 && /O$|^EC$|^IC$|^FC$/.test(a) && a !== 'E' && a !== 'W') a = a.replace(/O$/, '') + 'O'; if (k < s.secs.length - 1 && /O$/.test(b)) b = b.replace(/O$/, ''); return [a, b, x[2]]; })));
+    var swapCodes = function(map){ return scenText(s.secs.map(function(x){ return [map[x[0]] || x[0], map[x[1]] || x[1], x[2]]; })); };
+    wrongs.push(swapCodes({ W: 'E', E: 'W' }));
+    wrongs.push(scenText(s.secs.map(function(x){ return [x[0].replace(/O$/, ''), x[1].replace(/O$/, ''), x[2]]; })));
+    wrongs.push(scenText(s.secs.map(function(x){ return [x[0], x[1], x[2] + 2]; })));
+    var why = [s.m + ' mount.', s.secs.length > 1 ? (s.shape === 'step' ? 'The inside corner takes ' + I.join(' / ') + ', the outside corner ' + O.join(' / ') + '.' : 'Outside corners take ' + O.join(' / ') + '.') : '',
+      s.shape === 'ee' ? 'Both ends stop beside the stairs on their own posts with end caps: E–E.' : s.clip ? 'The rail clips into the wall, so those ends are W.' : 'At the wall the rail stops on its own post with an end cap: E. W is only when a top sleeve clip attaches it to the wall.',
+      'Sections go left to right, standing on the deck looking out.'].filter(Boolean).join(' ');
+    return { q: s.m + ' mount.' + (s.clip ? ' A top sleeve clip attaches the rail to the wall.' : '') + ' Which sections do you enter for this deck?', pic: scenPic(s), opts: qopts(right, wrongs), ans: right, why: why, pre: true }; },
+  function(){ return { q: 'Which order are the sections numbered in?', opts: qopts('Left to right, standing on the deck looking out', ['Right to left, standing on the deck looking out', 'Left to right, looking at the building from outside', 'Longest section first']), ans: 'Left to right, standing on the deck looking out', why: 'Always stand on the deck, look out, and number left to right.' }; },
+  function(){ return { q: 'A rail is floating (not "Floats"). What does that do to the section?', opts: qopts('It makes the section non-substrate', ['It adds a mid post', 'It changes the end to ECO', 'Nothing, it is just a note']), ans: 'It makes the section non-substrate', why: 'Tick “This rail is floating” and the section goes on the cut sheet as Non-Sub = Yes.' }; },
+  function(){ return { q: 'A recessed deck. When does it get short floating returns at the ends (like E–ECO)?', opts: qopts('Only when the gap between the railing and the wall would be over 4"', ['Always on a recessed deck', 'Only on top mount', 'When the deck is over 10 ft long']), ans: 'Only when the gap between the railing and the wall would be over 4"', why: 'Short returns only go in when the railing would leave more than 4" to the wall.' }; },
+  function(){ return { q: 'You get to a unit and it isn’t ready to measure. What do you do?', opts: qopts('Tap “Not ready” on the unit so it stays off the cut sheet', ['Enter a guess and fix it later', 'Delete the unit', 'Leave the sections blank and save']), ans: 'Tap “Not ready” on the unit so it stays off the cut sheet', why: 'Not ready units stay off the cut sheet and go on a Not Ready list. When you come back, they save on their own “Missing” sheet.' }; },
+  function(){ return { q: 'Where does a railing gate go on the cut sheet?', opts: qopts('As its own section in the run, labelled Gate (non-substrate)', ['On a separate gate sheet', 'In the notes only', 'Added onto the next section’s length']), ans: 'As its own section in the run, labelled Gate (non-substrate)', why: 'A gate is just another section, like “101.3 Gate”, and it is non-substrate.' }; },
+  function(){ return { q: 'A run is longer than the longest rail you can cut. What happens?', opts: qopts('The app splits it into matching pieces joined CJ → CJO', ['You enter two units', 'You use W at both ends', 'Nothing, the shop sorts it out']), ans: 'The app splits it into matching pieces joined CJ → CJO', why: 'Confirm the length and the app splits it into equal pieces with CJ → CJO joints.' }; },
+  function(){ return { q: 'Top mount. A gate post that stands on its own (not part of the railing) is usually…', opts: qopts('2 1/2" taller than the rail posts', ['The same height as the rail posts', '2 1/2" shorter than the rail posts', 'Always 42"']), ans: '2 1/2" taller than the rail posts', why: 'A standalone top mount gate post is usually 2 1/2" taller, to match the railing height (post + top rail).' }; },
+  function(){ return { q: 'Same unit stack on each floor (611, 511, 411…). The same section on another floor is within 6". What should happen?', opts: qopts('Match the post count: add posts, never take one away', ['Take a post away to match', 'Nothing, each floor is separate', 'Use the lowest floor’s length everywhere']), ans: 'Match the post count: add posts, never take one away', why: 'Towers should show the same posts and channels per section from the ground, so add posts to match within 6". The tower margin on each unit helps you check.' }; },
+  function(){ return { q: 'Which mounts does Ridgeway use?', opts: qopts('Top, Fascia and Inside', ['Top, Side and Fascia', 'Top and Side only', 'Fascia, Inside and Core drilled']), ans: 'Top, Fascia and Inside', why: 'Top, Fascia and Inside. Side mount is the same thing as fascia mount.' }; }
+];
+function quizStart(kind){
+  var bank = kind === 'codes' ? CODE_Q : MEASURE_Q, qs = [], tries = 0, scen = 0;
+  while (qs.length < 10 && tries++ < 200){
+    var gen = kind === 'measure' && scen < 5 ? bank[0] : qpick(bank), q = gen(); if (!q) continue;
+    if (kind === 'measure' && gen === bank[0]) scen++; else if (qs.some(function(x){ return x.q === q.q; })) continue;
+    qs.push(q);
+  }
+  quiz = { kind: kind, qs: qshuffle(qs), i: 0, score: 0, picked: null };
+  el('practice').hidden = true; el('quiz').hidden = false; window.scrollTo(0, 0); renderQuiz();
+}
+function renderQuiz(){
+  var z = quiz, b = el('quizBody');
+  el('quizTitle').textContent = z.kind === 'codes' ? 'End Codes quiz' : 'Measuring quiz';
+  if (z.i >= z.qs.length){
+    var pct = Math.round(z.score / z.qs.length * 100);
+    b.innerHTML = '<div class="card quizend"><div class="quizscore">' + z.score + ' / ' + z.qs.length + '</div><p>' + (pct >= 90 ? 'Nailed it.' : pct >= 70 ? 'Good work. Have another go to clean up the misses.' : 'Keep at it. The End Codes guide on the start page shows every code with a picture.') + '</p>' +
+      '<div class="quizbtns"><button type="button" class="btn pri" data-quiz="again">Try again</button><button type="button" class="btn" data-quiz="back">Back to Practice</button></div></div>';
+    return;
+  }
+  var q = z.qs[z.i], done = z.picked !== null;
+  b.innerHTML = '<div class="quizprog"><span>Question ' + (z.i + 1) + ' of ' + z.qs.length + '</span><span>Score ' + z.score + '</span></div>' +
+    '<div class="card quizq"><div class="quizqt">' + esc(q.q) + '</div>' + (q.pic || '') +
+    '<div class="quizopts">' + q.opts.map(function(o, k){ var cls = done ? (o === q.ans ? ' right' : k === z.picked ? ' wrong' : ' dim') : '';
+      return '<button type="button" class="quizopt' + (q.pre ? ' pre' : '') + cls + '" data-qopt="' + k + '"' + (done ? ' disabled' : '') + '>' + esc(o) + '</button>'; }).join('') + '</div>' +
+    (done ? '<div class="quizwhy ' + (q.opts[z.picked] === q.ans ? 'ok' : 'no') + '"><b>' + (q.opts[z.picked] === q.ans ? 'Right.' : 'Not quite.') + '</b> ' + esc(q.why) + '</div><button type="button" class="btn pri big" data-quiz="next">' + (z.i + 1 < z.qs.length ? 'Next question ›' : 'See your score ›') + '</button>' : '') + '</div>';
+}
+function startPracticeJob(){ PRACTICE = true; document.documentElement.classList.add('practice'); el('practiceBar').hidden = false; el('practice').hidden = true; el('start').hidden = true; loadData(TEMPLATE_B64, 'practice-job', true, { base64: true }); }
+el('practiceOpen').onclick = function(){ if (!QUIZ_ON) return startPracticeJob(); el('start').hidden = true; el('practice').hidden = false; window.scrollTo(0, 0); loadSpecs(function(){}); };
+el('pracBack').onclick = function(){ el('practice').hidden = true; el('start').hidden = false; };
+el('pracJob').onclick = startPracticeJob;
+el('pracCodes').onclick = function(){ loadSpecs(function(){ quizStart('codes'); }); };
+el('pracMeasure').onclick = function(){ loadSpecs(function(){ quizStart('measure'); }); };
+el('quizBack').onclick = function(){ quiz = null; el('quiz').hidden = true; el('practice').hidden = false; window.scrollTo(0, 0); };
+el('quiz').addEventListener('click', function(e){
+  var o = e.target.closest('[data-qopt]'), a = e.target.closest('[data-quiz]');
+  if (o && quiz && quiz.picked === null){ quiz.picked = +o.getAttribute('data-qopt'); var q = quiz.qs[quiz.i]; if (q.opts[quiz.picked] === q.ans) quiz.score++; renderQuiz(); var w = el('quizBody').querySelector('.quizwhy'); if (w) try { w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) {} return; }
+  if (!a) return; var act = a.getAttribute('data-quiz');
+  if (act === 'next'){ quiz.i++; quiz.picked = null; renderQuiz(); window.scrollTo(0, 0); }
+  else if (act === 'again') quizStart(quiz.kind);
+  else if (act === 'back') el('quizBack').onclick();
+});
 el('calcOpen').onclick = openCalc;
 el('calcBack').onclick = closeCalc;
 el('calc').addEventListener('click', function(e){
