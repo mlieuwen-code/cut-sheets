@@ -225,7 +225,7 @@ details.fold .in{padding:0 20px 20px;display:flex;flex-direction:column;gap:14px
 .chk input:focus-visible{outline:3px solid var(--aline);outline-offset:2px}
 .uinfo{flex:1 1 160px;min-width:0;padding-top:4px}
 .usum{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
-.uacts{display:flex;gap:6px}
+.uacts{display:flex;gap:6px}.uacts .btn{padding:0 9px}   /* tighter, so the row still fits on one line with the 3D button in it */
 .uchecks{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:-6px}
 .custbox{border-radius:18px;border:2px solid var(--aline);background:var(--tint);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .custbox .fld input{background:var(--card)}
@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.01-3f661d';
+var APP_VERSION = '2026.12.01-925cb7';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3262,7 +3262,7 @@ function unitHtml(u, i){
       '<input class="unum" id="u' + i + '_num" data-ufield="unit" type="text" autocomplete="off" aria-label="Unit number" placeholder="Unit #" value="' + esc(u.unit) + '">' +
       '<div class="dupwarn" id="u' + i + '_dup"' + (dupUnit(u) ? '' : ' hidden') + '>' + (dupUnit(u) ? esc(u.unit) + ' is already used' : '') + '</div></div>' +
     '<div class="uinfo"><div class="eyebrow">Unit' + (nr ? ' <span class="nrtag">Not ready for measure</span>' : '') + '</div><div class="usum" id="u' + i + '_sum">' + esc(unitSum(u)) + '</div></div>' +
-    '<div class="uacts"><button type="button" class="btn" data-act="draw" aria-pressed="' + (!!u._dr) + '">Draw</button><button type="button" class="btn" data-act="layout" aria-pressed="' + (!!u._layout) + '">' + (u._layout ? 'Hide layout' : 'Layout') + '</button>' + (VIEW3D_ON && PRACTICE ? '<button type="button" class="btn" data-act="view3d">See it in 3D</button>' : '') + '<button type="button" class="btn" data-act="ucopy">Copy unit</button><button type="button" class="btn" data-act="ucodes">Copy post codes to next unit</button>' + nrBtn + '<button type="button" class="btn danger" data-act="udel">Delete</button></div></div>' +
+    '<div class="uacts"><button type="button" class="btn" data-act="draw" aria-pressed="' + (!!u._dr) + '">Draw</button><button type="button" class="btn" data-act="layout" aria-pressed="' + (!!u._layout) + '">' + (u._layout ? 'Hide layout' : 'Layout') + '</button>' + (VIEW3D_ON ? '<button type="button" class="btn" data-act="view3d" aria-label="See it in 3D">3D</button>' : '') + '<button type="button" class="btn" data-act="ucopy">Copy unit</button><button type="button" class="btn" data-act="ucodes">Copy post codes to next unit</button>' + nrBtn + '<button type="button" class="btn danger" data-act="udel">Delete</button></div></div>' +
     '<div class="uchecks"><label class="chk" for="u' + i + '_cust"><input type="checkbox" id="u' + i + '_cust" data-ufield="custom"' + (u.custom ? ' checked' : '') + '>Custom post height</label>' +
       '<label class="chk" for="u' + i + '_md"><input type="checkbox" id="u' + i + '_md" data-ufield="mountdiff"' + (u.mountDiff ? ' checked' : '') + '>Different mount</label>' +
       (scrMounted() ? '' : '<label class="chk" for="u' + i + '_scr"><input type="checkbox" id="u' + i + '_scr" data-ufield="screen"' + (u.screen ? ' checked' : '') + '>Privacy screen</label>') +
@@ -7598,7 +7598,14 @@ function v3dBuild(){
     return '<div' + (s.unknown ? ' class="v3warn"' : '') + '><b>' + esc(s.tag) + '</b> · ' + esc(s.endL) + ' – ' + esc(s.endR) + ' · ' + (s.unknown ? 'no measurement yet (drawn 3 ft, orange)' : '<b>' + f(s.M) + '</b>') +
       ' · ' + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + esc(s.chText) + (turn ? ' · ' + turn : '') + (p.built.notes.length && !s.unknown ? ' <span class="v3warn">· check: ' + esc(p.built.notes.join(' ')) + '</span>' : '') + '</div>';
   }).join('') + '<div class="muted">' + esc(job.mount) + ' mount · ' + esc(job.railType) + ' · post ' + f(job.postHeight) + ' · ' + counts.post + ' posts' + (counts.glass ? ' · ' + counts.glass + ' glass' : '') + (counts.picket ? ' · ' + counts.picket + ' pickets' : '') + '</div>' +
-    (d.assumed.length ? '<div class="v3warn">Not filled in yet, so drawn with the standard: ' + esc(d.assumed.join(', ')) + '.</div>' : '');
+    (d.assumed.length ? '<div class="v3warn">Not filled in yet, so drawn with the standard: ' + esc(d.assumed.join(', ')) + '.</div>' : '') +
+    (function(){   // real jobs: say what the picture leaves out, and that it is only a picture
+      var u = S.u, skip = []; if (!u || !u.secs) return '';
+      if (u.secs.some(function(r){ return isGateSec(u, r); })) skip.push('gates (drawn as rail)');
+      if (u.secs.some(function(r){ return hasStep(r); })) skip.push('steps and height changes');
+      if (u.secs.some(function(r){ return swOn(r); })) skip.push('slopes (drawn level)');
+      return '<div class="muted">A picture to check your codes and lengths. It never changes the cut sheet.' + (skip.length ? ' <span class="v3warn">Not drawn: ' + esc(skip.join(', ')) + '.</span>' : '') + '</div>';
+    })();
   v3dShowPick(null);
 }
 function v3dView(kind){
