@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-3f1251';
+var APP_VERSION = '2026.12.02-4bc23d';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7155,6 +7155,10 @@ renderSetups();
     if (sec.scr) parts.forEach(function (q) { if (q.kind === 'glass') { q.frost = true; q.label = 'Screen ' + q.label.charAt(0).toLowerCase() + q.label.slice(1); } });
     var t0 = -eL.tr, t1 = sec.M + eR.tr;
     if (t1 - t0 > 0.1) add('toprail', t0, t1, railW, 0, railH, 'Top rail', t1 - t0);
+    // an end cap closes the open end of the top rail at an E post (the cut sheet's Setback column says Cap there too)
+    var CAPT = 0.1875, capAt = function (e, set) { return /^(E|3x2E)$/.test(e.code) || /cap/i.test(set || ''); };
+    if (t1 - t0 > 0.1 && capAt(eL, sec.setL)) add('cap', t0 - CAPT, t0, railW, 0, railH, 'End cap', railW);
+    if (t1 - t0 > 0.1 && capAt(eR, sec.setR)) add('cap', t1, t1 + CAPT, railW, 0, railH, 'End cap', railW);
     if (job.mount === 'Top') parts.filter(function (q) { return q.kind === 'post'; }).forEach(function (q) {
       var c = (q.x0 + q.x1) / 2, ps = job.bracketHeight === 5 ? 5 : 4, E = 0.25;
       // end posts take the offset plate, with the plate running toward the railing; mids, corners and joints are centred
@@ -7461,11 +7465,13 @@ function v3dProfile(q, job){
       glassTop: [[-1.189, 0], [-0.327, 0], [-0.327, 1.33], [0.327, 1.33], [0.327, 0], [1.189, 0]].concat(arch(1.189, 1.78, 2)),
       picketTop: [[-1.25, 0], [-1, 0], [-1, 0.25], [1, 0.25], [1, 0], [1.25, 0]].concat(arch(1.25, 1.78, 2)),
       glassCh: [[-0.75, 0], [-0.68, 0], [-0.68, 0.68], [0.68, 0.68], [0.68, 0], [0.75, 0], [0.75, 1.202], [0.5, 1.452], [0.24, 1.452], [0.24, 0.75], [-0.24, 0.75], [-0.24, 1.452], [-0.5, 1.452], [-0.75, 1.202]],
-      picketCh: [[-1, 0], [-0.875, 0], [-0.875, 0.875], [0.875, 0.875], [0.875, 0], [1, 0], [1, 1], [-1, 1]]
+      picketCh: [[-1, 0], [-0.875, 0], [-0.875, 0.875], [0.875, 0.875], [0.875, 0], [1, 0], [1, 1], [-1, 1]],
+      glassCap: [[-1.25, -0.06], [1.25, -0.06]].concat(arch(1.25, 1.84, 2.06)), picketCap: [[-1.31, -0.06], [1.31, -0.06]].concat(arch(1.31, 1.84, 2.06))   // solid, a hair bigger than the rail it closes
     };
   }
   var pk = job.family === 'picket';
   if (q.kind === 'toprail' && !job.flat) return V3D_PROFILES[pk ? 'picketTop' : 'glassTop'];
+  if (q.kind === 'cap' && !job.flat) return V3D_PROFILES[pk ? 'picketCap' : 'glassCap'];
   if (q.kind === 'channel' && q.label === 'Bottom channel') return V3D_PROFILES[pk ? 'picketCh' : 'glassCh'];
   return null;
 }
@@ -7706,7 +7712,7 @@ function v3dBuild(){
     counts.post += nP; p.built.parts.forEach(function(q){ if (q.kind === 'glass') counts.glass++; if (q.kind === 'picket') counts.picket++; });
     var turn = j ? (j.type === 'joint' && j.pick === 'S' ? 'joins straight into ' : j.pick === 'L' ? 'turns left into ' : j.pick === 'R' ? 'turns right into ' : 'runs straight into ') + esc(j.b) : '';
     return '<div' + (s.unknown ? ' class="v3warn"' : '') + '><b>' + esc(s.tag) + '</b> · ' + esc(s.endL) + ' – ' + esc(s.endR) + ' · ' + (s.unknown ? 'no measurement yet (drawn 3 ft, orange)' : '<b>' + f(s.M) + '</b>') +
-      (s.scr ? ' · <b>privacy screen</b>, post ' + f(s.postH || job.postHeight) + (s.post32 ? ' (3x2)' : '') + ', double channel ' + f(s.down) + ' down' : '') + ' · ' + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + esc(s.chText) + (turn ? ' · ' + turn : '') + (p.built.notes.length && !s.unknown ? ' <span class="v3warn">· check: ' + esc(p.built.notes.join(' ')) + '</span>' : '') + '</div>';
+      (s.scr ? ' · <b>privacy screen</b>, post ' + f(s.postH || job.postHeight) + (s.post32 ? ' (3x2)' : '') + ', double channel ' + f(s.down) + ' down' : '') + ' · ' + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + esc(s.chText) + (turn ? ' · ' + turn : '') + (p.built.notes.length && !s.unknown && !S.sheet ? ' <span class="v3warn">· check: ' + esc(p.built.notes.join(' ')) + '</span>' : '') + '</div>';
   }).join('') + '<div class="muted">' + esc(job.mount) + ' mount · ' + esc(job.railType) + ' · post ' + f(job.postHeight) + ' · ' + counts.post + ' posts' + (counts.glass ? ' · ' + counts.glass + ' glass' : '') + (counts.picket ? ' · ' + counts.picket + ' pickets' : '') + '</div>' +
     S.wscr.map(function(w, k){ return '<div><b>Screen ' + (k + 1) + '</b> · ' + w.name + ' · <b>' + f(w.size) + '</b> · ' + w.posts + ' posts · top rail ' + f(w.top) + ' · channels ' + w.bays + '@ ' + f(w.chan).replace('″', '') + '</div>'; }).join('') +
     (S.wscr.length ? '<div class="muted">The unit’s screens stand beside the railing: the app doesn’t record which post each one comes off.</div>' : '') +
