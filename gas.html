@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-59b65c';
+var APP_VERSION = '2026.12.02-2772b7';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3113,16 +3113,11 @@ var TOP_FLOOR = 6;
 function floorDirection(h, cb){
   ensureJobParts(h);
   var part = String(h._floor || '').trim() || splitJob(h.B4)[1], n = floorNum(part);
-  var apt = h._kind !== 'th' && !/\b(bldg|building|block|blk)\b/i.test(part);
-  // the last two floor tabs say which way the job is going (so fixing a floor number by hand also fixes the direction)
-  var d0 = 0;
+  if (h._dir === 1 || h._dir === -1) return cb(h._dir);
   if (floors && floors.length >= 2){
     var a = floorNum(floors[floors.length - 2].header._floor), b = floorNum(floors[floors.length - 1].header._floor);
-    if (a !== null && b !== null && a !== b) d0 = b > a ? 1 : -1;
+    if (a !== null && b !== null && a !== b) return cb(b > a ? 1 : -1);
   }
-  if (!d0 && (h._dir === 1 || h._dir === -1)) d0 = h._dir;
-  if (d0 === 1 && apt && n !== null && n >= TOP_FLOOR) d0 = -1;   // never count up past the top floor: turn around and go down
-  if (d0) return cb(d0);
   if (n === null || n <= 2 || h._kind === 'th' || /\b(bldg|building|block|blk)\b/i.test(part)) return cb(1);
   if (n >= TOP_FLOOR) return cb(-1);
   ask('Which way is the next floor from ' + part + '?', 'Down to ' + bumpPart(part, -1), function(){ cb(-1); }, 'Up to ' + bumpPart(part, 1), function(){ cb(1); });
@@ -4021,7 +4016,11 @@ el('units').addEventListener('change', function(e){
   // a section's length / ends / floats changed: the laser list may have more or fewer posts now
   if (p.u.laser && /^(len|l|r|fl|fr)$/.test(t.getAttribute('data-key') || '')) setTimeout(function(){ var b = el('u' + p.i + '_lv'); if (b && !b.contains(document.activeElement)) b.outerHTML = laserBox(p.u, p.i); }, 0);
   if (t.getAttribute('data-ufield') === 'unit'){
-    return;   // the unit stays where it is while it's being filled in; units go into number order on + New unit, Save, or a tab / floor change
+    if (dupUnit(p.u)) return;   // leave it where it is with its warning showing, instead of jumping next to the other one
+    var moved = p.u; if (!sortUnits()) return;
+    renderRuns(); changed();
+    var box = document.querySelector('.unit[data-u="' + units.indexOf(moved) + '"]'); if (box) box.scrollIntoView({ block: 'start' });
+    return;
   }
   if (t.getAttribute('data-ufield') === 'laser'){
     p.u.laser = t.checked; if (t.checked){ p.u.custom = false; p.u.lv = p.u.lv || {}; } renderRuns(); changed();
@@ -4247,14 +4246,13 @@ el('units').addEventListener('click', function(e){
 el('addUnit').onclick = function(){
   if (totalSecs() >= MAX_RUNS) return msg('The cut sheet holds ' + MAX_RUNS + ' sections in total.');
   units.forEach(function(u){ u.secs.forEach(function(s){ s._open = false; }); (u.screens || []).forEach(function(sc){ sc._done = true; }); });
-  sortUnits(); var nu = blankUnit(nextUnitNum()); units.push(nu); renderRuns(); changed();   // finished units go into number order; the new one stays at the bottom while it's filled in
+  var nu = blankUnit(nextUnitNum()); units.push(nu); sortUnits(); renderRuns(); changed();
   var f = el('u' + units.indexOf(nu) + '_num'); if (f){ f.scrollIntoView({ block: 'center' }); setTimeout(function(){ f.focus(); f.select(); }, 250); }
 };
 
 // ---------- tabs ----------
 function showTab(t){
   tab = t; rememberOpen();
-  if (Array.isArray(units) && units.length > 1) sortUnits();
   if (t === 'units' && (units.length || isFence())) renderRuns();
   el('tab-job').hidden = t !== 'job'; el('tab-units').hidden = t !== 'units';
   if (el('tab-codes')){ el('tab-codes').hidden = t !== 'codes'; if (t === 'codes'){ var jm = String(header.B7 || ''); if (MOUNTS.indexOf(jm) >= 0) codesMount = jm; renderCodes('tabCodesBody', true); } }
@@ -4566,7 +4564,6 @@ function runSave(){
   saveNow();
 }
 el('save').onclick = function(){
-  if (Array.isArray(units) && units.length > 1 && sortUnits() && tab === 'units') renderRuns();
   if (busy) return;
   clearTimeout(saveAllTimer); saveAllQ = null; saveAllDone = [];
   var others = unsavedFloors();
@@ -7912,25 +7909,67 @@ function v3dArrApply(lay){
   v3dArrEnds(lay.placed, null).forEach(function(q){ B.minX = Math.min(B.minX, q[0] - 4); B.maxX = Math.max(B.maxX, q[0] + 4); B.minY = Math.min(B.minY, q[1] - 4); B.maxY = Math.max(B.maxY, q[1] + 4); });
   lay.bounds = B; lay.runCount = Object.keys(runs).length;
 }
-// the moved run's ends line up with the ends of the others when they come within 8 in (across and along separately, like guides in a drawing program)
-function v3dArrSnap(run){
-  var S = v3d, mine = v3dArrEnds(S.lay.placed, run), other = v3dArrEnds(S.lay.placed, null, run), best = [null, null];
-  mine.forEach(function(m){ other.forEach(function(o){ [0, 1].forEach(function(ax){ var d = o[ax] - m[ax]; if (Math.abs(d) < 8 && (best[ax] === null || Math.abs(d) < Math.abs(best[ax]))) best[ax] = d; }); }); });
-  return [best[0] || 0, best[1] || 0];
+// what a run lines up by: every section end and every post centre
+function v3dArrPts(placed, run, not){
+  var o = v3dArrEnds(placed, run, not);
+  placed.forEach(function(p){ if ((run !== null && p.run !== run) || (not !== undefined && p.run === not) || !p.built) return; var c = Math.cos(p.th), s = Math.sin(p.th);
+    p.built.parts.forEach(function(q){ if (q.kind !== 'post') return; var xc = (q.x0 + q.x1) / 2; o.push([p.x + c * xc, p.y + s * xc]); }); });
+  return o;
+}
+// line-up snapping: with the run shifted by (dx, dy), the nearest end or post of another run within 6 in, across and along separately.
+// Returns [shift x, shift y, the x it lined up on or null, the y it lined up on or null].
+function v3dArrSnap(run, dx, dy){
+  dx = dx || 0; dy = dy || 0; var S = v3d, mine = v3dArrPts(S.lay.placed, run), other = v3dArrPts(S.lay.placed, null, run), best = [null, null], at = [null, null];
+  mine.forEach(function(m){ other.forEach(function(o){ [0, 1].forEach(function(ax){ var d = o[ax] - (m[ax] + (ax ? dy : dx)); if (Math.abs(d) < 6 && (best[ax] === null || Math.abs(d) < Math.abs(best[ax]))){ best[ax] = d; at[ax] = o[ax]; } }); }); });
+  return [best[0] || 0, best[1] || 0, at[0], at[1]];
+}
+function v3dArrGuides(sn){   // the amber lines that show what it lined up with
+  var S = v3d; (S.guides || []).forEach(function(g){ S.world.remove(g); }); S.guides = []; if (!sn) return;
+  var B = S.lay.bounds, z = S.cur.deckZ + 60, mat = new THREE.LineBasicMaterial({ color: 0xF2A53B, depthTest: false, transparent: true });
+  var line = function(a, b){ var g = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(b[0], b[1], z)]), mat); g.renderOrder = 20; S.world.add(g); S.guides.push(g); };
+  if (sn[2] !== null && sn[2] !== undefined) line([sn[2], B.minY - 400], [sn[2], B.maxY + 400]);
+  if (sn[3] !== null && sn[3] !== undefined) line([B.minX - 400, sn[3]], [B.maxX + 400, sn[3]]);
+}
+// left / right / up / down as they look on the screen, in the model's own axes: [axis (0 = x, 1 = y), sign]
+function v3dArrDirs(){
+  var S = v3d, pr = function(x, y){ return new THREE.Vector3(x, S.cur.deckZ, -y).project(S.camera); }, o = pr(0, 0), ex = pr(100, 0), ey = pr(0, 100);
+  var X = [ex.x - o.x, ex.y - o.y], Y = [ey.x - o.x, ey.y - o.y], xHoriz = Math.abs(X[0]) >= Math.abs(Y[0]), h = xHoriz ? [0, X[0] > 0 ? 1 : -1] : [1, Y[0] > 0 ? 1 : -1], vv = xHoriz ? [1, Y[1] > 0 ? 1 : -1] : [0, X[1] > 0 ? 1 : -1];
+  return { right: h, left: [h[0], -h[1]], up: vv, down: [vv[0], -vv[1]] };
+}
+function v3dArrBox(run, not){ var b = [1e9, 1e9, -1e9, -1e9]; v3dArrEnds(v3d.lay.placed, run, not).forEach(function(q){ b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }); return b; }
+// the clear distance from this run to the nearest other run on that side, between the rail lines (null when nothing is there)
+function v3dArrGap(run, d){
+  var S = v3d, me = v3dArrBox(run), ax = d[0], sg = d[1], ot = 1 - ax, best = null, ids = {}; S.lay.placed.forEach(function(p){ if (p.run !== run) ids[p.run] = 1; });
+  Object.keys(ids).forEach(function(k){ var b = v3dArrBox(+k); if (b[ot] > me[ot + 2] + 0.01 || b[ot + 2] < me[ot] - 0.01) return;   // not beside it at all
+    var g = sg > 0 ? b[ax] - me[ax + 2] : me[ax] - b[ax + 2]; if (g > -0.01 && (best === null || g < best)) best = Math.max(0, g); });
+  return best;
 }
 function v3dArrPanel(){
   var S = v3d, bx = el('v3dPick'); if (!S || !S.sheet || !S.moving) return;
-  var n = S.lay.runCount || 1, tags = S.sel === undefined || S.sel === null ? '' : S.lay.placed.filter(function(p){ return p.run === S.sel; }).map(function(p){ return p.sec.tag; }).join(', ');
-  bx.innerHTML = n < 2 ? 'This unit is one connected run, so there is nothing to move.' : tags ? '<b>' + esc(tags) + '</b> selected · drag it into place <button type="button" class="btn v3sbx" id="v3dArrL">⟲ Turn left</button> <button type="button" class="btn v3sbx" id="v3dArrR">⟳ Turn right</button>'
-    : '<b>Move runs:</b> drag a run to where it sits on the job. Its ends snap in line with the other runs. Click a run to turn it.';
-  var turn = function(d){ return function(){ var A = v3dArrGet(), a = A[S.sel] = A[S.sel] || { dx: 0, dy: 0, rot: 0 }; a.rot = ((a.rot || 0) + d + 4) % 4; v3dArrSave(); v3dBuild(); v3dView('plan'); v3dArrPanel(); }; };
+  var n = S.lay.runCount || 1, has = S.sel !== undefined && S.sel !== null, tags = !has ? '' : S.lay.placed.filter(function(p){ return p.run === S.sel; }).map(function(p){ return p.sec.tag; }).join(', ');
+  var D = has ? v3dArrDirs() : null, f = function(x){ return x === null ? '—' : RV3D.fmtIn(Math.round(x * 16) / 16); }, arrows = function(act){ return [['left', '←'], ['up', '↑'], ['down', '↓'], ['right', '→']].map(function(a){ return '<button type="button" class="btn v3sbx" data-arr="' + act + ':' + a[0] + '" aria-label="' + act + ' ' + a[0] + '">' + a[1] + '</button>'; }).join(''); };
+  bx.innerHTML = n < 2 ? 'This unit is one connected run, so there is nothing to move.' : !tags ? '<b>Move runs:</b> drag a run to where it sits on the job. Its ends and posts snap in line with the other runs (hold Alt to place it freely). Click a run to turn it or move it an exact distance.'
+    : '<b>' + esc(tags) + '</b> selected <button type="button" class="btn v3sbx" id="v3dArrL">⟲ Turn left</button><button type="button" class="btn v3sbx" id="v3dArrR">⟳ Turn right</button>' +
+      ' <input id="v3dArrN" type="text" inputmode="decimal" autocomplete="off" placeholder="inches" aria-label="Distance in inches" value="' + esc(S.arrVal || '') + '" style="width:92px;min-height:34px;font:inherit;font-weight:700;border:1.5px solid var(--accent);border-radius:10px;padding:0 8px;margin-left:6px">' +
+      ' <span class="muted">Move by</span>' + arrows('move') + ' <span class="muted">Set gap to</span>' + arrows('gap') +
+      '<div class="muted" style="margin-top:4px">' + (S.arrMsg ? '<b>' + esc(S.arrMsg) + '</b> · ' : '') + 'Gap to the next run now: left ' + f(v3dArrGap(S.sel, D.left)) + ' · right ' + f(v3dArrGap(S.sel, D.right)) + ' · up ' + f(v3dArrGap(S.sel, D.up)) + ' · down ' + f(v3dArrGap(S.sel, D.down)) + '. In the box, an arrow key moves by that much; Shift + arrow sets the gap.</div>';
+  var turn = function(d){ return function(){ var A = v3dArrGet(), a = A[S.sel] = A[S.sel] || { dx: 0, dy: 0, rot: 0 }; a.rot = ((a.rot || 0) + d + 4) % 4; S.arrMsg = ''; v3dArrSave(); v3dBuild(); v3dView('plan'); v3dArrPanel(); }; };
   if (el('v3dArrL')) el('v3dArrL').onclick = turn(1); if (el('v3dArrR')) el('v3dArrR').onclick = turn(-1);
+  var inp = el('v3dArrN'); if (!inp) return;
+  var act = function(kind, name){   // move the selected run an exact distance, or until it is an exact distance from its neighbour: no snapping after, the number is the number
+    var v = RV3D.frac(inp.value), d = D[name]; S.arrVal = inp.value; if (v === null || isNaN(v) || v < 0){ S.arrMsg = 'Type a distance in inches first, like 36 or 4 1/2.'; v3dArrPanel(); return; }
+    var by = v; if (kind === 'gap'){ var g = v3dArrGap(S.sel, d); if (g === null){ S.arrMsg = 'There is no run ' + (name === 'up' || name === 'down' ? name + ' from' : 'to the ' + name + ' of') + ' this one to set a gap to.'; v3dArrPanel(); return; } by = g - v; }
+    var A = v3dArrGet(), a = A[S.sel] = A[S.sel] || { dx: 0, dy: 0, rot: 0 }; if (d[0] === 0) a.dx = (a.dx || 0) + d[1] * by; else a.dy = (a.dy || 0) + d[1] * by;
+    S.arrMsg = kind === 'gap' ? 'Gap ' + name + ' set to ' + f(v) : 'Moved ' + f(v) + ' ' + name; v3dArrSave(); v3dBuild(); v3dArrPanel(); var again = el('v3dArrN'); if (again){ again.focus(); again.select(); } };
+  bx.querySelectorAll('[data-arr]').forEach(function(b){ b.onclick = function(){ var q = b.getAttribute('data-arr').split(':'); act(q[0], q[1]); }; });
+  inp.oninput = function(){ S.arrVal = inp.value; };
+  inp.onkeydown = function(e){ var name = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key]; if (name && inp.value.trim()){ e.preventDefault(); e.stopPropagation(); act(e.shiftKey ? 'gap' : 'move', name); } };
 }
 function v3dArrWire(dom){
   var S = v3d, w = S.w, drag = null;
-  var setMove = function(on){ S.moving = on; S.sel = null; el('v3dMove').setAttribute('aria-pressed', String(on)); S.controls.enableRotate = !on; if (on){ v3dView('plan'); v3dArrPanel(); } else v3dShowPick(null); };
+  var setMove = function(on){ S.moving = on; S.sel = null; S.arrMsg = ''; el('v3dMove').setAttribute('aria-pressed', String(on)); S.controls.enableRotate = !on; if (on){ v3dView('plan'); v3dArrPanel(); } else { v3dArrGuides(null); v3dShowPick(null); } };
   el('v3dMove').onclick = function(){ setMove(!S.moving); };
-  el('v3dArrReset').onclick = function(){ S.arr = {}; v3dArrSave(); v3dBuild(); v3dView(S.moving ? 'plan' : S.kind || 'iso'); if (S.moving) v3dArrPanel(); };
+  el('v3dArrReset').onclick = function(){ S.arr = {}; S.arrMsg = ''; v3dArrSave(); v3dBuild(); v3dView(S.moving ? 'plan' : S.kind || 'iso'); if (S.moving) v3dArrPanel(); };
   w.querySelectorAll('[data-v3v]').forEach(function(b){ b.addEventListener('click', function(){ if (S.moving && b.getAttribute('data-v3v') !== 'plan') setMove(false); }); });
   var at = function(e){   // where the pointer is on the deck plane, in the model's own inches
     var r = dom.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), S.camera);
@@ -7938,15 +7977,17 @@ function v3dArrWire(dom){
     var hits = ray.intersectObjects(S.picks, false), run = null; if (hits.length){ var o = hits[0].object; while (o && !(o.userData && o.userData.run !== undefined && o.parent === S.world)) o = o.parent; if (o) run = o.userData.run; }
     return { x: hit.x, y: -hit.z, run: run }; };
   dom.addEventListener('pointerdown', function(e){ if (!S.moving) return; var p = at(e); if (!p || p.run === null || (S.lay.runCount || 1) < 2) return; drag = { run: p.run, x0: p.x, y0: p.y, dx: 0, dy: 0, moved: false }; S.controls.enabled = false; try { dom.setPointerCapture(e.pointerId); } catch (e1){} });
-  dom.addEventListener('pointermove', function(e){ if (!drag) return; var p = at(e); if (!p) return; var nx = p.x - drag.x0, ny = p.y - drag.y0, ddx = nx - drag.dx, ddy = ny - drag.dy; if (Math.abs(nx) + Math.abs(ny) > 1) drag.moved = true; drag.dx = nx; drag.dy = ny;
+  dom.addEventListener('pointermove', function(e){ if (!drag) return; var p = at(e); if (!p) return; var nx = p.x - drag.x0, ny = p.y - drag.y0; if (Math.abs(nx) + Math.abs(ny) > 1) drag.moved = true; if (!drag.moved) return;
+    var sn = e.altKey ? [0, 0, null, null] : v3dArrSnap(drag.run, nx, ny); nx += sn[0]; ny += sn[1]; v3dArrGuides(sn);   // it lines up as it is dragged, and the amber lines show with what
+    var ddx = nx - drag.dx, ddy = ny - drag.dy; drag.dx = nx; drag.dy = ny;
     S.world.children.forEach(function(o){ if (!o.userData || o.userData.run !== drag.run) return; if (o.matrixAutoUpdate === false){ o.matrix.elements[12] += ddx; o.matrix.elements[13] += ddy; o.matrixWorldNeedsUpdate = true; } else { o.position.x += ddx; o.position.y += ddy; } }); });
-  var up = function(){ if (!drag) return; var d = drag; drag = null; S.controls.enabled = true; S.sel = d.run;
-    if (d.moved){ var A = v3dArrGet(), a = A[d.run] = A[d.run] || { dx: 0, dy: 0, rot: 0 }; a.dx = (a.dx || 0) + d.dx; a.dy = (a.dy || 0) + d.dy; S.lay.placed.forEach(function(p){ if (p.run === d.run){ p.x += d.dx; p.y += d.dy; } });
-      var sn = v3dArrSnap(d.run); a.dx += sn[0]; a.dy += sn[1]; v3dArrSave(); v3dBuild(); }
+  var up = function(){ if (!drag) return; var d = drag; drag = null; S.controls.enabled = true; S.sel = d.run; S.arrMsg = '';
+    if (d.moved){ var A = v3dArrGet(), a = A[d.run] = A[d.run] || { dx: 0, dy: 0, rot: 0 }; a.dx = (a.dx || 0) + d.dx; a.dy = (a.dy || 0) + d.dy; v3dArrSave(); v3dBuild(); }
     v3dArrPanel(); };
   dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
-  window.__v3dArr = function(run, dx, dy, rot){ var A = v3dArrGet(), a = A[run] = A[run] || { dx: 0, dy: 0, rot: 0 }; a.dx += dx; a.dy += dy; S.lay.placed.forEach(function(p){ if (p.run === run){ p.x += dx; p.y += dy; } }); var sn = v3dArrSnap(run); a.dx += sn[0]; a.dy += sn[1]; if (rot) a.rot = ((a.rot || 0) + rot + 4) % 4; v3dArrSave(); v3dBuild();
+  window.__v3dArr = function(run, dx, dy, rot){ var A = v3dArrGet(), a = A[run] = A[run] || { dx: 0, dy: 0, rot: 0 }; var sn = v3dArrSnap(run, dx, dy); a.dx += dx + sn[0]; a.dy += dy + sn[1]; if (rot) a.rot = ((a.rot || 0) + rot + 4) % 4; v3dArrSave(); v3dBuild();
     return { snap: sn, runs: S.lay.runCount, ends: S.lay.placed.map(function(p){ return [p.sec.tag, p.run, +p.x.toFixed(2), +p.y.toFixed(2), Math.round(p.th * 57.2958)]; }) }; };
+  window.__v3dArrSel = function(run){ S.sel = run; v3dArrPanel(); var D = v3dArrDirs(); return { dirs: D, gaps: { left: v3dArrGap(run, D.left), right: v3dArrGap(run, D.right), up: v3dArrGap(run, D.up), down: v3dArrGap(run, D.down) } }; };
 }
 function v3dView(kind){
   var S = v3d, C = S.cur, b = C.b, cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2, w = b.maxX - b.minX, d = b.maxY - b.minY, midZ = -C.post / 2 + 4;
@@ -8291,7 +8332,6 @@ function shareJobInfo(){
 }
 function switchFloor(k){
   if (!floors || !floors[k]) return;
-  if (Array.isArray(units) && units.length > 1) sortUnits();
   syncFloor(); shareJobInfo(); curFloor = k; header = floors[k].header; units = floors[k].units;
   try { towerMatch(); } catch (e) {}
   clearMsg(); renderHeader(); renderRuns(); applyMount(); showTab(tab); persist(); renderFloors();
@@ -8301,12 +8341,6 @@ function addFloor(){
   floorDirection(header, function(d){
     header._dir = d;
     var h = JSON.parse(JSON.stringify(header)); h._prev = String(header.B4 || '').trim(); delete h._saved; delete h._openB4; nextJobHeader(h, d);
-    // skip floors that already have a tab (5th, 6th, then down: the next one is the 4th)
-    for (var guard = 0; guard < 60 && h._kind !== 'th'; guard++){
-      var fn = floorNum(h._floor); if (fn === null || !floors.some(function(x){ return floorNum(x.header._floor) === fn; })) break;
-      var was = h.B4; nextJobHeader(h, d); if (h.B4 === was) break;
-    }
-    h._dir = d;
     floors.push({ header: h, units: [blankUnit(suggestUnit(units, header._floor, h._floor))] });
     tab = h.B4 !== h._prev ? 'units' : 'job'; switchFloor(floors.length - 1);
     nextFloorNote();
@@ -8340,10 +8374,7 @@ el('floorbar').addEventListener('click', function(e){
   var v = b.getAttribute('data-floor');
   if (v === 'add'){ if (!String(header.B4 || '').trim()) return msg('Enter the job name first, so the next ' + nextWord() + ' knows what to follow.'); return addFloor(); }
   if (busy || saveAllQ) return msg('Saving… wait a moment before switching floors.', true);
-  if (+v !== curFloor) return switchFloor(+v);
-  // tapping the floor you're on: change its number
-  showTab('job'); msg('Change this ' + nextWord() + '’s number in the ' + (header._kind === 'th' ? 'Building' : 'Floor') + ' box. The next ' + nextWord() + ' follows on from it.', true);
-  setTimeout(function(){ var j = el('h_floor') || el('h_B4'); if (j){ j.focus(); j.select(); } }, 300);
+  if (+v !== curFloor) switchFloor(+v);
 });
 // ---------- a refresh (on purpose or by accident) comes back to the same job, floor and tab ----------
 // After a quick refresh it goes straight back in; after a few hours away (overnight, phone killed the app) it starts on the
