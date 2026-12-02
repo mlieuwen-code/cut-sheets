@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-a2f972';
+var APP_VERSION = '2026.12.02-3f1251';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7383,6 +7383,7 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
     '<div class="v3bar">' + [['iso', '3D'], ['front', 'Front'], ['plan', 'Birds-eye'], ['deck', 'From the deck']].map(function(b, i){ return '<button type="button" data-v3v="' + b[0] + '" aria-pressed="' + (i === 0) + '">' + b[1] + '</button>'; }).join('') +
     '<span class="v3sep"></span><button type="button" data-v3d="orbit" aria-pressed="true">Turn</button><button type="button" data-v3d="pan" aria-pressed="false">Slide</button>' +
     (game && !game.sandbox ? '<span class="v3sep"></span><button type="button" id="v3dNew" class="v3new">↻ New layout</button>' : '') +
+    (sheet ? '<span class="v3sep"></span><button type="button" id="v3dMan" aria-pressed="true" title="A 6 ft 4 crew member, for scale">Crew</button>' : '') +
     (sheet && !sheet.deck && !sheet.stair ? '<span class="v3sep"></span><button type="button" id="v3dMove" aria-pressed="false">Move runs</button><button type="button" id="v3dArrReset">Reset layout</button>' : '') + '</div>' +
     '<div id="v3dStage"><button type="button" id="v3dFull" aria-pressed="false">⛶ Full screen</button></div><div id="v3dPick"></div><div id="v3dSum"></div>';
   if (game && game.sandbox) w.classList.add('v3sb');   // sandbox: everything round the model is squeezed so the model gets the room
@@ -7412,6 +7413,8 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
     controls.touches.ONE = pan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.mouseButtons.RIGHT = pan ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
     w.querySelectorAll('[data-v3d]').forEach(function(o){ o.setAttribute('aria-pressed', String(o === b)); }); }; });
   var down = null;
+  if (sheet){ el('v3dMan').setAttribute('aria-pressed', String(v3dManOn()));
+    el('v3dMan').onclick = function(){ v3d.manOn = !v3dManOn(); this.setAttribute('aria-pressed', String(v3d.manOn)); try { localStorage.setItem('v3dMan', v3d.manOn ? '1' : '0'); } catch (e){} v3dWorker(); }; }
   if (sheet && !sheet.deck && !sheet.stair) v3dArrWire(renderer.domElement);
   renderer.domElement.addEventListener('pointerdown', function(e){ down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', function(e){ if (v3d && v3d.moving) return; if (down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 6) v3dPickAt(e); });
@@ -7690,6 +7693,7 @@ function v3dBuild(){
       doorAt: bx ? door.position.x : door.position.y, doorMid: bx ? door.position.y : door.position.x, doorBottom: door.position.z - dp.depth / 2, deckZ: floorZ, flashing: fl, ret: !!G.s.ret, ponycap: world.children.filter(function(o){ return o.userData && o.userData.ponycap; }).length, pony: world.children.filter(function(o){ return o.userData && o.userData.pony; }).length, curbs: world.children.filter(function(o){ return o.userData && o.userData.curb; }).length, ground: world.children.some(function(o){ return o.userData && o.userData.ground; }),
       secs: P.map(function(q){ return { x: q.x, y: q.y, th: Math.round(q.th * 180 / Math.PI), M: q.sec.M }; }), deck: [back.x0, back.x1, back.y, back.y1] }; };
   S.cur = { b: (showRail ? lay : deckLay).bounds, deckZ: deckZ, legs: legs, post: job.postHeight };
+  v3dWorker();
   world.updateMatrixWorld(true);
   if (!G) window.__v3dScr = function(){ return { wscr: S.wscr.map(function(w){ return { kind: w.kind, size: w.size, posts: w.posts, bays: w.bays, chan: w.chan }; }), secs: lay.placed.map(function(q){ return { tag: q.sec.tag, scr: !!q.sec.scr, lift: q.sec.lift || 0, frost: q.built.parts.filter(function(z){ return z.frost; }).length }; }), deckZ: deckZ }; };
   if (G && G.sandbox){ v3dSbPanel(lay, d); v3dShowPick(null); return; }
@@ -7839,6 +7843,45 @@ function v3dDeckDraw(deck, deckZ, deckM, lay){
   world.children.forEach(function(o){ if (o.userData && o.userData.step) S.picks.push(o); });
   var G0 = 70, gr = new THREE.Mesh(new THREE.BoxGeometry(B.maxX - B.minX + 2 * G0, B.maxY - B.minY + 2 * G0, 2), new THREE.MeshStandardMaterial({ color: 0x6f7868, roughness: 1 })); gr.position.set((B.minX + B.maxX) / 2, (B.minY + B.maxY) / 2, groundZ - 1); gr.userData = { ground: true }; world.add(gr);
   S.deckInfo = info;
+}
+// ---------- a crew member for scale (desktop builder; the Crew button turns him off) ----------
+// 6 ft 4 (76 in) to the top of his head, hard hat on top of that, Ridgeway navy with a hi-vis vest. He stands on the deck side of the longest rail, facing it.
+function v3dManOn(){ var S = v3d; if (S && S.manOn !== undefined) return S.manOn; var on = true; try { on = localStorage.getItem('v3dMan') !== '0'; } catch (e){} if (S) S.manOn = on; return on; }
+function v3dWorker(){
+  var S = v3d; if (!S || !S.world) return;
+  if (S.man){ S.world.remove(S.man); S.picks = S.picks.filter(function(m){ return !m.userData || !m.userData.crew; }); S.man = null; }
+  if (!S.sheet || !v3dManOn() || !S.cur || !S.cur.legs || !S.cur.legs.length) return;
+  var T = THREE, g = new T.Group(), M = function(c, r){ return new T.MeshStandardMaterial({ color: c, roughness: r === undefined ? 0.85 : r }); };
+  var skin = M(0xd9a47a, 0.7), navy = M(0x163E6B), pants = M(0x2b2f36), boot = M(0x7a5230), vest = M(0xd6f034, 0.6), silver = M(0xdfe5e8, 0.35), hat = M(0xf5f5f0, 0.4), darkM = M(0x1d1a17), hair = M(0x3b2a1c);
+  var put = function(geo, mat, x, y, z){ var m = new T.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  var cz = function(r1, r2, h, mat, x, y, z0){ var m = put(new T.CylinderGeometry(r1, r2, h, 14), mat, x, y, z0 + h / 2); m.rotation.x = Math.PI / 2; return m; };   // a cylinder standing up, from z0
+  [-1, 1].forEach(function(sd){
+    put(new T.BoxGeometry(4.6, 11, 4), boot, sd * 4.4, 1.6, 2); cz(3.3, 3.7, 34, pants, sd * 4.4, 0, 4);
+    cz(2.5, 2.2, 14, navy, sd * 11.2, 0, 47); cz(2.2, 2, 11, skin, sd * 11.2, 0, 36.4); put(new T.SphereGeometry(2.3, 12, 10), skin, sd * 11.2, 0.4, 34.6);   // sleeve rolled to the elbow, forearm, hand
+    put(new T.SphereGeometry(3.1, 12, 10), navy, sd * 10.6, 0, 60.4);   // shoulders
+    put(new T.SphereGeometry(0.55, 8, 8), darkM, sd * 1.75, 4.45, 71.2); put(new T.BoxGeometry(2.1, 0.5, 0.42), hair, sd * 1.8, 4.5, 72.5);   // eyes, brows
+    put(new T.BoxGeometry(1.5, 9.9, 18.4), silver, sd * 5.2, 0, 52.4); });   // reflective stripes over each shoulder
+  put(new T.BoxGeometry(17.4, 9, 24), navy, 0, 0, 50); put(new T.BoxGeometry(17.9, 9.6, 18), vest, 0, 0, 52.4); put(new T.BoxGeometry(18.1, 9.8, 1.6), silver, 0, 0, 47);
+  cz(2.7, 2.9, 3.4, skin, 0, 0, 61.6);
+  var head = put(new T.SphereGeometry(5, 20, 16), skin, 0, 0.3, 70.4); head.scale.set(0.9, 0.98, 1.04);
+  var jaw = put(new T.BoxGeometry(6.6, 6.4, 3.4), skin, 0, 1.3, 66.9); jaw.rotation.x = -0.12;   // a square jaw
+  put(new T.SphereGeometry(0.85, 8, 8), skin, 0, 5.1, 69.7);
+  var smile = put(new T.TorusGeometry(1.7, 0.22, 6, 14, Math.PI), darkM, 0, 4.75, 68.3); smile.rotation.x = Math.PI / 2; smile.rotation.z = Math.PI;   // a grin
+  var hr = put(new T.SphereGeometry(5.08, 18, 10, Math.PI * 0.06, Math.PI * 0.88, Math.PI * 0.3, Math.PI * 0.32), hair, 0, 0.3, 70.4); hr.rotation.x = Math.PI / 2; hr.scale.set(0.9, 1.04, 0.98);   // short hair below the hat, round the back and sides only
+  var dome = put(new T.SphereGeometry(5.7, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), hat, 0, 0, 72.6); dome.rotation.x = Math.PI / 2;
+  cz(6.5, 6.5, 0.5, hat, 0, 0, 72.4); put(new T.BoxGeometry(8, 3.4, 0.5), hat, 0, 6.4, 72.65); put(new T.BoxGeometry(1.6, 11.6, 0.5), navy, 0, 0, 78.05);
+  var word = function(w, h, fs){ var c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); var x = c.getContext('2d'); x.fillStyle = '#163E6B'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff';
+    x.font = '800 ' + Math.round(c.height * fs) + 'px Montserrat, Barlow, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('RIDGEWAY', c.width / 2, c.height / 2 + c.height * 0.04);
+    var t = new T.CanvasTexture(c); if (S.renderer && S.renderer.capabilities) t.anisotropy = S.renderer.capabilities.getMaxAnisotropy(); return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, side: T.DoubleSide })); };
+  var back = word(13.5, 3.6, 0.62); back.rotation.x = Math.PI / 2; back.position.set(0, -5.02, 56); g.add(back);
+  var chest = word(5.6, 1.5, 0.62); chest.rotation.x = Math.PI / 2; chest.scale.x = -1; chest.position.set(0, 5.02, 57.6); g.add(chest);
+  var hatMark = word(4.4, 1.2, 0.62); hatMark.rotation.x = Math.PI / 2; hatMark.scale.x = -1; hatMark.position.set(0, 5.62, 74.4); g.add(hatMark);
+  var leg = S.cur.legs.slice().sort(function(p, q){ return q.len - p.len; })[0], out = S.sheet.stair ? 34 : 30, along = Math.min(leg.len * 0.22, 40);
+  var top = S.w.getAttribute('data-mount') === 'Top' && !S.sheet.stair ? 6 : 0;   // top mount: he is on the ground, the rail is up on its curb
+  g.position.set(leg.x + leg.nx * out - leg.ny * along, leg.y + leg.ny * out + leg.nx * along, S.cur.deckZ - top);
+  g.rotation.z = Math.atan2(-leg.ny, -leg.nx) - Math.PI / 2;   // his front (+y) turns to the rail
+  g.userData = { crewGroup: true }; g.children.forEach(function(m){ m.userData = { crew: true, kind: 'wall', tag: 'Ridgeway crew', label: '6′4″ and handsome · here for scale', size: 76 }; S.picks.push(m); });
+  S.world.add(g); S.man = g;
 }
 // ---------- moving runs (desktop builder) ----------
 // A cut sheet says how sections join at a shared corner or joint, but not where one run sits next to another (a gap for stairs, the far side of the deck).
