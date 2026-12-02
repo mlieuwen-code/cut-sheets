@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-5b6ee9';
+var APP_VERSION = '2026.12.02-609a5c';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7383,7 +7383,7 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
     '<div class="v3bar">' + [['iso', '3D'], ['front', 'Front'], ['plan', 'Birds-eye'], ['deck', 'From the deck']].map(function(b, i){ return '<button type="button" data-v3v="' + b[0] + '" aria-pressed="' + (i === 0) + '">' + b[1] + '</button>'; }).join('') +
     '<span class="v3sep"></span><button type="button" data-v3d="orbit" aria-pressed="true">Turn</button><button type="button" data-v3d="pan" aria-pressed="false">Slide</button>' +
     (game && !game.sandbox ? '<span class="v3sep"></span><button type="button" id="v3dNew" class="v3new">↻ New layout</button>' : '') +
-    (sheet && !sheet.deck ? '<span class="v3sep"></span><button type="button" id="v3dMove" aria-pressed="false">Move runs</button><button type="button" id="v3dArrReset">Reset layout</button>' : '') + '</div>' +
+    (sheet && !sheet.deck && !sheet.stair ? '<span class="v3sep"></span><button type="button" id="v3dMove" aria-pressed="false">Move runs</button><button type="button" id="v3dArrReset">Reset layout</button>' : '') + '</div>' +
     '<div id="v3dStage"><button type="button" id="v3dFull" aria-pressed="false">⛶ Full screen</button></div><div id="v3dPick"></div><div id="v3dSum"></div>';
   if (game && game.sandbox) w.classList.add('v3sb');   // sandbox: everything round the model is squeezed so the model gets the room
   document.body.appendChild(w);
@@ -7412,7 +7412,7 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
     controls.touches.ONE = pan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.mouseButtons.RIGHT = pan ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
     w.querySelectorAll('[data-v3d]').forEach(function(o){ o.setAttribute('aria-pressed', String(o === b)); }); }; });
   var down = null;
-  if (sheet && !sheet.deck) v3dArrWire(renderer.domElement);
+  if (sheet && !sheet.deck && !sheet.stair) v3dArrWire(renderer.domElement);
   renderer.domElement.addEventListener('pointerdown', function(e){ down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', function(e){ if (v3d && v3d.moving) return; if (down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 6) v3dPickAt(e); });
 }
@@ -7485,6 +7485,7 @@ function v3dSleeveGeo(q){
   return g;
 }
 function v3dBuild(){
+  if (v3d.sheet && v3d.sheet.stair) return v3dStairBuild(v3d);   // the desktop stair builder draws its own scene (live/stairbuild.js)
   var S = v3d, G = S.game, d = G ? (G.sandbox ? v3dGameJob(G, null, v3dSbGroups().main) : v3dGameJob(G, G.built ? G.picks : null)) : S.sheet ? { job: S.sheet.job, secs: S.sheet.secs, ov: S.sheet.ov || {}, missing: [], assumed: [] } : v3dJob(S.u), job = d.job, world = S.world;
   while (world.children.length) world.remove(world.children[0]);
   if (MOUNTS.indexOf(job.mount) >= 0) S.w.setAttribute('data-mount', job.mount); else S.w.removeAttribute('data-mount');   // the whole 3D screen wears the mount's colour, like the rest of the app
@@ -7902,6 +7903,8 @@ function v3dView(kind){
     if (kind === 'front'){ dist = fit(d, C.post + 24); pos = V(b.maxX + dist, cy, midZ + 6); }
     else { dist = fit(Math.hypot(w, d), Math.max(C.post + 30, w * 0.7)); pos = V(b.maxX + dist * 0.62, cy + dist * 0.5, midZ + dist * 0.4); }
   }
+  else if (C.from && kind === 'front'){ dist = fit(w, C.tall); pos = V(cx, cy + C.from[1] * (d / 2 + dist), midZ + 6); }   // the stair builder says which side its rail is on
+  else if (C.from && kind === 'iso'){ dist = fit(Math.hypot(w, d), C.tall * 1.1); pos = V(cx + C.from[0] * dist * 0.6, cy + C.from[1] * dist * 0.62, midZ + dist * 0.34); }
   else if (kind === 'front'){ dist = fit(w, C.post + 24); pos = V(cx, b.maxY + dist, midZ + 6); }
   // plan: the building, door and deck sit at the bottom of the screen and you look out up the screen, so sections read left to right (Matt, 30 Nov)
   else if (kind === 'plan'){ if (S.game && v3dWalls(S.game.s).back === 'x0'){ dist = fit(d, w); pos = V(cx - 0.01, cy, dist); } else { dist = fit(w, d); pos = V(cx, cy - 0.01, dist); } }
