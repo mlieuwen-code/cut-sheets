@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-741d0d';
+var APP_VERSION = '2026.12.02-0408bf';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7854,6 +7854,11 @@ function v3dDeckDraw(deck, deckZ, deckM, lay){
     var a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), th = Math.atan2(b[1] - a[1], b[0] - a[0]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ox = -Math.sin(th), oy = Math.cos(th), t = deck.types[i];
     if (t === 'wall'){ info.walls++; var WH = Hd + 110; put(new THREE.BoxGeometry(L + 16, 8, WH), wallM, mx + ox * 4, my + oy * 4, groundZ + WH / 2, th, { deckWall: true }, 0x27323b); continue; }
     put(new THREE.BoxGeometry(L, 0.12, 2.2), flM, mx + ox * 0.06, my + oy * 0.06, deckZ - 1, th, { flashing: true });   // drip edge on every edge that is not against the building
+    if (t === 'stairs' && deck.stair && typeof sbStairGroup === 'function'){ info.stairs++; info.built = (info.built || 0) + 1;   // the stair from Build a stair, set against this edge: its landing end on the deck edge, running down and away
+      var sr = sbStairGroup(deck.stair, { col: S.mountCol, width: Math.min(deck.stair.W, L) }), ca = -ox, sa = -oy;
+      sr.group.rotation.z = Math.atan2(sa, ca); sr.group.position.set(mx - ca * sr.landX, my - sa * sr.landX, deckZ - sr.deckZ); world.add(sr.group); sr.picks.forEach(function(m2){ S.picks.push(m2); });
+      var rc = sr.landX + sr.rn; [[mx + ox * rc - oy * L / 2, my + oy * rc + ox * L / 2], [mx + ox * rc + oy * L / 2, my + oy * rc - ox * L / 2]].forEach(function(q){ B.minX = Math.min(B.minX, q[0]); B.maxX = Math.max(B.maxX, q[0]); B.minY = Math.min(B.minY, q[1]); B.maxY = Math.max(B.maxY, q[1]); });
+      continue; }
     if (t === 'stairs'){ info.stairs++; var RISE = Hd / Math.max(1, Math.round(Hd / 7.5)), nR = Math.round(Hd / RISE), RUN = 10.5;   // equal risers of about 7 1/2, 10 1/2 treads
       for (var k = 1; k < nR; k++){ var top = deckZ - k * RISE; info.steps++;
         put(new THREE.BoxGeometry(L, RUN, top - groundZ), stepM, mx + ox * RUN * (k - 0.5), my + oy * RUN * (k - 0.5), (top + groundZ) / 2, th, { step: true, kind: 'wall', tag: 'Stairs', label: 'step ' + k + ' of ' + (nR - 1) + ' · ' + RV3D.fmtIn(RISE) + ' rise, ' + RV3D.fmtIn(RUN) + ' run', size: L }, 0x8b8474); }
