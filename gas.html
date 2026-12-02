@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-c4b4d4';
+var APP_VERSION = '2026.12.02-1cca43';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7364,7 +7364,8 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
   w.innerHTML = '<div class="v3hd"><b>' + (game && game.sandbox ? 'Sandbox · build as you type' : game ? 'Build it in 3D' : 'Unit ' + esc(String(u.unit || '').trim() || '?') + ' in 3D') + '</b><button type="button" class="v3x" id="v3dX" aria-label="Close 3D view">×</button></div>' +
     '<div class="v3bar">' + [['iso', '3D'], ['front', 'Front'], ['plan', 'Birds-eye'], ['deck', 'From the deck']].map(function(b, i){ return '<button type="button" data-v3v="' + b[0] + '" aria-pressed="' + (i === 0) + '">' + b[1] + '</button>'; }).join('') +
     '<span class="v3sep"></span><button type="button" data-v3d="orbit" aria-pressed="true">Turn</button><button type="button" data-v3d="pan" aria-pressed="false">Slide</button>' +
-    (game && !game.sandbox ? '<span class="v3sep"></span><button type="button" id="v3dNew" class="v3new">↻ New layout</button>' : '') + '</div>' +
+    (game && !game.sandbox ? '<span class="v3sep"></span><button type="button" id="v3dNew" class="v3new">↻ New layout</button>' : '') +
+    (sheet ? '<span class="v3sep"></span><button type="button" id="v3dMove" aria-pressed="false">Move runs</button><button type="button" id="v3dArrReset">Reset layout</button>' : '') + '</div>' +
     '<div id="v3dStage"><button type="button" id="v3dFull" aria-pressed="false">⛶ Full screen</button></div><div id="v3dPick"></div><div id="v3dSum"></div>';
   if (game && game.sandbox) w.classList.add('v3sb');   // sandbox: everything round the model is squeezed so the model gets the room
   document.body.appendChild(w);
@@ -7393,8 +7394,9 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
     controls.touches.ONE = pan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.mouseButtons.RIGHT = pan ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
     w.querySelectorAll('[data-v3d]').forEach(function(o){ o.setAttribute('aria-pressed', String(o === b)); }); }; });
   var down = null;
+  if (sheet) v3dArrWire(renderer.domElement);
   renderer.domElement.addEventListener('pointerdown', function(e){ down = [e.clientX, e.clientY]; });
-  renderer.domElement.addEventListener('pointerup', function(e){ if (down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 6) v3dPickAt(e); });
+  renderer.domElement.addEventListener('pointerup', function(e){ if (v3d && v3d.moving) return; if (down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 6) v3dPickAt(e); });
 }
 function v3dClose(){
   if (!v3d) return;
@@ -7471,6 +7473,7 @@ function v3dBuild(){
   S.mountCol = MOUNT_COLOR[job.mount] || '';
   S.picks = []; S.picked = null; S.fade = null;
   var lay = RV3D.layoutUnit(job, d.secs || job.sections, d.ov); S.splits = d.splits || {}; S.lay = lay;
+  if (S.sheet) v3dArrApply(lay);   // runs the sheet doesn't join (gaps, stairs, a second deck) sit where they were dragged to
   if (G && G.sandbox) v3dSbBranches(G, lay);   // sections that come off a T are laid out on their own and hung off the T
   // practice deck: the deck and building always come from the right codes; the railing comes from the codes picked
   var dk = G && !G.sandbox ? v3dGameJob(G, null) : d, deckLay = G && !G.sandbox ? RV3D.layoutUnit(dk.job, dk.job.sections, dk.ov) : lay, showRail = !G || G.built;
@@ -7510,13 +7513,14 @@ function v3dBuild(){
       mesh.userData = q; grp.add(mesh); S.picks.push(mesh);
     });
     var lb = v3dLabel((G ? 'Section ' + p.sec.tag : p.sec.tag) + '  ' + (p.sec.unknown ? '?' : RV3D.fmtIn(p.sec.M)), S.mountCol); lb.position.set(p.sec.M / 2, 0, railH + 9); grp.add(lb);
-    world.add(grp); legs.push({ x: p.x + c * p.sec.M / 2, y: p.y + s * p.sec.M / 2, nx: s, ny: -c, len: p.sec.M });
+    grp.userData = { run: p.run }; world.add(grp); legs.push({ x: p.x + c * p.sec.M / 2, y: p.y + s * p.sec.M / 2, nx: s, ny: -c, len: p.sec.M });
   });
   // deck: its edge follows the measured lines; corners where neighbouring edges meet
   var e = dk.job.mount === 'Fascia' ? -((job.standoff || 0) + 1) : isCurb ? CURB_W / 2 : isPony ? ponyIn + PONY_T : 3, runs = {};
   var back = { x0: Infinity, x1: -Infinity, y: Infinity, y1: -Infinity };
   deckLay.placed.forEach(function(p){ (runs[p.run] = runs[p.run] || []).push(p); });
   Object.keys(runs).forEach(function(k){
+    var kid0 = world.children.length;
     var R = runs[k], lines = R.map(function(p){ var c = Math.cos(p.th), s = Math.sin(p.th); return [[p.x - e * s, p.y + e * c], [p.x + p.sec.M * c - e * s, p.y + p.sec.M * s + e * c]]; });
     var pts = [lines[0][0]];
     for (var n = 0; n < lines.length - 1; n++){
@@ -7561,7 +7565,7 @@ function v3dBuild(){
       cap.userData = { ponycap: true, kind: 'wall', tag: 'Cap flashing', label: 'over the top of the pony wall · laps down each face', size: CAP }; world.add(cap); S.picks.push(cap);
       var ce2 = new THREE.LineSegments(new THREE.EdgesGeometry(cap.geometry), new THREE.LineBasicMaterial({ color: 0x59626a })); ce2.position.z = cap.position.z; world.add(ce2);
     }
-    var sbDeck = G && G.sandbox && !isCurb;
+    var sbDeck = ((G && G.sandbox) || S.sheet) && !isCurb;   // a deck strip behind every section; strips from runs placed together merge into one deck
     if (sbDeck && !R[0].branch){   // a branch off a T stands on the main run's deck, so it brings no deck of its own
       var DEEP = 72, flM2 = new THREE.MeshStandardMaterial({ color: 0xb9c0c6, metalness: 0.6, roughness: 0.4 });
       var tn = function(a, b2){ var sn = Math.sin(b2.th - a.th); return sn > 0.01 ? 'L' : sn < -0.01 ? 'R' : 'S'; };
@@ -7617,6 +7621,8 @@ function v3dBuild(){
       if (!walled.y0) edge(true, y0, x0, x1, -1); if (!walled.x0) edge(false, x0, y0, y1, -1);
     }
     if (slab) world.add(slab);
+    for (var kc = kid0; kc < world.children.length; kc++) world.children[kc].userData = Object.assign(world.children[kc].userData || {}, { run: R[0].run });
+    if (slab) slab.userData = Object.assign(slab.userData || {}, { run: R[0].run });
     back.x0 = Math.min(back.x0, x0); back.x1 = Math.max(back.x1, x1); back.y = Math.min(back.y, hasLeft ? y0 - 72 : y0); back.y1 = Math.max(back.y1, y1);
   });
   if (G && !G.sandbox && isFinite(back.y)){   // the building the deck hangs off
@@ -7752,6 +7758,60 @@ function v3dWallScreens(lay, job, deckZ, mats){
     });
   }
   return out;
+}
+// ---------- moving runs (desktop builder) ----------
+// A cut sheet says how sections join at a shared corner or joint, but not where one run sits next to another (a gap for stairs, the far side of the deck).
+// Those runs start out in a row. Move runs: drag one from above, turn it, and it snaps in line with the ends of the others. Kept per file and unit on this computer.
+function v3dArrKey(){ var S = v3d; return 'v3dArr:' + ((S.sheet.job && S.sheet.job.file) || '') + ':' + (S.u.unit || ''); }
+function v3dArrGet(){ var S = v3d; if (!S.arr){ S.arr = {}; try { S.arr = JSON.parse(localStorage.getItem(v3dArrKey()) || '{}') || {}; } catch (e){ S.arr = {}; } } return S.arr; }
+function v3dArrSave(){ try { localStorage.setItem(v3dArrKey(), JSON.stringify(v3d.arr || {})); } catch (e){} }
+function v3dArrEnds(placed, run, not){ var o = []; placed.forEach(function(p){ if ((run !== null && p.run !== run) || (not !== undefined && p.run === not)) return; var c = Math.cos(p.th), s = Math.sin(p.th); o.push([p.x, p.y], [p.x + c * p.sec.M, p.y + s * p.sec.M]); }); return o; }
+function v3dArrApply(lay){
+  var A = v3dArrGet(), runs = {}; lay.placed.forEach(function(p){ (runs[p.run] = runs[p.run] || []).push(p); });
+  Object.keys(runs).forEach(function(k){
+    var a = A[k]; if (!a) return; var E = v3dArrEnds(runs[k], null), cx = 0, cy = 0; E.forEach(function(q){ cx += q[0] / E.length; cy += q[1] / E.length; });
+    var r = (a.rot || 0) * Math.PI / 2, c = Math.cos(r), s = Math.sin(r);
+    runs[k].forEach(function(p){ var dx = p.x - cx, dy = p.y - cy; p.x = cx + c * dx - s * dy + (a.dx || 0); p.y = cy + s * dx + c * dy + (a.dy || 0); p.th += r; });
+  });
+  var B = { minX: 1e9, maxX: -1e9, minY: 1e9, maxY: -1e9 };
+  v3dArrEnds(lay.placed, null).forEach(function(q){ B.minX = Math.min(B.minX, q[0] - 4); B.maxX = Math.max(B.maxX, q[0] + 4); B.minY = Math.min(B.minY, q[1] - 4); B.maxY = Math.max(B.maxY, q[1] + 4); });
+  lay.bounds = B; lay.runCount = Object.keys(runs).length;
+}
+// the moved run's ends line up with the ends of the others when they come within 8 in (across and along separately, like guides in a drawing program)
+function v3dArrSnap(run){
+  var S = v3d, mine = v3dArrEnds(S.lay.placed, run), other = v3dArrEnds(S.lay.placed, null, run), best = [null, null];
+  mine.forEach(function(m){ other.forEach(function(o){ [0, 1].forEach(function(ax){ var d = o[ax] - m[ax]; if (Math.abs(d) < 8 && (best[ax] === null || Math.abs(d) < Math.abs(best[ax]))) best[ax] = d; }); }); });
+  return [best[0] || 0, best[1] || 0];
+}
+function v3dArrPanel(){
+  var S = v3d, bx = el('v3dPick'); if (!S || !S.sheet || !S.moving) return;
+  var n = S.lay.runCount || 1, tags = S.sel === undefined || S.sel === null ? '' : S.lay.placed.filter(function(p){ return p.run === S.sel; }).map(function(p){ return p.sec.tag; }).join(', ');
+  bx.innerHTML = n < 2 ? 'This unit is one connected run, so there is nothing to move.' : tags ? '<b>' + esc(tags) + '</b> selected · drag it into place <button type="button" class="btn v3sbx" id="v3dArrL">⟲ Turn left</button> <button type="button" class="btn v3sbx" id="v3dArrR">⟳ Turn right</button>'
+    : '<b>Move runs:</b> drag a run to where it sits on the job. Its ends snap in line with the other runs. Click a run to turn it.';
+  var turn = function(d){ return function(){ var A = v3dArrGet(), a = A[S.sel] = A[S.sel] || { dx: 0, dy: 0, rot: 0 }; a.rot = ((a.rot || 0) + d + 4) % 4; v3dArrSave(); v3dBuild(); v3dView('plan'); v3dArrPanel(); }; };
+  if (el('v3dArrL')) el('v3dArrL').onclick = turn(1); if (el('v3dArrR')) el('v3dArrR').onclick = turn(-1);
+}
+function v3dArrWire(dom){
+  var S = v3d, w = S.w, drag = null;
+  var setMove = function(on){ S.moving = on; S.sel = null; el('v3dMove').setAttribute('aria-pressed', String(on)); S.controls.enableRotate = !on; if (on){ v3dView('plan'); v3dArrPanel(); } else v3dShowPick(null); };
+  el('v3dMove').onclick = function(){ setMove(!S.moving); };
+  el('v3dArrReset').onclick = function(){ S.arr = {}; v3dArrSave(); v3dBuild(); v3dView(S.moving ? 'plan' : S.kind || 'iso'); if (S.moving) v3dArrPanel(); };
+  w.querySelectorAll('[data-v3v]').forEach(function(b){ b.addEventListener('click', function(){ if (S.moving && b.getAttribute('data-v3v') !== 'plan') setMove(false); }); });
+  var at = function(e){   // where the pointer is on the deck plane, in the model's own inches
+    var r = dom.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), S.camera);
+    var hit = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -S.cur.deckZ), hit)) return null;
+    var hits = ray.intersectObjects(S.picks, false), run = null; if (hits.length){ var o = hits[0].object; while (o && !(o.userData && o.userData.run !== undefined && o.parent === S.world)) o = o.parent; if (o) run = o.userData.run; }
+    return { x: hit.x, y: -hit.z, run: run }; };
+  dom.addEventListener('pointerdown', function(e){ if (!S.moving) return; var p = at(e); if (!p || p.run === null || (S.lay.runCount || 1) < 2) return; drag = { run: p.run, x0: p.x, y0: p.y, dx: 0, dy: 0, moved: false }; S.controls.enabled = false; try { dom.setPointerCapture(e.pointerId); } catch (e1){} });
+  dom.addEventListener('pointermove', function(e){ if (!drag) return; var p = at(e); if (!p) return; var nx = p.x - drag.x0, ny = p.y - drag.y0, ddx = nx - drag.dx, ddy = ny - drag.dy; if (Math.abs(nx) + Math.abs(ny) > 1) drag.moved = true; drag.dx = nx; drag.dy = ny;
+    S.world.children.forEach(function(o){ if (!o.userData || o.userData.run !== drag.run) return; if (o.matrixAutoUpdate === false){ o.matrix.elements[12] += ddx; o.matrix.elements[13] += ddy; o.matrixWorldNeedsUpdate = true; } else { o.position.x += ddx; o.position.y += ddy; } }); });
+  var up = function(){ if (!drag) return; var d = drag; drag = null; S.controls.enabled = true; S.sel = d.run;
+    if (d.moved){ var A = v3dArrGet(), a = A[d.run] = A[d.run] || { dx: 0, dy: 0, rot: 0 }; a.dx = (a.dx || 0) + d.dx; a.dy = (a.dy || 0) + d.dy; S.lay.placed.forEach(function(p){ if (p.run === d.run){ p.x += d.dx; p.y += d.dy; } });
+      var sn = v3dArrSnap(d.run); a.dx += sn[0]; a.dy += sn[1]; v3dArrSave(); v3dBuild(); }
+    v3dArrPanel(); };
+  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
+  window.__v3dArr = function(run, dx, dy, rot){ var A = v3dArrGet(), a = A[run] = A[run] || { dx: 0, dy: 0, rot: 0 }; a.dx += dx; a.dy += dy; S.lay.placed.forEach(function(p){ if (p.run === run){ p.x += dx; p.y += dy; } }); var sn = v3dArrSnap(run); a.dx += sn[0]; a.dy += sn[1]; if (rot) a.rot = ((a.rot || 0) + rot + 4) % 4; v3dArrSave(); v3dBuild();
+    return { snap: sn, runs: S.lay.runCount, ends: S.lay.placed.map(function(p){ return [p.sec.tag, p.run, +p.x.toFixed(2), +p.y.toFixed(2), Math.round(p.th * 57.2958)]; }) }; };
 }
 function v3dView(kind){
   var S = v3d, C = S.cur, b = C.b, cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2, w = b.maxX - b.minX, d = b.maxY - b.minY, midZ = -C.post / 2 + 4;
