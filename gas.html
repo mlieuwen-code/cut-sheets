@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-2afdcf';
+var APP_VERSION = '2026.12.02-d5ebc6';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7423,6 +7423,7 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
   if (sheet){ el('v3dMan').setAttribute('aria-pressed', String(v3dManOn()));
     el('v3dMan').onclick = function(){ v3d.manOn = !v3dManOn(); this.setAttribute('aria-pressed', String(v3d.manOn)); try { localStorage.setItem('v3dMan', v3d.manOn ? '1' : '0'); } catch (e){} v3dWorker(); }; }
   if (sheet && !sheet.deck && !sheet.stair) v3dArrWire(renderer.domElement);
+  if (sheet && !sheet.deck && !sheet.stair) renderer.domElement.addEventListener('pointermove', function(e){ if (v3d && !v3d.moving && !e.buttons) v3dGapHover(e, false); });
   renderer.domElement.addEventListener('pointerdown', function(e){ down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', function(e){ if (v3d && v3d.moving) return; if (down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 6) v3dPickAt(e); });
 }
@@ -7694,6 +7695,7 @@ function v3dBuild(){
     dbox(1.4, 1, 6, 1.5, floorZ + 38, new THREE.MeshStandardMaterial({ color: 0x2b3238, metalness: 0.5, roughness: 0.4 }), 'handle');
   }
   S.wscr = v3dWallScreens(lay, job, deckZ, { metal: metal, frost: frostM, deck: deckM });
+  v3dGapStairs(lay, job, deckZ);
   window.__v3dCalc = v3dScreenCalc;
   window.__v3dPick = function(row, n){ var o = v3dSbPosts(row)[n]; v3dShowPick(o ? o.q : null); return !!o; };
   window.__v3dGeo = function(){ var diag = [], bands = [];
@@ -7907,6 +7909,58 @@ function v3dWorker(){
   g.userData = { crewGroup: true }; g.children.forEach(function(m){ m.userData = { crew: true, kind: 'wall', tag: 'Ridgeway crew', label: '6′4″ and handsome · here for scale', size: 76 }; S.picks.push(m); });
   S.world.add(g); S.man = g;
 }
+// ---------- a stair in a gap between two rails (desktop builder, cut sheets) ----------
+// Two runs that stop in line with each other with an opening between them (18 to 120 in) are where a stair usually goes. Each such gap gets an unseen
+// hot spot on the deck edge: hovering shows "Add a stair?", a click builds one there, another click takes it away. The stair is the one from Build a stair
+// when its numbers are in (made as wide as the gap); otherwise plain steps down 30 in. Kept with the arrangement, per file and unit.
+function v3dGapKey(){ return v3dArrKey() + ':stairs'; }
+function v3dGapGet(){ var S = v3d; if (!S.gapOn){ S.gapOn = {}; try { S.gapOn = JSON.parse(localStorage.getItem(v3dGapKey()) || '{}') || {}; } catch (e){ S.gapOn = {}; } } return S.gapOn; }
+function v3dGapFind(lay, job){
+  var e = -((job.standoff || 0) + 1), out = [], P = lay.placed.filter(function(p){ return !p.sec.unknown; });
+  var first = {}, last = {}; lay.placed.forEach(function(p){ if (!(p.run in first)) first[p.run] = p; last[p.run] = p; });   // only the free ends of a run: where one run stops and another starts
+  P.forEach(function(p){ P.forEach(function(q){
+    if (last[p.run] !== p || first[q.run] !== q) return;
+    if (p.run === q.run || Math.abs(Math.sin(p.th - q.th)) > 0.02 || Math.cos(p.th - q.th) < 0.99) return;   // two different runs heading the same way
+    var c = Math.cos(p.th), s = Math.sin(p.th), ax = p.x + c * p.sec.M, ay = p.y + s * p.sec.M, dx = q.x - ax, dy = q.y - ay, along = dx * c + dy * s, across = -dx * s + dy * c;
+    if (along < 18 || along > 120 || Math.abs(across) > 1.5) return;
+    var blocked = P.some(function(z){ if (z === p || z === q) return false; var m0 = (z.x - ax) * c + (z.y - ay) * s, m1 = m0 + Math.cos(z.th - p.th) * z.sec.M, off = Math.abs(-(z.x - ax) * s + (z.y - ay) * c); return off < 1.5 && Math.abs(Math.sin(z.th - p.th)) < 0.02 && Math.max(m0, m1) > 1 && Math.min(m0, m1) < along - 1; });
+    if (blocked) return;   // another rail already stands in the opening
+    out.push({ id: p.sec.tag + '>' + q.sec.tag, from: p.sec.tag, to: q.sec.tag, w: along, th: p.th, mx: ax + c * along / 2 - e * s, my: ay + s * along / 2 + e * c, ox: -s, oy: c });   // the middle of the opening on the deck edge, and which way is out
+  }); });
+  return out;
+}
+function v3dGapStairs(lay, job, deckZ){
+  var S = v3d; S.gaps = []; S.gapHots = []; if (!S.sheet || S.sheet.deck || S.sheet.stair || S.game || job.mount !== 'Fascia') return;
+  var on = v3dGapGet(), T = THREE, B = lay.bounds, sc = typeof sbCalc === 'function' ? sbCalc() : null; if (sc && !sc.ok) sc = null;
+  var grow = function(x, y){ B.minX = Math.min(B.minX, x); B.maxX = Math.max(B.maxX, x); B.minY = Math.min(B.minY, y); B.maxY = Math.max(B.maxY, y); }, lowest = 0;
+  S.gaps = v3dGapFind(lay, job);
+  S.gaps.forEach(function(gp){
+    var hot = new T.Mesh(new T.BoxGeometry(gp.w, 30, 6), new T.MeshBasicMaterial({ color: 0xF2A53B, transparent: true, opacity: 0, depthWrite: false })); hot.position.set(gp.mx + gp.ox * 13, gp.my + gp.oy * 13, deckZ + 1); hot.rotation.z = gp.th; hot.userData = { gap: gp }; hot.renderOrder = 15; S.world.add(hot); S.gapHots.push(hot);
+    gp.on = !!on[gp.id]; gp.real = !!sc; if (!gp.on) return;
+    if (sc){ var sr = sbStairGroup(sc, { col: S.mountCol, width: gp.w, labels: false }), ca = -gp.ox, sa = -gp.oy; sr.group.rotation.z = Math.atan2(sa, ca); sr.group.position.set(gp.mx - ca * sr.landX, gp.my - sa * sr.landX, deckZ - sr.deckZ); S.world.add(sr.group);
+      sr.picks.forEach(function(m){ S.picks.push(m); }); lowest = Math.max(lowest, sr.deckZ); var rc = sr.landX + sr.rn; grow(gp.mx + gp.ox * rc, gp.my + gp.oy * rc); }
+    else { var Hd = 30, RISE = Hd / Math.round(Hd / 7.5), nR = Math.round(Hd / RISE), RUN = 10.5, stepM = new T.MeshStandardMaterial({ color: 0xb9ae98, roughness: 0.9 }); lowest = Math.max(lowest, Hd);
+      for (var k = 1; k < nR; k++){ var top = deckZ - k * RISE, g = new T.BoxGeometry(gp.w, RUN, top - (deckZ - Hd)), ms = new T.Mesh(g, stepM); ms.position.set(gp.mx + gp.ox * RUN * (k - 0.5), gp.my + gp.oy * RUN * (k - 0.5), (top + deckZ - Hd) / 2); ms.rotation.z = gp.th;
+        ms.userData = { kind: 'wall', tag: 'Stairs', label: 'step ' + k + ' of ' + (nR - 1) + ' · plain steps (fill in Build a stair for the real one)', size: gp.w }; S.world.add(ms); S.picks.push(ms);
+        var l = new T.LineSegments(new T.EdgesGeometry(g), new T.LineBasicMaterial({ color: 0x8b8474 })); l.position.copy(ms.position); l.rotation.z = gp.th; S.world.add(l); }
+      grow(gp.mx + gp.ox * RUN * nR, gp.my + gp.oy * RUN * nR); }
+  });
+  if (lowest){ var G0 = 60, gr = new T.Mesh(new T.BoxGeometry(B.maxX - B.minX + 2 * G0, B.maxY - B.minY + 2 * G0, 2), new T.MeshStandardMaterial({ color: 0x6f7868, roughness: 1 })); gr.position.set((B.minX + B.maxX) / 2, (B.minY + B.maxY) / 2, deckZ - lowest - 1); gr.userData = { ground: true }; S.world.add(gr); }
+}
+// the pointer over a gap: light it up and say what a click does. With click = true, do it. Returns true when a gap was under the pointer.
+function v3dGapHover(e, click){
+  var S = v3d, tip = el('v3dTip'); if (!S || !S.gapHots || !S.gapHots.length || S.moving){ if (tip) tip.style.display = 'none'; return false; }
+  var dom = S.renderer.domElement, r = dom.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), S.camera);
+  var hit = ray.intersectObjects(S.gapHots, false)[0], solid = hit ? ray.intersectObjects(S.picks, false)[0] : null;
+  if (hit && solid && solid.distance < hit.distance - 0.5 && !(solid.object.userData && /^Stair/.test(solid.object.userData.tag || ''))) hit = null;   // a rail or post is in front of it: that is what was meant
+  S.gapHots.forEach(function(h){ h.material.opacity = hit && h === hit.object ? 0.4 : 0; });
+  if (!hit){ if (tip) tip.style.display = 'none'; dom.style.cursor = ''; return false; }
+  var gp = hit.object.userData.gap;
+  if (click){ var on = v3dGapGet(); if (on[gp.id]) delete on[gp.id]; else on[gp.id] = 1; try { localStorage.setItem(v3dGapKey(), JSON.stringify(on)); } catch (e2){} if (tip) tip.style.display = 'none'; dom.style.cursor = ''; v3dBuild(); return true; }
+  if (!tip){ tip = document.createElement('div'); tip.id = 'v3dTip'; tip.setAttribute('role', 'status'); tip.style.cssText = 'position:fixed;z-index:90;pointer-events:none;background:#0F2638;color:#fff;font:700 14px var(--font);padding:7px 11px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:280px'; document.body.appendChild(tip); }
+  tip.textContent = gp.on ? 'Remove the stair? Click.' : 'Add a stair? Click. ' + RV3D.fmtIn(Math.round(gp.w * 16) / 16) + ' opening between ' + gp.from + ' and ' + gp.to + (gp.real ? ', built from your Build a stair numbers.' : ', plain steps (fill in Build a stair for the real one).');
+  tip.style.display = 'block'; tip.style.left = Math.min(window.innerWidth - 290, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; dom.style.cursor = 'pointer'; return true;
+}
 // ---------- moving runs (desktop builder) ----------
 // A cut sheet says how sections join at a shared corner or joint, but not where one run sits next to another (a gap for stairs, the far side of the deck).
 // Those runs start out in a row. Move runs: drag one from above, turn it, and it snaps in line with the ends of the others. Kept per file and unit on this computer.
@@ -8025,6 +8079,7 @@ function v3dView(kind){
   S.w.querySelectorAll('[data-v3v]').forEach(function(o){ o.setAttribute('aria-pressed', String(o.getAttribute('data-v3v') === kind)); });
 }
 function v3dPickAt(e){
+  if (v3dGapHover(e, true)) return;   // a click on a gap between two rails adds or removes the stair there
   var S = v3d, r = S.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), S.camera);
   var hits = ray.intersectObjects(S.picks, false), now = Date.now(), dbl = now - S.tap.t < 380 && Math.abs(e.clientX - S.tap.x) + Math.abs(e.clientY - S.tap.y) < 30;
