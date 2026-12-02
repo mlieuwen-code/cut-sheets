@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.01-bbc80e';
+var APP_VERSION = '2026.12.01-14431f';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7042,13 +7042,14 @@ renderSetups();
     if (sec.channels.some(function (v) { return v <= 0; })) notes.push('Channel length is zero or negative on the sheet.');
 
     function postLen(e, kind) {
+      if (sec.postH) return sec.postH;   // a privacy screen section carries its own (taller) post
       var pl = job.postLen, base = job.postHeight;
       var key = kind === 'mid' ? 'mids' : e.float ? 'fl ends' : e.cat === 'corner' ? 'corners' : e.cat === 'joint' ? 'joints' : 'ends';
       var v = pl[key];
       if (v === undefined && e && e.float) v = base - 10;
       return v === undefined ? base : v;
     }
-    var block = job.blockHeight, depth = 2;
+    var block = sec.blockH || job.blockHeight, depth = 2;
     var railW = job.flat ? 3 : job.family === 'picket' ? 2.5 : 2.378, railH = job.flat ? 1 : 2;   // 2 1/2 in glass top rail GF10-892: 60.4 x 50.8 mm
     function add(kind, x0, x1, w, z0, z1, label, size) {
       parts.push({ kind: kind, x0: x0, x1: x1, w: w, z0: z0, z1: z1, tag: sec.tag, label: label, size: size });
@@ -7105,7 +7106,7 @@ renderSetups();
       var L = ch[i];
       if (L > 0) {
         add('channel', x, x + L, 1.25, -block - 0.75, -block + 0.5, 'Bottom channel', L);
-        if (job.family === 'picket') {
+        if (job.family === 'picket' && !sec.scr) {
           // the cut sheet counts floor(channel / spacing) pickets per channel; they sit at that spacing, centred
           var s = job.picket, oc = job.picketOC, k = Math.floor(L / oc), plen = block + 0.8125;
           var first = x + (L - (k - 1) * oc) / 2;
@@ -7113,8 +7114,8 @@ renderSetups();
         } else {
           var gw = go ? go.w : L - job.glassDed, gh = go ? go.h : block + 0.1875;
           if (gw > L) gw = L - 0.5;
-          if (job.double && gw > 0.5) {
-            var D = job.distDown > 0 ? job.distDown : block / 2, gb = (job.glassBottom || {})[sec.tag];
+          if ((job.double || sec.scr) && gw > 0.5) {
+            var D = sec.scr && sec.down > 0 ? sec.down : job.distDown > 0 ? job.distDown : block / 2, gb = (job.glassBottom || {})[sec.tag];
             add('channel', x, x + L, 1.25, -D - 0.5, -D + 0.5, 'Double (mid) channel, ' + fmtIn(D) + ' down', L);
             var hTop = go ? Math.min(go.h, D) : D - 0.3, hBot = gb ? gb.h : block - D - 0.3;
             add('glass', x + (L - gw) / 2, x + (L + gw) / 2, 0.25, -D + 0.3, -D + 0.3 + hTop, 'Top glass ' + fmtIn(gw) + ' × ' + fmtIn(hTop), gw);
@@ -7132,6 +7133,7 @@ renderSetups();
         x += midW;
       }
     }
+    if (sec.scr) parts.forEach(function (q) { if (q.kind === 'glass') { q.frost = true; q.label = 'Screen ' + q.label.charAt(0).toLowerCase() + q.label.slice(1); } });
     var t0 = -eL.tr, t1 = sec.M + eR.tr;
     if (t1 - t0 > 0.1) add('toprail', t0, t1, railW, 0, railH, 'Top rail', t1 - t0);
     if (job.mount === 'Top') parts.filter(function (q) { return q.kind === 'post'; }).forEach(function (q) {
@@ -7284,6 +7286,7 @@ function v3dSpec(){
   }
   return (v3dSpecCache = s);
 }
+var V3D_SCR_H = 72, V3D_SCR_D = 28;   // the usual privacy screen: 72 in high, double channel 28 in down from the top rail (every screen sheet in Completed, Nov 2026)
 function v3dNum(v){ var n = parseLen(String(v == null ? '' : v)); return n > 0 ? n : 0; }
 function v3dMake(runs, tags, st, turnOf, name){
   var mount = MOUNTS.indexOf(st.mount) >= 0 ? st.mount : 'Fascia', g;
@@ -7294,15 +7297,19 @@ function v3dMake(runs, tags, st, turnOf, name){
   if (!v3dNum(st.post)) assumed.push('post height'); if (!v3dNum(st.block)) assumed.push('block height');
   g = mount === 'Top' ? 0 : v3dNum(soTxt);
   var post = v3dNum(st.post) || (mount === 'Top' ? 40.5 : mount === 'Inside' ? 39 : 49.5), block = v3dNum(st.block) || 38.3125;
+  var scrH = v3dNum(st.scrH) || V3D_SCR_H, scrD = v3dNum(st.scrD) || V3D_SCR_D;
   var rows = runs.map(function(run, j){
     var tag = tags[j], L = v3dNum(run.len), known = L > 0; if (!known){ L = 36; missing.push(tag); }
-    var W = L + pieceAdj(run, mount, soTxt).v, ci = chanInfo(W, run, rail);
+    var isScr = !!st.allScr || run.scr === 'Yes';
+    var W = L + pieceAdj(run, mount, soTxt).v, ci = chanInfo(W, run, isScr ? 'Glass' : rail);
     var fl = v3dNum(run.fl), fr = v3dNum(run.fr); if (!(fl < L)) fl = 0; if (!(fr < L)) fr = 0;
     var fx = function(x){ return RV3D.fmtIn(Math.max(0, x)).replace('″', ''); };
     var ch = []; if (fl > 2) ch.push('1@ ' + fx(fl - 2)); ch.push(ci.n + '@ ' + fx(ci.each)); if (fr > 2) ch.push('1@ ' + fx(fr - 2));
     var a = codeRow(mount, String(run.l || '')), b = codeRow(mount, String(run.r || '')), k = flat ? 'fl' : 'nf';
     var tr = a && b && a[k][0] !== null && b[k][0] !== null ? L + a[k][0] + (a[k][1] || 0) * g + b[k][0] + (b[k][1] || 0) * g : null;
     var ns = run.ns === 'Yes', ex = { floatLn: fl || null, floatRn: fr || null, floatL: !!fl || ns, floatR: !!fr || ns, unknown: !known, mids: ci.n - 1, each: ci.each };
+    // a privacy screen in the run (Montgomery L1 sheet): same section, taller post, glass top and bottom of a double channel 28 in down
+    if (isScr){ var lift = st.allScr ? 0 : Math.max(0, scrH - 43); ex.scr = true; ex.lift = lift; ex.postH = post + lift; ex.blockH = block + lift; ex.down = scrD; }
     if (j < last){
       var t = turnOf(run, j);
       if (t !== null){ ov[tag] = t === 0 ? 'S' : t > 0 ? 'R' : 'L'; if (t && Math.abs(Math.abs(t) - 90) > 0.5) ex.angleR = 180 - Math.abs(t); }
@@ -7311,11 +7318,11 @@ function v3dMake(runs, tags, st, turnOf, name){
   });
   var job = RV3D.makeJob({ name: name || '', colour: String(st.colour || ''), mount: mount, railType: rail, standoff: g, postHeight: post, blockHeight: block,
     bracketHeight: v3dNum(st.bracket) || 5, distDown: v3dNum(st.down) }, rows);
-  job.spec = v3dSpec();
+  job.spec = v3dSpec(); job.scrH = scrH; job.scrD = scrD; if (st.allScr) job.scrDeck = scrH;
   return { job: job, ov: ov, missing: missing, assumed: assumed };
 }
 function v3dJob(u){
-  var st = unitSetup(u), s2 = { mount: st.mount, rail: st.rail, standoff: st.standoff, post: st.post, block: st.block, colour: header.B6, bracket: header.B9, down: header.B16 };
+  var st = unitSetup(u), s2 = { mount: st.mount, rail: st.rail, standoff: st.standoff, post: st.post, block: st.block, colour: header.B6, bracket: header.B9, down: header.B16, scrH: header.scrH, scrD: header.scrD, allScr: scrMounted() };
   return v3dMake(u.secs, u.secs.map(function(r, j){ return secLabel(u, j); }), s2, function(run){ return turnFor(run, false, MOUNTS.indexOf(st.mount) >= 0 ? st.mount : 'Fascia'); }, String(header.B4 || ''));
 }
 
@@ -7461,21 +7468,22 @@ function v3dBuild(){
   var dk = G && !G.sandbox ? v3dGameJob(G, null) : d, deckLay = G && !G.sandbox ? RV3D.layoutUnit(dk.job, dk.job.sections, dk.ov) : lay, showRail = !G || G.built;
   var metal = new THREE.MeshStandardMaterial({ color: v3dColour(job.colour), metalness: 0.45, roughness: 0.55 });
   var glassM = new THREE.MeshStandardMaterial({ color: 0x9fd4dc, transparent: true, opacity: 0.28, roughness: 0.08, side: THREE.DoubleSide, depthWrite: false });
+  var frostM = new THREE.MeshStandardMaterial({ color: 0xeef3f4, transparent: true, opacity: 0.74, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false });   // pinhead / satin etch: you can't see through a screen
   var sleeveM = metal.clone(); sleeveM.side = THREE.DoubleSide;
   var ghostM = new THREE.MeshStandardMaterial({ color: 0xf2a33a, transparent: true, opacity: 0.55 });
   var deckM = new THREE.MeshStandardMaterial({ color: 0x847f76, roughness: 1 });
-  var railH = job.flat ? 1 : 2, deckZ = job.mount === 'Top' ? -job.postHeight - 0.375 : railH - 43, legs = [];
+  var railH = job.flat ? 1 : 2, deckZ = job.mount === 'Top' ? -job.postHeight - 0.375 : railH - (job.scrDeck || 43), legs = [];
   var CURB_H = 6, CURB_W = 8, isCurb = dk.job.mount === 'Top', floorZ = isCurb ? deckZ - CURB_H : deckZ;
   var PONY_T = 6, isPony = dk.job.mount === 'Inside', ponyIn = (job.standoff || 1.5) + 1;
   var chanZ = -dk.job.blockHeight - 0.75, PONY_H = Math.max(1, Math.min(12, chanZ - 0.25 - 0.12 - deckZ));   // the wall and its cap always stop just under the bottom glass channel   // inside mount: posts bracket onto the inside face of a pony wall. Sizes are placeholders until Matt gives real ones.   // top mount sits on a curb on the ground, never on a deck (Matt, 30 Nov)
   (showRail ? lay : deckLay).placed.forEach(function(p, pi){
     var grp = new THREE.Group(), c = Math.cos(p.th), s = Math.sin(p.th), m = new THREE.Matrix4();
-    m.set(c, -s, 0, p.x, s, c, 0, p.y, 0, 0, 1, 0, 0, 0, 0, 1); grp.matrixAutoUpdate = false; grp.matrix.copy(m);
+    m.set(c, -s, 0, p.x, s, c, 0, p.y, 0, 0, 1, p.sec.lift || 0, 0, 0, 0, 1); grp.matrixAutoUpdate = false; grp.matrix.copy(m);   // a screen section stands taller than the rail beside it
     if (!showRail){   // before building: just a line where each section runs
       var gl = new THREE.Mesh(new THREE.BoxGeometry(p.sec.M, 1.2, 1.2), ghostM); gl.position.set(p.sec.M / 2, 0, deckZ + 43 - railH); grp.add(gl);
     }
     (showRail ? p.built.parts : []).forEach(function(q){
-      var mesh, mat = p.sec.unknown ? ghostM : q.kind === 'glass' ? glassM : q.kind === 'sleeve' ? sleeveM : metal;
+      var mesh, mat = p.sec.unknown ? ghostM : q.kind === 'glass' ? (q.frost ? frostM : glassM) : q.kind === 'sleeve' ? sleeveM : metal;
       if (q.kind === 'sleeve' && q.poly && q.poly.length === 4 && !job.flat){
         mesh = new THREE.Mesh(v3dSleeveGeo(q), mat);   // arched like the rail it wraps, not a flat-topped block
       } else if (q.poly){
@@ -7625,12 +7633,14 @@ function v3dBuild(){
     dbox(0.9, dw / 2 - 2, dh - 4, dw / 4, floorZ + dh / 2, new THREE.MeshStandardMaterial({ color: 0x4f6f86, roughness: 0.15, metalness: 0.2 }), 'pane');
     dbox(1.4, 1, 6, 1.5, floorZ + 38, new THREE.MeshStandardMaterial({ color: 0x2b3238, metalness: 0.5, roughness: 0.4 }), 'handle');
   }
+  S.wscr = v3dWallScreens(lay, job, deckZ, { metal: metal, frost: frostM, deck: deckM });
+  window.__v3dCalc = v3dScreenCalc;
   if (G) window.__v3dCam = function(x, y, z){ S.camera.position.set(x, z, -y); S.controls.update(); v3dFade(); };
   if (G) window.__v3dTest = function(){ var w = null, sides = [], door = null, fl = 0, P = deckLay.placed;
     world.children.forEach(function(o){ var u = o.userData || {}; if (u.wall === 'back') w = o; if (u.wall === 'side') sides.push(u.edge + ':' + o.material.opacity); if (u.door === 'frame') door = o; if (u.flashing) fl++; });
     var cnt = function(k){ var n = 0; world.traverse(function(o){ if (o.userData && o.userData[k]) n++; }); return n; };
     window.__v3dDbg = function(){ return lay.placed.map(function(q){ var e = function(x){ return x ? { code: x.code, ded: x.ded, pw: x.pw, hasPost: x.hasPost, cat: x.cat, tr: x.tr } : null; }; return { tag: q.sec.tag, x: +q.x.toFixed(2), y: +q.y.toFixed(2), th: Math.round(q.th * 57.2958), M: q.sec.M, eL: e(q.built.eL), eR: e(q.built.eR), posts: q.built.parts.filter(function(z){ return z.kind === 'post'; }).map(function(z){ return [+z.x0.toFixed(2), +z.x1.toFixed(2)]; }) }; }); };
-    if (G.sandbox) return { tees: lay.placed.reduce(function(n, q){ return n + q.built.parts.filter(function(z){ return z.tee; }).length; }, 0), pickets: lay.placed.reduce(function(n, q){ return n + q.built.parts.filter(function(z){ return z.kind === 'picket'; }).length; }, 0), bands: cnt('band'), chanGap: chanZ - (deckZ + PONY_H + 0.12), ponyH: PONY_H, sandbox: true, mount: G.s.m, secs: lay.placed.map(function(q){ return { tag: q.sec.tag, th: Math.round(q.th * 180 / Math.PI), M: q.sec.M, posts: q.built.parts.filter(function(z){ return z.kind === 'post'; }).length }; }), flashing: cnt('flashing'), walls: !!w,
+    if (G.sandbox) return { scrSecs: lay.placed.filter(function(q){ return q.sec.scr; }).map(function(q){ return { lift: q.sec.lift, post: q.sec.postH, frost: q.built.parts.filter(function(z){ return z.frost; }).length, dbl: q.built.parts.filter(function(z){ return /Double/.test(z.label || ''); }).length }; }), wscr: S.wscr.map(function(w){ return { kind: w.kind, size: w.size, posts: w.posts, bays: w.bays, chan: w.chan, top: w.top, x: +w.x.toFixed(2), y: +w.y.toFixed(2), th: Math.round(w.th * 57.2958) }; }), tees: lay.placed.reduce(function(n, q){ return n + q.built.parts.filter(function(z){ return z.tee; }).length; }, 0), pickets: lay.placed.reduce(function(n, q){ return n + q.built.parts.filter(function(z){ return z.kind === 'picket'; }).length; }, 0), bands: cnt('band'), chanGap: chanZ - (deckZ + PONY_H + 0.12), ponyH: PONY_H, sandbox: true, mount: G.s.m, secs: lay.placed.map(function(q){ return { tag: q.sec.tag, th: Math.round(q.th * 180 / Math.PI), M: q.sec.M, posts: q.built.parts.filter(function(z){ return z.kind === 'post'; }).length }; }), flashing: cnt('flashing'), walls: !!w,
       curbs: world.children.filter(function(o){ return o.userData && o.userData.curb; }).length, pony: world.children.filter(function(o){ return o.userData && o.userData.pony; }).length };
     var dp = door.geometry.parameters, bx = w.userData.edge === 'x0';
     return { pickets: lay.placed.reduce(function(n, q){ return n + q.built.parts.filter(function(z){ return z.kind === 'picket'; }).length; }, 0), profiles: cnt('profile'), chanGap: chanZ - (deckZ + PONY_H + 0.12), ponyH: PONY_H, shape: G.s.shape, level: v3dLevel, mount: G.s.m, name: G.s.name, back: w.userData.edge, sides: sides, wallOpacity: w.material.opacity, wallAt: bx ? w.position.x + 4 : w.position.y + 4, wallMid: bx ? w.position.y : w.position.x,
@@ -7638,6 +7648,7 @@ function v3dBuild(){
       secs: P.map(function(q){ return { x: q.x, y: q.y, th: Math.round(q.th * 180 / Math.PI), M: q.sec.M }; }), deck: [back.x0, back.x1, back.y, back.y1] }; };
   S.cur = { b: (showRail ? lay : deckLay).bounds, deckZ: deckZ, legs: legs, post: job.postHeight };
   world.updateMatrixWorld(true);
+  if (!G) window.__v3dScr = function(){ return { wscr: S.wscr.map(function(w){ return { kind: w.kind, size: w.size, posts: w.posts, bays: w.bays, chan: w.chan }; }), secs: lay.placed.map(function(q){ return { tag: q.sec.tag, scr: !!q.sec.scr, lift: q.sec.lift || 0, frost: q.built.parts.filter(function(z){ return z.frost; }).length }; }), deckZ: deckZ }; };
   if (G && G.sandbox){ v3dSbPanel(lay, d); v3dShowPick(null); return; }
   if (G){ v3dGamePanel(); v3dShowPick(null); return; }
   // what was built, in words: the check that it matches what the measurer meant
@@ -7648,8 +7659,10 @@ function v3dBuild(){
     counts.post += nP; p.built.parts.forEach(function(q){ if (q.kind === 'glass') counts.glass++; if (q.kind === 'picket') counts.picket++; });
     var turn = j ? (j.type === 'joint' && j.pick === 'S' ? 'joins straight into ' : j.pick === 'L' ? 'turns left into ' : j.pick === 'R' ? 'turns right into ' : 'runs straight into ') + esc(j.b) : '';
     return '<div' + (s.unknown ? ' class="v3warn"' : '') + '><b>' + esc(s.tag) + '</b> · ' + esc(s.endL) + ' – ' + esc(s.endR) + ' · ' + (s.unknown ? 'no measurement yet (drawn 3 ft, orange)' : '<b>' + f(s.M) + '</b>') +
-      ' · ' + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + esc(s.chText) + (turn ? ' · ' + turn : '') + (p.built.notes.length && !s.unknown ? ' <span class="v3warn">· check: ' + esc(p.built.notes.join(' ')) + '</span>' : '') + '</div>';
+      (s.scr ? ' · <b>privacy screen</b>, ' + f(job.scrDeck || job.scrH) + ' high, double channel ' + f(s.down) + ' down' : '') + ' · ' + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + esc(s.chText) + (turn ? ' · ' + turn : '') + (p.built.notes.length && !s.unknown ? ' <span class="v3warn">· check: ' + esc(p.built.notes.join(' ')) + '</span>' : '') + '</div>';
   }).join('') + '<div class="muted">' + esc(job.mount) + ' mount · ' + esc(job.railType) + ' · post ' + f(job.postHeight) + ' · ' + counts.post + ' posts' + (counts.glass ? ' · ' + counts.glass + ' glass' : '') + (counts.picket ? ' · ' + counts.picket + ' pickets' : '') + '</div>' +
+    S.wscr.map(function(w, k){ return '<div><b>Screen ' + (k + 1) + '</b> · ' + w.name + ' · <b>' + f(w.size) + '</b> · ' + w.posts + ' posts · top rail ' + f(w.top) + ' · channels ' + w.bays + '@ ' + f(w.chan).replace('″', '') + '</div>'; }).join('') +
+    (S.wscr.length ? '<div class="muted">The unit’s screens stand beside the railing: the app doesn’t record which post each one comes off.</div>' : '') +
     (d.assumed.length ? '<div class="v3warn">Not filled in yet, so drawn with the standard: ' + esc(d.assumed.join(', ')) + '.</div>' : '') +
     (function(){   // real jobs: say what the picture leaves out, and that it is only a picture
       var u = S.u, skip = []; if (!u || !u.secs) return '';
@@ -7659,6 +7672,65 @@ function v3dBuild(){
       return '<div class="muted">A picture to check your codes and lengths. It never changes the cut sheet.' + (skip.length ? ' <span class="v3warn">Not drawn: ' + esc(skip.join(', ')) + '.</span>' : '') + '</div>';
     })();
   v3dShowPick(null);
+}
+// ---------- privacy screens off the railing: rail to wall, wall to wall (the Privacy Screens sheet) ----------
+// Sizes are the sheet's own (Privacy Screen Master Table legend): Post A at the rail = screen height - 2; Post B (mid / wall) = screen height - 7,
+// standing on Post C, a 2x2 laid flat along the bottom; top rail = size - 3/4 per wall end; a rail end takes 2 off the channel, a wall end 5;
+// bays no wider than 44; in every bay a double channel 28 down with glass above and below. The wall end gets a screen foot and a top clip.
+function v3dScreenCalc(size, kind, H){
+  var rw = kind === 'RW', rr = kind === 'RR', dl = rw || rr ? 2 : 5, dr = rr ? 2 : 5, tl = rw || rr ? 0 : 0.75, tr = rr ? 0 : 0.75;
+  var span = Math.max(1, size - dl - dr), n = Math.max(1, Math.ceil((span + 2) / 46 - 1e-9)), L = Math.floor((span - (n - 1) * 2) / n * 16) / 16;
+  return { dl: dl, dr: dr, tl: tl, tr: tr, bays: n, chan: L, top: size - tl - tr, botL: rw || rr ? 2 : 0.75, botR: rr ? 2 : 0.75, postA: H - 2, postB: H - 7, posts: n + 1 };
+}
+function v3dScreenGroup(size, kind, H, D, mats, tag){
+  var c = v3dScreenCalc(size, kind, H), g = new THREE.Group(), picks = [], f = function(x){ return RV3D.fmtIn(x); };
+  var box = function(x0, x1, w, z0, z1, mat, kd, label, sz){ if (!(x1 - x0 > 0.01) || !(z1 - z0 > 0.01)) return; var m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, w, z1 - z0), mat); m.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); m.userData = { kind: kd, tag: tag, label: label, size: sz, wscr: true }; if (kd === 'glass') m.renderOrder = 5; g.add(m); picks.push(m); };
+  var top = H - 2, endPost = function(x0, rail, side){
+    if (rail) box(x0, x0 + 2, 2, 0, c.postA, mats.metal, 'post', 'Post A, at the railing (screen height − 2) · 2 L brackets', c.postA);
+    else { box(x0, x0 + 2, 2, 5, top, mats.metal, 'post', 'Post B, at the wall (screen height − 7)', c.postB); box(x0 - 0.5, x0 + 2.5, 1.5, 0, 3, mats.metal, 'bracket', 'Screen foot', 3);
+      box(side < 0 ? 0 : size - 0.75, side < 0 ? 0.75 : size, 1.5, top + 0.25, top + 1.75, mats.metal, 'bracket', 'Top clip to the wall', 0.75); } };
+  endPost(c.dl - 2, kind !== 'WW', -1); endPost(size - c.dr, kind === 'RR', 1);
+  box(c.botL, size - c.botR, 2, 3, 5, mats.metal, 'post', 'Post C, the bottom horizontal post', size - c.botL - c.botR);
+  box(c.tl, size - c.tr, 2.378, top, H, mats.metal, 'toprail', 'Top rail', c.top);
+  var x = c.dl, zc = top - D, hT = D + 1, hB = Math.max(0, c.postB - D - 2.3125), gw = c.chan - 1.5;
+  for (var i = 0; i < c.bays; i++){
+    box(x, x + c.chan, 1.25, zc - 0.5, zc + 0.5, mats.metal, 'channel', 'Double channel, ' + f(D) + ' down', c.chan);
+    if (gw > 0.5){ box(x + 0.75, x + 0.75 + gw, 0.25, zc + 0.3, top, mats.frost, 'glass', 'Top glass ' + f(gw) + ' × ' + f(hT), gw); box(x + 0.75, x + 0.75 + gw, 0.25, 5, zc - 0.3, mats.frost, 'glass', 'Bottom glass ' + f(gw) + ' × ' + f(hB), gw); }
+    x += c.chan; if (i < c.bays - 1){ box(x, x + 2, 2, 5, top, mats.metal, 'post', 'Post B, mid post (screen height − 7)', c.postB); x += 2; }
+  }
+  return { group: g, picks: picks, calc: c };
+}
+// where they go. Sandbox: off the end post of the row that asked for one, heading for the building. A real unit: beside the railing, because the app keeps their sizes but not which post they start on.
+function v3dWallScreens(lay, job, deckZ, mats){
+  var S = v3d, G = S.game, out = [], B = lay.bounds, H = job.scrH || V3D_SCR_H, D = job.scrD || V3D_SCR_D;
+  var put = function(size, kind, x, y, th, name, tag){
+    var b = v3dScreenGroup(size, kind, H, D, mats, tag); b.group.position.set(x, y, deckZ); b.group.rotation.z = th; S.world.add(b.group); b.picks.forEach(function(m){ S.picks.push(m); });
+    var ex = x + Math.cos(th) * size, ey = y + Math.sin(th) * size; B.minX = Math.min(B.minX, x, ex); B.maxX = Math.max(B.maxX, x, ex); B.minY = Math.min(B.minY, y, ey); B.maxY = Math.max(B.maxY, y, ey);
+    var lb = v3dLabel(tag + '  ' + RV3D.fmtIn(size), S.mountCol); lb.position.set(size / 2, 0, H + 8); b.group.add(lb);
+    out.push({ kind: kind, size: size, posts: b.calc.posts, bays: b.calc.bays, chan: b.calc.chan, top: b.calc.top, x: x, y: y, th: th, name: name }); return b; };
+  if (G && G.sandbox){
+    var g = job.standoff || 0, y0 = job.mount === 'Fascia' ? -(g + 1) : -1;   // fascia: the screen starts at the deck edge, behind the rail post; inside mount: off the deck side of the post
+    v3dSb.rows.forEach(function(r, j){
+      if (r.s !== 'L' && r.s !== 'R' || job.mount === 'Top') return;
+      var ps = lay.placed.filter(function(p){ return parseInt(p.sec.tag, 10) === j + 1 && !p.sec.unknown; }); if (!ps.length) return;
+      var p = r.s === 'L' ? ps[0] : ps[ps.length - 1], e = r.s === 'L' ? p.built.eL : p.built.eR, xc = r.s === 'L' ? e.ded - e.pw / 2 : p.sec.M - e.ded + e.pw / 2;
+      var size = v3dNum(r.sl) || 72 + y0, c = Math.cos(p.th), s = Math.sin(p.th), th = p.th - Math.PI / 2;
+      put(size, 'RW', p.x + c * xc - s * y0, p.y + s * xc + c * y0, th, 'rail to wall', 'Screen ' + (j + 1));
+      // a piece of the building where the screen lands, so "to the wall" has a wall
+      var wx = p.x + c * xc - s * (y0 - size), wy = p.y + s * xc + c * (y0 - size), wm = new THREE.Mesh(new THREE.BoxGeometry(8, 40, H + 14), new THREE.MeshStandardMaterial({ color: 0x7d8a95, roughness: 1 }));
+      wm.position.set(wx + Math.cos(th) * 4, wy + Math.sin(th) * 4, deckZ + (H + 14) / 2 - 6); wm.rotation.z = th; wm.userData = { scrwall: true }; S.world.add(wm);
+      var we = new THREE.LineSegments(new THREE.EdgesGeometry(wm.geometry), new THREE.LineBasicMaterial({ color: 0x27323b })); we.position.copy(wm.position); we.rotation.z = th; S.world.add(we);
+    });
+  } else if (!G && S.u && S.u.screen && !scrMounted()){
+    var x = B.maxX + 40, yTop = B.maxY;
+    (S.u.screens || []).forEach(function(sc, k){
+      var size = v3dNum(sc.size) - v3dNum(sc.so); if (!(size > 8)) return;
+      var ends = String(sc.l || 'R') + String(sc.r || 'W'), kind = ends === 'WW' ? 'WW' : ends === 'RR' ? 'RR' : 'RW';
+      var pad = new THREE.Mesh(new THREE.BoxGeometry(18, size + 6, 2), mats.deck); pad.position.set(x, yTop - size / 2, deckZ - 1); pad.userData = { scrpad: true }; S.world.add(pad);
+      put(size, kind, x, yTop, -Math.PI / 2, kind === 'WW' ? 'wall to wall' : kind === 'RR' ? 'rail to rail' : 'rail to wall', 'Screen ' + (k + 1)); x += 34; B.maxX = Math.max(B.maxX, x - 20);
+    });
+  }
+  return out;
 }
 function v3dView(kind){
   var S = v3d, C = S.cur, b = C.b, cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2, w = b.maxX - b.minX, d = b.maxY - b.minY, midZ = -C.post / 2 + 4;
@@ -7749,7 +7821,7 @@ function v3dBuildGame(){
 }
 function v3dGameJob(G, picks, only){
   // only (sandbox): build just these rows as one run; rows that aren't next to each other (either side of a T branch) join straight
-  var s = G.s, m = s.m, ix = only || s.secs.map(function(x, j){ return j; }), runs = ix.map(function(j){ var x = s.secs[j]; return { l: v3dCode(m, picks ? (picks[j][0] || 'E') : x[0]), r: v3dCode(m, picks ? (picks[j][1] || 'E') : x[1]), len: String(x[2]) }; });
+  var s = G.s, m = s.m, ix = only || s.secs.map(function(x, j){ return j; }), runs = ix.map(function(j){ var x = s.secs[j]; return { l: v3dCode(m, picks ? (picks[j][0] || 'E') : x[0]), r: v3dCode(m, picks ? (picks[j][1] || 'E') : x[1]), len: String(x[2]), scr: x[3] ? 'Yes' : '' }; });
   var st = { mount: m, rail: G.sandbox ? (v3dSb.rail || 'Glass') : v3dRail === 'Picket' ? V3D_PICKET : 'Glass', standoff: m === 'Top' ? '' : '1 1/2', post: m === 'Top' ? '40 1/2' : m === 'Inside' ? '39' : '49 1/2', block: m === 'Inside' ? '27 7/8' : '38 5/16',   // inside mount: block set so the bottom channel sits 1/4 in above the cap flashing on a 12 in pony wall (Matt, 30 Nov)
     colour: 'Carbon Black' };
   // A rail over MAX_RAIL is split the way the app splits it on Confirm: N matching pieces joined CJ → CJO, every piece with the same channel run.
@@ -7758,13 +7830,13 @@ function v3dGameJob(G, picks, only){
     var total = v3dNum(run.len), N = 1, lens = [total], pcs = [run];
     if (total > MAX_RAIL){
       for (N = 2; N <= 6; N++){
-        pcs = []; for (var q = 0; q < N; q++) pcs.push({ l: q ? 'CJO' : run.l, r: q < N - 1 ? 'CJ' : run.r, len: '' });
+        pcs = []; for (var q = 0; q < N; q++) pcs.push({ l: q ? 'CJO' : run.l, r: q < N - 1 ? 'CJ' : run.r, len: '', scr: run.scr });
         var adj = pcs.map(function(pc){ return pieceAdj(pc, m, so).v; }), sum = adj.reduce(function(t, x){ return t + x; }, 0), W = (total + sum) / N;
         lens = adj.map(function(x){ return W - x; }); if (Math.max.apply(null, lens) <= MAX_RAIL) break;
       }
       N = pcs.length; splits[ix[k]] = { n: N, lens: lens };
     }
-    pcs.forEach(function(pc, q){ R2.push({ l: pc.l, r: pc.r, len: N > 1 ? String(Math.round(lens[q] * 16) / 16) : run.len }); tags.push(String(ix[k] + 1) + (N > 1 ? String.fromCharCode(97 + q) : '')); src.push(k); });
+    pcs.forEach(function(pc, q){ R2.push({ l: pc.l, r: pc.r, len: N > 1 ? String(Math.round(lens[q] * 16) / 16) : run.len, scr: run.scr }); tags.push(String(ix[k] + 1) + (N > 1 ? String.fromCharCode(97 + q) : '')); src.push(k); });
   });
   var out = v3dMake(R2, tags, st, function(run, e){
     if (src[e + 1] === src[e]) return 0;   // two pieces of one split rail: a straight joint
@@ -7845,7 +7917,7 @@ function v3dSbBranches(G, lay){
 }
 function v3dSbSync(G){
   var b = v3dSb, s = G.s; s.m = b.m;
-  s.secs = b.rows.map(function(r){ return [r.l || 'E', r.r || 'E', r.len]; });
+  s.secs = b.rows.map(function(r){ return [r.l || 'E', r.r || 'E', r.len, r.s === 'scr']; });
   s.turns = b.rows.slice(0, -1).map(function(r, j){ return v3dSbTurn(b.m, r.r, b.rows[j + 1].l, b.flip[j], (b.ang || {})[j]); });
   s.kinds = s.turns.map(function(t){ return t === 'S' ? 'joint' : t.charAt(0) === 'L' ? 'in' : 'out'; });
 }
@@ -7856,21 +7928,25 @@ function v3dSandbox(){
 }
 function v3dSbRedo(full){ var S = v3d; if (!S || !S.game || !S.game.sandbox) return; if (full) S.sbKey = ''; v3dSbSync(S.game); v3dBuild(); v3dView(S.kind || 'iso'); }
 function v3dSbPanel(lay, d){
-  var S = v3d, b = v3dSb, codes = v3dGameCodes(b.m), box = el('v3dSum'), grp = v3dSbGroups(), lastRow = b.rows[b.rows.length - 1], angled = b.rows.map(function(r, j){ return j < b.rows.length - 1 && (/^(FA|IA|6EPA)$/.test(r.r) || /^(FA|IA|6EPA)$/.test(b.rows[j + 1].l)) ? 'a' : '-'; }).join(''), key = b.m + ':' + grp.kind.join('') + ':' + (lastRow.r === 'T') + ':' + angled, last = b.rows.length - 1;
+  var S = v3d, b = v3dSb, codes = v3dGameCodes(b.m), box = el('v3dSum'), grp = v3dSbGroups(), lastRow = b.rows[b.rows.length - 1], angled = b.rows.map(function(r, j){ return j < b.rows.length - 1 && (/^(FA|IA|6EPA)$/.test(r.r) || /^(FA|IA|6EPA)$/.test(b.rows[j + 1].l)) ? 'a' : '-'; }).join(''), key = b.m + ':' + grp.kind.join('') + ':' + (lastRow.r === 'T') + ':' + angled + ':' + b.rows.map(function(r){ return r.s || '-'; }).join(''), last = b.rows.length - 1;
   if (S.sbKey !== key){
     S.sbKey = key; parkFrac();   // the fraction bar may be docked inside this panel: take it out before the panel is redrawn
     var sel = function(j, side){ var cur = b.rows[j][side ? 'r' : 'l']; return '<select data-sbc="' + j + ':' + side + '" aria-label="Section ' + (j + 1) + (side ? ' right end' : ' left end') + '">' + codes.map(function(c){ return '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>'; };
     box.innerHTML = '<div class="v3lv"><button type="button" class="btn" id="v3dSbBack">‹ Levels</button> <span class="mdot" id="v3dSbDot" style="background:' + MOUNT_COLOR[b.m] + '"></span><b>Mount</b> <select id="v3dSbM" aria-label="Mount">' + MOUNTS.map(function(m){ return '<option' + (m === b.m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select> <b>Rail</b> <select id="v3dSbR" aria-label="Rail type">' + ((lists.railTypes && lists.railTypes.length ? lists.railTypes : ['Glass', V3D_PICKET]).map(function(r){ return '<option value="' + esc(r) + '"' + (r === (b.rail || 'Glass') ? ' selected' : '') + '>' + esc(railLabel(r)) + '</option>'; }).join('')) + '</select></div>' +
       b.rows.map(function(r, j){ return '<div class="v3row' + (grp.kind[j] === 'b' ? ' v3sbbr' : '') + '" data-fracslot><b>' + (grp.kind[j] === 'b' ? '↳ ' : '') + (j + 1) + '</b> ' + sel(j, 0) + ' ' + sel(j, 1) + ' <input class="v3sbl" data-sbl="' + j + '" type="text" inputmode="decimal" enterkeyhint="done" data-frac autocomplete="off" placeholder="Length" aria-label="Section ' + (j + 1) + ' length in inches" value="' + esc(String(r.len || '')) + '">' +
+          ' <select data-sbs="' + j + '" aria-label="Section ' + (j + 1) + ' privacy screen">' + [['', 'No screen'], ['scr', 'This is a screen']].concat(b.m === 'Top' ? [] : [['L', '+ Screen to wall, left end'], ['R', '+ Screen to wall, right end']]).map(function(o){ return '<option value="' + o[0] + '"' + ((r.s || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+          (r.s === 'L' || r.s === 'R' ? ' <input class="v3sbl" data-sbw="' + j + '" type="text" inputmode="decimal" enterkeyhint="done" data-frac autocomplete="off" placeholder="Screen" aria-label="Section ' + (j + 1) + ' screen size in inches" value="' + esc(String(r.sl || '')) + '">' : '') +
           (b.rows.length > 1 ? ' <button type="button" class="btn v3sbx" data-sbx="' + j + '" aria-label="Remove section ' + (j + 1) + '">×</button>' : '') + ' <span class="muted" id="v3sbI' + j + '"></span></div>' +
         (j < last ? '<div class="muted v3sbj"><span id="v3sbJ' + j + '"></span> ' + (angled.charAt(j) === 'a' ? '<input class="v3sbl" data-sba="' + j + '" type="text" inputmode="decimal" autocomplete="off" placeholder="Angle" aria-label="Corner angle between sections ' + (j + 1) + ' and ' + (j + 2) + ', in degrees" value="' + esc(String((b.ang || {})[j] || '135')) + '">° ' : '') + '<button type="button" class="btn v3sbx" data-sbf="' + j + '">Flip</button></div>' : ''); }).join('') +
       '<div>' + (b.rows.length < 12 ? '<button type="button" class="btn pri" id="v3dSbAdd">' + (grp.open ? '+ Add to the branch' : grp.kind[last] === 'm' && lastRow.r === 'T' ? '+ Add a section off the T' : '+ Add section') + '</button> ' + (grp.open || (grp.kind[last] === 'm' && lastRow.r === 'T') ? '<button type="button" class="btn pri" id="v3dSbAddMain">+ Carry on from the T</button> ' : '') : '') + '<button type="button" class="btn" id="v3dSbClr">Clear</button></div><div class="muted" id="v3sbT"></div>';
     el('v3dSbBack').onclick = v3dBuildGame;
     el('v3dSbR').onchange = function(){ b.rail = this.value; v3dSbRedo(false); };
-    el('v3dSbM').onchange = function(){ b.m = this.value; var ok = v3dGameCodes(b.m); b.rows.forEach(function(r){ if (ok.indexOf(r.l) < 0) r.l = 'E'; if (ok.indexOf(r.r) < 0) r.r = 'E'; }); v3dSbRedo(true); };
+    el('v3dSbM').onchange = function(){ b.m = this.value; var ok = v3dGameCodes(b.m); b.rows.forEach(function(r){ if (ok.indexOf(r.l) < 0) r.l = 'E'; if (ok.indexOf(r.r) < 0) r.r = 'E'; if (b.m === 'Top' && (r.s === 'L' || r.s === 'R')) r.s = ''; }); v3dSbRedo(true); };
     box.querySelectorAll('[data-sbc]').forEach(function(q){ q.onchange = function(){ var a = q.getAttribute('data-sbc').split(':'); b.rows[+a[0]][+a[1] ? 'r' : 'l'] = q.value; v3dSbRedo(false); }; });
     box.querySelectorAll('[data-sbl]').forEach(function(q){ q.oninput = function(){ b.rows[+q.getAttribute('data-sbl')].len = q.value; clearTimeout(v3dSbTimer); v3dSbTimer = setTimeout(function(){ v3dSbRedo(false); }, 350); };
       q.onfocus = function(){ setTimeout(function(){ if (!fracBar.hidden && fracBar.parentNode && box.contains(fracBar)) fracBar.scrollIntoView({ block: 'nearest' }); }, 380); }; });
+    box.querySelectorAll('[data-sbs]').forEach(function(q){ q.onchange = function(){ b.rows[+q.getAttribute('data-sbs')].s = q.value; v3dSbRedo(true); }; });
+    box.querySelectorAll('[data-sbw]').forEach(function(q){ q.oninput = function(){ b.rows[+q.getAttribute('data-sbw')].sl = q.value; clearTimeout(v3dSbTimer); v3dSbTimer = setTimeout(function(){ v3dSbRedo(false); }, 350); }; });
     box.querySelectorAll('[data-sba]').forEach(function(q){ q.oninput = function(){ b.ang = b.ang || {}; b.ang[+q.getAttribute('data-sba')] = q.value; clearTimeout(v3dSbTimer); v3dSbTimer = setTimeout(function(){ v3dSbRedo(false); }, 400); }; });
     box.querySelectorAll('[data-sbx]').forEach(function(q){ q.onclick = function(){ var j = +q.getAttribute('data-sbx'); b.rows.splice(j, 1); b.flip.splice(Math.min(j, b.flip.length - 1), 1); v3dSbRedo(true); }; });
     box.querySelectorAll('[data-sbf]').forEach(function(q){ q.onclick = function(){ var j = +q.getAttribute('data-sbf'); b.flip[j] = !b.flip[j]; v3dSbRedo(false); }; });
@@ -7879,12 +7955,13 @@ function v3dSbPanel(lay, d){
     el('v3dSbClr').onclick = function(){ b.rows = [{ l: 'E', r: 'E', len: '' }]; b.flip = []; b.ang = {}; v3dSbRedo(true); };
   }
   // what the codes made, per section
-  var posts = 0, glass = 0, pick2 = 0, G = S.game;
+  var posts = 0, glass = 0, pick2 = 0, G = S.game, ws = {}, wi = 0;
+  b.rows.forEach(function(r, j){ var pl = lay.placed.some(function(p){ return parseInt(p.sec.tag, 10) === j + 1 && !p.sec.unknown; }); if ((r.s === 'L' || r.s === 'R') && b.m !== 'Top' && pl) ws[j] = (S.wscr || [])[wi++]; });
   var perRow = {}; lay.placed.forEach(function(p){ var j0 = parseInt(p.sec.tag, 10) - 1; (perRow[j0] = perRow[j0] || []).push(p); p.built.parts.forEach(function(q){ if (q.kind === 'glass') glass++; if (q.kind === 'picket') pick2++; }); });
   b.rows.forEach(function(row, j){
     var ps = perRow[j] || [], p = ps[0], o = el('v3sbI' + j); if (!p) return;
     var nP = ps.reduce(function(n, q){ return n + q.built.parts.filter(function(z){ return z.kind === 'post'; }).length; }, 0), sp = S.splits[j]; posts += nP;
-    if (o){ o.className = p.sec.unknown ? 'v3warn' : 'muted'; o.textContent = p.sec.unknown ? 'no length yet, drawn 3 ft' : (sp ? 'over ' + MAX_RAIL + '″: split into ' + sp.n + ' × ' + RV3D.fmtIn(sp.lens[0]) + ', joined CJ → CJO · ' : '') + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + p.sec.chText + (sp ? ' each' : '') + (p.built.notes.length ? ' · check: ' + p.built.notes.join(' ') : ''); }
+    if (o){ o.className = p.sec.unknown ? 'v3warn' : 'muted'; o.textContent = p.sec.unknown ? 'no length yet, drawn 3 ft' : (sp ? 'over ' + MAX_RAIL + '″: split into ' + sp.n + ' × ' + RV3D.fmtIn(sp.lens[0]) + ', joined CJ → CJO · ' : '') + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + p.sec.chText + (sp ? ' each' : '') + (p.sec.scr ? ' · screen ' + V3D_SCR_H + '″ high, double channel ' + V3D_SCR_D + '″ down' : '') + (ws[j] ? ' · screen to the wall ' + RV3D.fmtIn(ws[j].size) + ': ' + ws[j].posts + ' posts, channels ' + ws[j].bays + '@ ' + RV3D.fmtIn(ws[j].chan).replace('″', '') : '') + (p.built.notes.length ? ' · check: ' + p.built.notes.join(' ') : ''); }
     var jn = el('v3sbJ' + j), fb0 = jn && jn.parentNode.querySelector('[data-sbf]');
     if (jn && grp.kind[j] === 'm' && grp.kind[j + 1] === 'b'){ jn.className = ''; jn.textContent = '↳ T sleeve (7″ across): section ' + (j + 2) + ' comes off the T' + (b.flip[j] ? ', on the outside' : ', on the deck side'); if (fb0) fb0.hidden = false; }
     else if (jn && grp.kind[j] === 'b' && grp.kind[j + 1] === 'm'){ jn.className = ''; jn.textContent = '↳ branch done: section ' + (j + 2) + ' carries straight on from the T'; if (fb0) fb0.hidden = true; }
@@ -7892,7 +7969,7 @@ function v3dSbPanel(lay, d){
       jn.className = pair ? '' : 'v3warn'; jn.textContent = '↳ ' + a + ' / ' + c + ': ' + (t === 'S' ? (pair ? (a === 'T' ? 'T sleeve (7″ across), the run carries straight on' : 'joins straight on') : 'these two don’t make a corner or a joint, drawn straight') : (t.charAt(0) === 'R' ? 'turns right' : 'turns left') + (/\d$/.test(t) ? ' at the angle entered' : '') + (pair ? '' : ', but the codes don’t pair up'));
       var fb = jn.parentNode.querySelector('[data-sbf]'); if (fb) fb.hidden = t === 'S'; }
   });
-  if (el('v3sbT')) el('v3sbT').textContent = b.m + ' mount · ' + posts + ' post' + (posts === 1 ? '' : 's') + (glass ? ' · ' + glass + ' glass' : '') + (pick2 ? ' · ' + pick2 + ' pickets' : '') + (b.m === 'Top' ? ' · on a curb' : b.m === 'Inside' ? ' · on a pony wall' : ' · on a deck');
+  if (el('v3sbT')) el('v3sbT').textContent = b.m + ' mount · ' + posts + ' post' + (posts === 1 ? '' : 's') + (glass ? ' · ' + glass + ' glass' : '') + (pick2 ? ' · ' + pick2 + ' pickets' : '') + (wi ? ' · ' + wi + ' screen' + (wi === 1 ? '' : 's') + ' to the wall' : '') + (b.m === 'Top' ? ' · on a curb' : b.m === 'Inside' ? ' · on a pony wall' : ' · on a deck');
 }
 function v3dGamePanel(){
   var S = v3d, G = S.game, s = G.s, codes = v3dGameCodes(s.m), f = function(x){ return RV3D.fmtIn(x); }, box = el('v3dSum');
