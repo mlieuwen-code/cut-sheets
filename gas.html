@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-b81c2f';
+var APP_VERSION = '2026.12.02-59b65c';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7601,6 +7601,16 @@ function v3dBuild(){
       var s0 = Math.sin(R[0].th), c0 = Math.cos(R[0].th), same = R.map(function(p){ return Math.cos(p.th - R[0].th) > 0.99; }), offs = R.map(function(p){ return -(p.x - R[0].x) * s0 + (p.y - R[0].y) * c0; });
       var minOff = Math.min.apply(null, offs.filter(function(o2, i){ return same[i]; }));
       R.forEach(function(p, i){ if (same[i]) deep[i] = Math.max(deep[i], DEEP - minOff + offs[i]); });
+      // a cut sheet (desktop builder): fill the deck in. Each strip runs back as far as the rails go on that side, so rails round two, three or four sides
+      // close over into one deck with no hole in the middle; a rail facing it from the other side stops it at that rail's deck edge.
+      if (S.sheet){ var ALL = lay.placed.filter(function(q){ return !q.sec.unknown; });
+        R.forEach(function(p, i){ var c = Math.cos(p.th), s = Math.sin(p.th), ax = p.x - e * s, ay = p.y + e * c, farD = 0, stop = 1e9;
+          ALL.forEach(function(q){ if (q === p) return; var c2 = Math.cos(q.th), s2 = Math.sin(q.th), qx = q.x - e * s2, qy = q.y + e * c2, ends = [[qx, qy], [qx + c2 * q.sec.M, qy + s2 * q.sec.M]];
+            var dp = ends.map(function(pt){ return (pt[0] - ax) * s - (pt[1] - ay) * c; }), al = ends.map(function(pt){ return (pt[0] - ax) * c + (pt[1] - ay) * s; });
+            farD = Math.max(farD, dp[0], dp[1]);
+            if (s * s2 + c * c2 < -0.99 && Math.min(al[0], al[1]) < p.sec.M - 1 && Math.max(al[0], al[1]) > 1 && dp[0] > 1) stop = Math.min(stop, dp[0]); });
+          var fill = stop < 1e9 ? stop : farD; if (fill > 24) deep[i] = stop < 1e9 ? fill : Math.max(deep[i], fill); });
+      }
       for (var pass = 0; pass < R.length; pass++) for (var di = 0; di < R.length - 1; di++) if (tn(R[di], R[di + 1]) === 'S'){ var dm = Math.max(deep[di], deep[di + 1]); deep[di] = deep[di + 1] = dm; }
       R.forEach(function(p, i){
         var DP = deep[i], t0 = i ? tn(R[i - 1], p) : '', t1 = i < R.length - 1 ? tn(p, R[i + 1]) : '', ext = function(t){ return t === 'L' ? DEEP : t === 'R' ? e : 0; };   // inside corners fill the corner square; outside corners stop at the deck edge
@@ -7609,7 +7619,7 @@ function v3dBuild(){
         var m0 = t0 === 'R' ? meet(R[i - 1]) : null, m1 = t1 === 'R' ? meet(R[i + 1]) : null;
         var a0 = m0 !== null ? m0 : -ext(t0), a1 = m1 !== null ? m1 : p.sec.M + ext(t1);
         grp2.position.set(p.x, p.y, 0); grp2.rotation.z = p.th;
-        var bd = new THREE.Mesh(new THREE.BoxGeometry(a1 - a0, DP + e, 10), deckM); bd.position.set((a0 + a1) / 2, (e - DP) / 2, deckZ - 5 - i * 0.01); bd.userData = { band: true, deep: DP }; grp2.add(bd);
+        var bd = new THREE.Mesh(new THREE.BoxGeometry(a1 - a0, DP + e, 10), deckM); bd.position.set((a0 + a1) / 2, (e - DP) / 2, deckZ - 5 - i * 0.01 - (p.run || 0) * 0.0037); bd.userData = { band: true, deep: DP, tag: p.sec.tag }; grp2.add(bd);
         if (!isPony){ var FLs = 2, FTs = 0.12, f0 = t0 === 'L' ? 0 : a0, f1 = t1 === 'L' ? p.sec.M : a1;   // flashing follows the rail only, not the strip's fill-in past an inside corner
           var st1 = new THREE.Mesh(new THREE.BoxGeometry(f1 - f0, FLs, FTs), flM2); st1.position.set((f0 + f1) / 2, e - FLs / 2, deckZ + FTs / 2); st1.userData = { flashing: true }; grp2.add(st1);
           var st2 = new THREE.Mesh(new THREE.BoxGeometry(f1 - f0, FTs, FLs), flM2); st2.position.set((f0 + f1) / 2, e + FTs / 2, deckZ - FLs / 2); st2.userData = { flashing: true }; grp2.add(st2); }
