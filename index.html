@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-a6f6e7';
+var APP_VERSION = '2026.12.02-5b6ee9';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -6999,7 +6999,7 @@ renderSetups();
   function computeRow(job, sec) {
     var g = job.standoff || 0, a = endSpec(job, sec.endL), b = endSpec(job, sec.endR);
     if (!a || !b) return;
-    var maxCh = job.family === 'picket' ? 54 : 46;
+    var maxCh = job.family === 'picket' && !sec.scr ? 54 : 46;
     var span = sec.M + (a.cb + a.cc * g) + (b.cb + b.cc * g);
     var n = Math.max(1, Math.ceil((span + 2) / (maxCh + 2)));
     var L = Math.floor(((span - (n - 1) * 2) / n) * 16) / 16;
@@ -7020,7 +7020,7 @@ renderSetups();
       var sec = { tag: r[0], unit: dot > 0 ? r[0].slice(0, dot) : r[0], endL: r[1], endR: r[2], M: r[3], topRail: null, chText: '', channels: [],
         mids: 0, angleL: null, angleR: null, slope: 0, highEnd: '', floatL: false, floatR: false, setL: '', setR: '' };
       if (r[5]) { sec.topRail = r[4]; sec.chText = r[5]; sec.channels = parseChannels(r[5]); sec.mids = Math.max(0, sec.channels.length - 1); }
-      else computeRow(job, sec);
+      else { if (r[6] && r[6].scr) sec.scr = true; computeRow(job, sec); }
       if (r[6]) Object.keys(r[6]).forEach(function (k) { sec[k] = r[6][k]; });
       job.sections.push(sec);
     });
@@ -7383,7 +7383,7 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
     '<div class="v3bar">' + [['iso', '3D'], ['front', 'Front'], ['plan', 'Birds-eye'], ['deck', 'From the deck']].map(function(b, i){ return '<button type="button" data-v3v="' + b[0] + '" aria-pressed="' + (i === 0) + '">' + b[1] + '</button>'; }).join('') +
     '<span class="v3sep"></span><button type="button" data-v3d="orbit" aria-pressed="true">Turn</button><button type="button" data-v3d="pan" aria-pressed="false">Slide</button>' +
     (game && !game.sandbox ? '<span class="v3sep"></span><button type="button" id="v3dNew" class="v3new">↻ New layout</button>' : '') +
-    (sheet ? '<span class="v3sep"></span><button type="button" id="v3dMove" aria-pressed="false">Move runs</button><button type="button" id="v3dArrReset">Reset layout</button>' : '') + '</div>' +
+    (sheet && !sheet.deck ? '<span class="v3sep"></span><button type="button" id="v3dMove" aria-pressed="false">Move runs</button><button type="button" id="v3dArrReset">Reset layout</button>' : '') + '</div>' +
     '<div id="v3dStage"><button type="button" id="v3dFull" aria-pressed="false">⛶ Full screen</button></div><div id="v3dPick"></div><div id="v3dSum"></div>';
   if (game && game.sandbox) w.classList.add('v3sb');   // sandbox: everything round the model is squeezed so the model gets the room
   document.body.appendChild(w);
@@ -7412,7 +7412,7 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
     controls.touches.ONE = pan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.mouseButtons.RIGHT = pan ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
     w.querySelectorAll('[data-v3d]').forEach(function(o){ o.setAttribute('aria-pressed', String(o === b)); }); }; });
   var down = null;
-  if (sheet) v3dArrWire(renderer.domElement);
+  if (sheet && !sheet.deck) v3dArrWire(renderer.domElement);
   renderer.domElement.addEventListener('pointerdown', function(e){ down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', function(e){ if (v3d && v3d.moving) return; if (down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 6) v3dPickAt(e); });
 }
@@ -7491,7 +7491,7 @@ function v3dBuild(){
   S.mountCol = MOUNT_COLOR[job.mount] || '';
   S.picks = []; S.picked = null; S.fade = null;
   var lay = RV3D.layoutUnit(job, d.secs || job.sections, d.ov); S.splits = d.splits || {}; S.lay = lay;
-  if (S.sheet) v3dArrApply(lay);   // runs the sheet doesn't join (gaps, stairs, a second deck) sit where they were dragged to
+  if (S.sheet && S.sheet.poses) v3dPoseApply(lay, S.sheet); else if (S.sheet) v3dArrApply(lay);   // runs the sheet doesn't join (gaps, stairs, a second deck) sit where they were dragged to
   if (G && G.sandbox) v3dSbBranches(G, lay);   // sections that come off a T are laid out on their own and hung off the T
   // practice deck: the deck and building always come from the right codes; the railing comes from the codes picked
   var dk = G && !G.sandbox ? v3dGameJob(G, null) : d, deckLay = G && !G.sandbox ? RV3D.layoutUnit(dk.job, dk.job.sections, dk.ov) : lay, showRail = !G || G.built;
@@ -7583,6 +7583,7 @@ function v3dBuild(){
       cap.userData = { ponycap: true, kind: 'wall', tag: 'Cap flashing', label: 'over the top of the pony wall · laps down each face', size: CAP }; world.add(cap); S.picks.push(cap);
       var ce2 = new THREE.LineSegments(new THREE.EdgesGeometry(cap.geometry), new THREE.LineBasicMaterial({ color: 0x59626a })); ce2.position.z = cap.position.z; world.add(ce2);
     }
+    if (S.sheet && S.sheet.deck) return;   // a drawn deck is one shape, added once below
     var sbDeck = ((G && G.sandbox) || S.sheet) && !isCurb;   // a deck strip behind every section; strips from runs placed together merge into one deck
     if (sbDeck && !R[0].branch){   // a branch off a T stands on the main run's deck, so it brings no deck of its own
       var DEEP = 72, flM2 = new THREE.MeshStandardMaterial({ color: 0xb9c0c6, metalness: 0.6, roughness: 0.4 });
@@ -7643,6 +7644,7 @@ function v3dBuild(){
     if (slab) slab.userData = Object.assign(slab.userData || {}, { run: R[0].run });
     back.x0 = Math.min(back.x0, x0); back.x1 = Math.max(back.x1, x1); back.y = Math.min(back.y, hasLeft ? y0 - 72 : y0); back.y1 = Math.max(back.y1, y1);
   });
+  if (S.sheet && S.sheet.deck) v3dDeckDraw(S.sheet.deck, deckZ, deckM, lay);
   if (G && !G.sandbox && isFinite(back.y)){   // the building the deck hangs off
     var gw2 = v3dWalls(G.s), wm0 = { color: 0x7d8a95, roughness: 1 }, H = 150, zc = deckZ + 35, pad = 30;
     S.fade = [];
@@ -7776,6 +7778,66 @@ function v3dWallScreens(lay, job, deckZ, mats){
     });
   }
   return out;
+}
+// ---------- a drawn deck (desktop builder): the outline comes first, the rails are worked out from it ----------
+// deck = { pts: [[x, y]...] in inches going clockwise (deck on the right of travel), types: per edge 'open' | 'rail' | 'scr' | 'wall' | 'stairs', height: deck off the ground }
+// Fascia mount rules used: a rail starts and stops on E; an outside corner between two railed edges is F / F (two posts); an inside corner is IC / ICO (one post);
+// two railed edges in a line join CJ / CJO; an edge over 255 in is split into equal pieces the same way. Every section's measurement is its deck edge.
+function v3dDeckJob(deck, o){
+  o = o || {}; var P = deck.pts, T = deck.types, n = P.length, g = 1.5, post = o.post || 49.5, block = o.block || 38.3125;
+  var E = function(i){ return ((i % n) + n) % n; }, isR = function(i){ var t = T[E(i)]; return t === 'rail' || t === 'scr'; };
+  var ang = function(i){ var a = P[E(i)], b = P[E(i + 1)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }, len = function(i){ var a = P[E(i)], b = P[E(i + 1)]; return Math.hypot(b[0] - a[0], b[1] - a[1]); };
+  var turn = function(i){ var d = ang(i) - ang(i - 1); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) < 0.02 ? 'S' : d < 0 ? 'R' : 'L'; };   // the turn at the corner where edge i starts
+  var starts = [], i; for (i = 0; i < n; i++) if (isR(i) && !isR(i - 1)) starts.push(i);
+  var loop = !starts.length && n > 0 && isR(0); if (loop){ starts = [0]; for (i = 0; i < n; i++) if (turn(i) === 'R'){ starts = [i]; break; } }
+  var rails = [], ov = {}, poses = {}, k = 0, edgeOf = {};
+  starts.forEach(function(s0){
+    for (var c = 0; c < n; c++){
+      var e = E(s0 + c); if (!isR(e) || (c && e === s0)) break;
+      var joinL = isR(e - 1) && (c > 0 || loop), joinR = isR(e + 1) && (E(e + 1) !== s0 || loop), tl = turn(e), tr = turn(e + 1);
+      var cl = !joinL ? 'E' : tl === 'R' ? 'F' : tl === 'L' ? 'ICO' : 'CJO', cr = !joinR ? 'E' : tr === 'R' ? 'F' : tr === 'L' ? 'IC' : 'CJ';
+      var L = len(e), N = Math.max(1, Math.ceil(L / 255 - 1e-9)), scr = T[e] === 'scr';
+      for (var q = 0; q < N; q++){
+        var tag = '1.' + (++k), ex = scr ? { scr: true, lift: 30, postH: post + 30, blockH: block + 30, down: 28 } : null;
+        rails.push([tag, q ? 'CJO' : cl, q < N - 1 ? 'CJ' : cr, Math.round(L / N * 16) / 16, null, '', ex]); edgeOf[tag] = e;
+        if (q < N - 1) ov[tag] = 'S'; else if (joinR && !(loop && E(e + 1) === s0)) ov[tag] = tr;
+        if (!c && !q){ var th = ang(e); poses[tag] = { x: P[e][0] - (g + 1) * Math.sin(th), y: P[e][1] + (g + 1) * Math.cos(th), th: th }; }
+      }
+    }
+  });
+  var job = RV3D.makeJob({ name: o.name || 'Drawn deck', mount: 'Fascia', railType: o.rail || 'Glass', standoff: g, postHeight: post, blockHeight: block }, rails);
+  job.scrH = 72; job.scrD = 28;
+  return { job: job, secs: job.sections, ov: ov, poses: poses, deck: deck, edgeOf: edgeOf };
+}
+// each run is laid out by the engine, then set down as one piece so its first section sits on its own deck edge
+function v3dPoseApply(lay, sh){
+  var runs = {}; lay.placed.forEach(function(p){ (runs[p.run] = runs[p.run] || []).push(p); });
+  Object.keys(runs).forEach(function(k){ var p0 = runs[k][0], w = sh.poses[p0.sec.tag]; if (!w) return; var r = w.th - p0.th, c = Math.cos(r), s = Math.sin(r), ox = p0.x, oy = p0.y;
+    runs[k].forEach(function(p){ var dx = p.x - ox, dy = p.y - oy; p.x = w.x + c * dx - s * dy; p.y = w.y + s * dx + c * dy; p.th += r; }); });
+  var B = { minX: 1e9, maxX: -1e9, minY: 1e9, maxY: -1e9 }; sh.deck.pts.forEach(function(q){ B.minX = Math.min(B.minX, q[0] - 6); B.maxX = Math.max(B.maxX, q[0] + 6); B.minY = Math.min(B.minY, q[1] - 6); B.maxY = Math.max(B.maxY, q[1] + 6); });
+  lay.bounds = B; lay.runCount = Object.keys(runs).length;
+}
+function v3dDeckDraw(deck, deckZ, deckM, lay){
+  var S = v3d, world = S.world, P = deck.pts, n = P.length, Hd = Math.max(8, deck.height || 30), groundZ = deckZ - Hd, B = lay.bounds;
+  var sh = new THREE.Shape(); P.forEach(function(q, i){ if (i) sh.lineTo(q[0], q[1]); else sh.moveTo(q[0], q[1]); });
+  var slab = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 10, bevelEnabled: false }), deckM); slab.position.z = deckZ - 10; slab.userData = { drawnDeck: true }; world.add(slab);
+  var se = new THREE.LineSegments(new THREE.EdgesGeometry(slab.geometry), new THREE.LineBasicMaterial({ color: 0x8b8474 })); se.position.z = deckZ - 10; world.add(se);
+  var flM = new THREE.MeshStandardMaterial({ color: 0xb9c0c6, metalness: 0.6, roughness: 0.4 }), wallM = new THREE.MeshStandardMaterial({ color: 0x7d8a95, roughness: 1 }), stepM = new THREE.MeshStandardMaterial({ color: 0xb9ae98, roughness: 0.9 });
+  var put = function(geo, mat, x, y, z, th, ud, edges){ var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.z = th; m.userData = ud || {}; world.add(m);
+    if (edges){ var l = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: edges })); l.position.copy(m.position); l.rotation.z = th; world.add(l); } return m; };
+  var info = { walls: 0, stairs: 0, steps: 0 };
+  for (var i = 0; i < n; i++){
+    var a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), th = Math.atan2(b[1] - a[1], b[0] - a[0]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ox = -Math.sin(th), oy = Math.cos(th), t = deck.types[i];
+    if (t === 'wall'){ info.walls++; var WH = Hd + 110; put(new THREE.BoxGeometry(L + 16, 8, WH), wallM, mx + ox * 4, my + oy * 4, groundZ + WH / 2, th, { deckWall: true }, 0x27323b); continue; }
+    put(new THREE.BoxGeometry(L, 0.12, 2.2), flM, mx + ox * 0.06, my + oy * 0.06, deckZ - 1, th, { flashing: true });   // drip edge on every edge that is not against the building
+    if (t === 'stairs'){ info.stairs++; var RISE = Hd / Math.max(1, Math.round(Hd / 7.5)), nR = Math.round(Hd / RISE), RUN = 10.5;   // equal risers of about 7 1/2, 10 1/2 treads
+      for (var k = 1; k < nR; k++){ var top = deckZ - k * RISE; info.steps++;
+        put(new THREE.BoxGeometry(L, RUN, top - groundZ), stepM, mx + ox * RUN * (k - 0.5), my + oy * RUN * (k - 0.5), (top + groundZ) / 2, th, { step: true, kind: 'wall', tag: 'Stairs', label: 'step ' + k + ' of ' + (nR - 1) + ' · ' + RV3D.fmtIn(RISE) + ' rise, ' + RV3D.fmtIn(RUN) + ' run', size: L }, 0x8b8474); }
+      var reach = RUN * (nR - 1); B.minX = Math.min(B.minX, mx + ox * reach - L / 2 * Math.abs(Math.cos(th))); B.maxX = Math.max(B.maxX, mx + ox * reach + L / 2 * Math.abs(Math.cos(th))); B.minY = Math.min(B.minY, my + oy * reach - L / 2 * Math.abs(Math.sin(th))); B.maxY = Math.max(B.maxY, my + oy * reach + L / 2 * Math.abs(Math.sin(th))); }
+  }
+  world.children.forEach(function(o){ if (o.userData && o.userData.step) S.picks.push(o); });
+  var G0 = 70, gr = new THREE.Mesh(new THREE.BoxGeometry(B.maxX - B.minX + 2 * G0, B.maxY - B.minY + 2 * G0, 2), new THREE.MeshStandardMaterial({ color: 0x6f7868, roughness: 1 })); gr.position.set((B.minX + B.maxX) / 2, (B.minY + B.maxY) / 2, groundZ - 1); gr.userData = { ground: true }; world.add(gr);
+  S.deckInfo = info;
 }
 // ---------- moving runs (desktop builder) ----------
 // A cut sheet says how sections join at a shared corner or joint, but not where one run sits next to another (a gap for stairs, the far side of the deck).
