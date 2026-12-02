@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-1cca43';
+var APP_VERSION = '2026.12.02-a6f6e7';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -6883,7 +6883,7 @@ renderSetups();
     function col(n) { return H[n] === undefined ? -1 : H[n]; }
     var cM = col('measurement'), cTR = col('top rail'), cCh = col('channels (l→r)'), cMid = col('mids'),
       cAL = col('angle l'), cAR = col('angle r'), cSl = col('slope °'), cHi = col('high end'),
-      cFL = col('float l'), cFR = col('float r'), cSL = col('setback l'), cSR = col('setback r');
+      cFL = col('float l'), cFR = col('float r'), cSL = col('setback l'), cSR = col('setback r'), cScr = col('screen');
     if (cCh < 0) for (var hk in H) if (hk.indexOf('channels') === 0) cCh = H[hk];
 
     var blanks = 0;
@@ -6909,10 +6909,20 @@ renderSetups();
         slope: cSl >= 0 ? (num(w[cSl]) || 0) : 0, highEnd: cHi >= 0 ? txt(w[cHi]) : '',
         floatL: cFL >= 0 && !!txt(w[cFL]), floatR: cFR >= 0 && !!txt(w[cFR]),
         floatLn: cFL >= 0 ? num(w[cFL]) : null, floatRn: cFR >= 0 ? num(w[cFR]) : null,
+        scr: cScr >= 0 && /^y/i.test(txt(w[cScr])),   // INPUT column X: this rail is a privacy screen
         setL: cSL >= 0 ? txt(w[cSL]) : '', setR: cSR >= 0 ? txt(w[cSR]) : ''
       });
     }
     if (!job.sections.length) throw new Error('The INPUT tab has no measured rails yet.');
+    // privacy screens: the SCREENS tab carries the screen post height, its glass block height, the double channel distance down and the post profile
+    if (job.sections.some(function (q) { return q.scr; })) {
+      var scN = findSheet(wb, 'SCREENS'), SC = scN ? rows(XLSX, wb, scN) : null, sv = {};
+      (SC || []).slice(0, 20).forEach(function (rw) { var kk = txt((rw || [])[0]).toLowerCase(); if (kk) sv[kk] = rw[1]; });
+      var sPost = num(sv['screen post ht (in)']) || job.postHeight + 30, sBlock = num(sv['glass channel block ht (in)']) || num(sv['std screen glass block ht (in)']) || job.blockHeight + 30;
+      var sDown = num(sv['double channel distance down (in)']) || 28, s32 = /3x2/i.test(txt(sv['post profile']));
+      job.screenGlass = txt(sv['screen glass type']);
+      job.sections.forEach(function (q) { if (!q.scr) return; q.postH = sPost; q.blockH = sBlock; q.down = sDown; q.lift = sPost - job.postHeight; q.post32 = s32; });
+    }
 
     // rail type catalogue
     job.flat = /flat|3x1/i.test(job.railType);
@@ -7057,7 +7067,7 @@ renderSetups();
       if (v === undefined && e && e.float) v = base - 10;
       return v === undefined ? base : v;
     }
-    var block = sec.blockH || job.blockHeight, depth = 2;
+    var block = sec.blockH || job.blockHeight, depth = sec.post32 ? 3 : 2;   // a 3x2 screen post: 2 along the rail (the channel lengths count it as 2), 3 across
     var railW = job.flat ? 3 : job.family === 'picket' ? 2.5 : 2.378, railH = job.flat ? 1 : 2;   // 2 1/2 in glass top rail GF10-892: 60.4 x 50.8 mm
     function add(kind, x0, x1, w, z0, z1, label, size) {
       parts.push({ kind: kind, x0: x0, x1: x1, w: w, z0: z0, z1: z1, tag: sec.tag, label: label, size: size });
@@ -7325,7 +7335,7 @@ function v3dMake(runs, tags, st, turnOf, name){
     var tr = a && b && a[k][0] !== null && b[k][0] !== null ? L + a[k][0] + (a[k][1] || 0) * g + b[k][0] + (b[k][1] || 0) * g : null;
     var ns = run.ns === 'Yes', ex = { floatLn: fl || null, floatRn: fr || null, floatL: !!fl || ns, floatR: !!fr || ns, unknown: !known, mids: ci.n - 1, each: ci.each };
     // a privacy screen in the run (Montgomery L1 sheet): same section, taller post, glass top and bottom of a double channel 28 in down
-    if (isScr){ var lift = st.allScr ? 0 : Math.max(0, scrH - 43); ex.scr = true; ex.lift = lift; ex.postH = post + lift; ex.blockH = block + lift; ex.down = scrD; }
+    if (isScr){ var lift = st.allScr ? 0 : v3dNum(st.scrH) ? Math.max(0, scrH - 42) : 30; /* the template's SCREENS tab: screen post = rail post + 30, block + 30 */ ex.scr = true; ex.lift = lift; ex.postH = post + lift; ex.blockH = block + lift; ex.down = scrD; }
     if (j < last){
       var t = turnOf(run, j);
       if (t !== null){ ov[tag] = t === 0 ? 'S' : t > 0 ? 'R' : 'L'; if (t && Math.abs(Math.abs(t) - 90) > 0.5) ex.angleR = 180 - Math.abs(t); }
@@ -7689,7 +7699,7 @@ function v3dBuild(){
     counts.post += nP; p.built.parts.forEach(function(q){ if (q.kind === 'glass') counts.glass++; if (q.kind === 'picket') counts.picket++; });
     var turn = j ? (j.type === 'joint' && j.pick === 'S' ? 'joins straight into ' : j.pick === 'L' ? 'turns left into ' : j.pick === 'R' ? 'turns right into ' : 'runs straight into ') + esc(j.b) : '';
     return '<div' + (s.unknown ? ' class="v3warn"' : '') + '><b>' + esc(s.tag) + '</b> · ' + esc(s.endL) + ' – ' + esc(s.endR) + ' · ' + (s.unknown ? 'no measurement yet (drawn 3 ft, orange)' : '<b>' + f(s.M) + '</b>') +
-      (s.scr ? ' · <b>privacy screen</b>, ' + f(job.scrDeck || job.scrH) + ' high, double channel ' + f(s.down) + ' down' : '') + ' · ' + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + esc(s.chText) + (turn ? ' · ' + turn : '') + (p.built.notes.length && !s.unknown ? ' <span class="v3warn">· check: ' + esc(p.built.notes.join(' ')) + '</span>' : '') + '</div>';
+      (s.scr ? ' · <b>privacy screen</b>, post ' + f(s.postH || job.postHeight) + (s.post32 ? ' (3x2)' : '') + ', double channel ' + f(s.down) + ' down' : '') + ' · ' + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + esc(s.chText) + (turn ? ' · ' + turn : '') + (p.built.notes.length && !s.unknown ? ' <span class="v3warn">· check: ' + esc(p.built.notes.join(' ')) + '</span>' : '') + '</div>';
   }).join('') + '<div class="muted">' + esc(job.mount) + ' mount · ' + esc(job.railType) + ' · post ' + f(job.postHeight) + ' · ' + counts.post + ' posts' + (counts.glass ? ' · ' + counts.glass + ' glass' : '') + (counts.picket ? ' · ' + counts.picket + ' pickets' : '') + '</div>' +
     S.wscr.map(function(w, k){ return '<div><b>Screen ' + (k + 1) + '</b> · ' + w.name + ' · <b>' + f(w.size) + '</b> · ' + w.posts + ' posts · top rail ' + f(w.top) + ' · channels ' + w.bays + '@ ' + f(w.chan).replace('″', '') + '</div>'; }).join('') +
     (S.wscr.length ? '<div class="muted">The unit’s screens stand beside the railing: the app doesn’t record which post each one comes off.</div>' : '') +
