@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-96dc58';
+var APP_VERSION = '2026.12.02-c4b4d4';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7357,7 +7357,7 @@ function v3dCss(){
     '#v3d .muted{color:var(--muted)}#v3dSum div{padding:7px 0;border-top:1px solid var(--line)}#v3dSum .v3warn{color:var(--amberink);font-weight:700}#v3dSum b{font-variant-numeric:tabular-nums}';
   document.head.appendChild(s);
 }
-function v3dOpen(u, game){
+function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs } read straight off a finished cut sheet
   if (!window.THREE || !THREE.OrbitControls) return ask('The 3D view isn’t in this build yet.', 'OK', function(){});
   v3dCss(); v3dClose();
   var w = document.createElement('div'); w.id = 'v3d'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '3D view');
@@ -7377,7 +7377,7 @@ function v3dOpen(u, game){
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.95));
   var sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(300, 600, 400); scene.add(sun);
   var world = new THREE.Group(); world.rotation.x = -Math.PI / 2; scene.add(world);
-  v3d = { u: u, game: game || null, w: w, renderer: renderer, scene: scene, camera: camera, controls: controls, world: world, picks: [], on: true, tap: { t: 0, x: 0, y: 0 } };
+  v3d = { u: u, game: game || null, w: w, renderer: renderer, scene: scene, camera: camera, controls: controls, world: world, picks: [], on: true, tap: { t: 0, x: 0, y: 0 }, sheet: sheet || null };
   var size = function(){ var W = stage.clientWidth || 300, H = stage.clientHeight || 300; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); };
   v3d.ro = new ResizeObserver(size); v3d.ro.observe(stage); size();
   (function loop(){ if (!v3d || v3d.renderer !== renderer) return; requestAnimationFrame(loop); controls.update(); v3dFade(); renderer.render(scene, camera); })();
@@ -7465,12 +7465,12 @@ function v3dSleeveGeo(q){
   return g;
 }
 function v3dBuild(){
-  var S = v3d, G = S.game, d = G ? (G.sandbox ? v3dGameJob(G, null, v3dSbGroups().main) : v3dGameJob(G, G.built ? G.picks : null)) : v3dJob(S.u), job = d.job, world = S.world;
+  var S = v3d, G = S.game, d = G ? (G.sandbox ? v3dGameJob(G, null, v3dSbGroups().main) : v3dGameJob(G, G.built ? G.picks : null)) : S.sheet ? { job: S.sheet.job, secs: S.sheet.secs, ov: S.sheet.ov || {}, missing: [], assumed: [] } : v3dJob(S.u), job = d.job, world = S.world;
   while (world.children.length) world.remove(world.children[0]);
   if (MOUNTS.indexOf(job.mount) >= 0) S.w.setAttribute('data-mount', job.mount); else S.w.removeAttribute('data-mount');   // the whole 3D screen wears the mount's colour, like the rest of the app
   S.mountCol = MOUNT_COLOR[job.mount] || '';
   S.picks = []; S.picked = null; S.fade = null;
-  var lay = RV3D.layoutUnit(job, job.sections, d.ov); S.splits = d.splits || {}; S.lay = lay;
+  var lay = RV3D.layoutUnit(job, d.secs || job.sections, d.ov); S.splits = d.splits || {}; S.lay = lay;
   if (G && G.sandbox) v3dSbBranches(G, lay);   // sections that come off a T are laid out on their own and hung off the T
   // practice deck: the deck and building always come from the right codes; the railing comes from the codes picked
   var dk = G && !G.sandbox ? v3dGameJob(G, null) : d, deckLay = G && !G.sandbox ? RV3D.layoutUnit(dk.job, dk.job.sections, dk.ov) : lay, showRail = !G || G.built;
