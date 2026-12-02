@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-2772b7';
+var APP_VERSION = '2026.12.02-741d0d';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3121,11 +3121,16 @@ var TOP_FLOOR = 6;
 function floorDirection(h, cb){
   ensureJobParts(h);
   var part = String(h._floor || '').trim() || splitJob(h.B4)[1], n = floorNum(part);
-  if (h._dir === 1 || h._dir === -1) return cb(h._dir);
+  var apt = h._kind !== 'th' && !/\b(bldg|building|block|blk)\b/i.test(part);
+  // the last two floor tabs say which way the job is going (so fixing a floor number by hand also fixes the direction)
+  var d0 = 0;
   if (floors && floors.length >= 2){
     var a = floorNum(floors[floors.length - 2].header._floor), b = floorNum(floors[floors.length - 1].header._floor);
-    if (a !== null && b !== null && a !== b) return cb(b > a ? 1 : -1);
+    if (a !== null && b !== null && a !== b) d0 = b > a ? 1 : -1;
   }
+  if (!d0 && (h._dir === 1 || h._dir === -1)) d0 = h._dir;
+  if (d0 === 1 && apt && n !== null && n >= TOP_FLOOR) d0 = -1;   // never count up past the top floor: turn around and go down
+  if (d0) return cb(d0);
   if (n === null || n <= 2 || h._kind === 'th' || /\b(bldg|building|block|blk)\b/i.test(part)) return cb(1);
   if (n >= TOP_FLOOR) return cb(-1);
   ask('Which way is the next floor from ' + part + '?', 'Down to ' + bumpPart(part, -1), function(){ cb(-1); }, 'Up to ' + bumpPart(part, 1), function(){ cb(1); });
@@ -4024,11 +4029,7 @@ el('units').addEventListener('change', function(e){
   // a section's length / ends / floats changed: the laser list may have more or fewer posts now
   if (p.u.laser && /^(len|l|r|fl|fr)$/.test(t.getAttribute('data-key') || '')) setTimeout(function(){ var b = el('u' + p.i + '_lv'); if (b && !b.contains(document.activeElement)) b.outerHTML = laserBox(p.u, p.i); }, 0);
   if (t.getAttribute('data-ufield') === 'unit'){
-    if (dupUnit(p.u)) return;   // leave it where it is with its warning showing, instead of jumping next to the other one
-    var moved = p.u; if (!sortUnits()) return;
-    renderRuns(); changed();
-    var box = document.querySelector('.unit[data-u="' + units.indexOf(moved) + '"]'); if (box) box.scrollIntoView({ block: 'start' });
-    return;
+    return;   // the unit stays where it is while it's being filled in; units go into number order on + New unit, Save, or a tab / floor change
   }
   if (t.getAttribute('data-ufield') === 'laser'){
     p.u.laser = t.checked; if (t.checked){ p.u.custom = false; p.u.lv = p.u.lv || {}; } renderRuns(); changed();
@@ -4254,13 +4255,14 @@ el('units').addEventListener('click', function(e){
 el('addUnit').onclick = function(){
   if (totalSecs() >= MAX_RUNS) return msg('The cut sheet holds ' + MAX_RUNS + ' sections in total.');
   units.forEach(function(u){ u.secs.forEach(function(s){ s._open = false; }); (u.screens || []).forEach(function(sc){ sc._done = true; }); });
-  var nu = blankUnit(nextUnitNum()); units.push(nu); sortUnits(); renderRuns(); changed();
+  sortUnits(); var nu = blankUnit(nextUnitNum()); units.push(nu); renderRuns(); changed();   // finished units go into number order; the new one stays at the bottom while it's filled in
   var f = el('u' + units.indexOf(nu) + '_num'); if (f){ f.scrollIntoView({ block: 'center' }); setTimeout(function(){ f.focus(); f.select(); }, 250); }
 };
 
 // ---------- tabs ----------
 function showTab(t){
   tab = t; rememberOpen();
+  if (Array.isArray(units) && units.length > 1) sortUnits();
   if (t === 'units' && (units.length || isFence())) renderRuns();
   el('tab-job').hidden = t !== 'job'; el('tab-units').hidden = t !== 'units';
   if (el('tab-codes')){ el('tab-codes').hidden = t !== 'codes'; if (t === 'codes'){ var jm = String(header.B7 || ''); if (MOUNTS.indexOf(jm) >= 0) codesMount = jm; renderCodes('tabCodesBody', true); } }
@@ -4572,6 +4574,7 @@ function runSave(){
   saveNow();
 }
 el('save').onclick = function(){
+  if (Array.isArray(units) && units.length > 1 && sortUnits() && tab === 'units') renderRuns();
   if (busy) return;
   clearTimeout(saveAllTimer); saveAllQ = null; saveAllDone = [];
   var others = unsavedFloors();
@@ -8340,6 +8343,7 @@ function shareJobInfo(){
 }
 function switchFloor(k){
   if (!floors || !floors[k]) return;
+  if (Array.isArray(units) && units.length > 1) sortUnits();
   syncFloor(); shareJobInfo(); curFloor = k; header = floors[k].header; units = floors[k].units;
   try { towerMatch(); } catch (e) {}
   clearMsg(); renderHeader(); renderRuns(); applyMount(); showTab(tab); persist(); renderFloors();
@@ -8349,6 +8353,12 @@ function addFloor(){
   floorDirection(header, function(d){
     header._dir = d;
     var h = JSON.parse(JSON.stringify(header)); h._prev = String(header.B4 || '').trim(); delete h._saved; delete h._openB4; nextJobHeader(h, d);
+    // skip floors that already have a tab (5th, 6th, then down: the next one is the 4th)
+    for (var guard = 0; guard < 60 && h._kind !== 'th'; guard++){
+      var fn = floorNum(h._floor); if (fn === null || !floors.some(function(x){ return floorNum(x.header._floor) === fn; })) break;
+      var was = h.B4; nextJobHeader(h, d); if (h.B4 === was) break;
+    }
+    h._dir = d;
     floors.push({ header: h, units: [blankUnit(suggestUnit(units, header._floor, h._floor))] });
     tab = h.B4 !== h._prev ? 'units' : 'job'; switchFloor(floors.length - 1);
     nextFloorNote();
@@ -8382,7 +8392,10 @@ el('floorbar').addEventListener('click', function(e){
   var v = b.getAttribute('data-floor');
   if (v === 'add'){ if (!String(header.B4 || '').trim()) return msg('Enter the job name first, so the next ' + nextWord() + ' knows what to follow.'); return addFloor(); }
   if (busy || saveAllQ) return msg('Saving… wait a moment before switching floors.', true);
-  if (+v !== curFloor) switchFloor(+v);
+  if (+v !== curFloor) return switchFloor(+v);
+  // tapping the floor you're on: change its number
+  showTab('job'); msg('Change this ' + nextWord() + '’s number in the ' + (header._kind === 'th' ? 'Building' : 'Floor') + ' box. The next ' + nextWord() + ' follows on from it.', true);
+  setTimeout(function(){ var j = el('h_floor') || el('h_B4'); if (j){ j.focus(); j.select(); } }, 300);
 });
 // ---------- a refresh (on purpose or by accident) comes back to the same job, floor and tab ----------
 // After a quick refresh it goes straight back in; after a few hours away (overnight, phone killed the app) it starts on the
