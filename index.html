@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-80d0b4';
+var APP_VERSION = '2026.12.02-d95eb4';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7636,12 +7636,13 @@ function v3dBuild(){
         var m0 = t0 === 'R' ? meet(R[i - 1]) : null, m1 = t1 === 'R' ? meet(R[i + 1]) : null;
         var a0 = m0 !== null ? m0 : -ext(t0), a1 = m1 !== null ? m1 : p.sec.M + ext(t1);
         grp2.position.set(p.x, p.y, 0); grp2.rotation.z = p.th;
-        var bd = new THREE.Mesh(new THREE.BoxGeometry(a1 - a0, DP + e, 10), deckM); bd.position.set((a0 + a1) / 2, (e - DP) / 2, deckZ - 5 - i * 0.01 - (p.run || 0) * 0.0037); bd.userData = { band: true, deep: DP, tag: p.sec.tag }; grp2.add(bd);
+        var bd = new THREE.Mesh(new THREE.BoxGeometry(a1 - a0, DP + e, 10), deckM); bd.position.set((a0 + a1) / 2, (e - DP) / 2, deckZ - 5 - i * 0.01 - (p.run || 0) * 0.0037); bd.userData = { band: true, deep: DP, tag: p.sec.tag }; if (!S.sheet) grp2.add(bd);   /* a cut sheet gets one deck shape per run instead (v3dSheetDeck) */
         if (!isPony){ var FLs = 2, FTs = 0.12, f0 = t0 === 'L' ? 0 : a0, f1 = t1 === 'L' ? p.sec.M : a1;   // flashing follows the rail only, not the strip's fill-in past an inside corner
           var st1 = new THREE.Mesh(new THREE.BoxGeometry(f1 - f0, FLs, FTs), flM2); st1.position.set((f0 + f1) / 2, e - FLs / 2, deckZ + FTs / 2); st1.userData = { flashing: true }; grp2.add(st1);
           var st2 = new THREE.Mesh(new THREE.BoxGeometry(f1 - f0, FTs, FLs), flM2); st2.position.set((f0 + f1) / 2, e + FTs / 2, deckZ - FLs / 2); st2.userData = { flashing: true }; grp2.add(st2); }
         world.add(grp2);
       });
+      if (S.sheet) v3dSheetDeck(R, lay, e, deckZ, deckM, world);
     }
     if (sbDeck){ slab = null; } else if (isCurb){
       // ground with a concrete curb under each section; the posts stand on the curb
@@ -7880,6 +7881,33 @@ function v3dDeckDraw(deck, deckZ, deckM, lay){
 }
 // ---------- a crew member for scale (desktop builder; the Crew button turns him off) ----------
 // 6 ft 4 (76 in) to the top of his head, hard hat on top of that, Ridgeway navy with a hi-vis vest. He stands on the deck side of the longest rail, facing it.
+// The deck under a cut sheet's rails (desktop builder). One shape per run, drawn from the rails themselves:
+//   1. the deck edge follows the rails exactly, corner to corner, so no deck ever shows outside a rail;
+//   2. from each end of the run the deck goes straight back, square to the longest rail (that is the side the building is on);
+//   3. it stops on one back line: as far back as the rails reach, and no less than 60 in, so a short return still has a deck to stand on;
+//   4. once runs have been moved into place, a rail facing it from the other side stops the deck at that rail, and runs behind it push the back line out to them.
+function v3dSheetDeck(R, lay, e, deckZ, deckM, world){
+  var S = v3d, MIN = 60, EP = function(p, t){ var c = Math.cos(p.th), s = Math.sin(p.th); return [p.x - e * s + c * t, p.y + e * c + s * t]; };
+  var V = [EP(R[0], 0)];
+  for (var i = 0; i < R.length - 1; i++){ var p = R[i], q = R[i + 1], c = Math.cos(p.th), s = Math.sin(p.th), c2 = Math.cos(q.th), s2 = Math.sin(q.th), den = c * s2 - s * c2, a = EP(p, 0), b = EP(q, 0);
+    if (Math.abs(den) < 0.01){ var en = EP(p, p.sec.M); if (Math.hypot(en[0] - b[0], en[1] - b[1]) > 0.5){ V.push(en); V.push(b); } continue; }   // straight on: no corner (a step sideways keeps both points)
+    var t = ((b[0] - a[0]) * s2 - (b[1] - a[1]) * c2) / den; V.push([a[0] + c * t, a[1] + s * t]); }
+  var L = R[R.length - 1]; V.push(EP(L, L.sec.M));
+  var main = R[0]; R.forEach(function(p){ if (p.sec.M > main.sec.M) main = p; });
+  var mc = Math.cos(main.th), ms = Math.sin(main.th), A = EP(main, 0), dep = function(pt){ return (pt[0] - A[0]) * ms - (pt[1] - A[1]) * mc; }, alo = function(pt){ return (pt[0] - A[0]) * mc + (pt[1] - A[1]) * ms; };
+  var D = MIN, lo = 1e9, hi = -1e9; V.forEach(function(pt){ D = Math.max(D, dep(pt)); lo = Math.min(lo, alo(pt)); hi = Math.max(hi, alo(pt)); });
+  var moved = !!(S.sheet.poses || Object.keys(S.arr || {}).length), stop = 1e9;
+  if (moved) lay.placed.forEach(function(q){ if (q.sec.unknown || q.run === main.run) return; var ends = [EP(q, 0), EP(q, q.sec.M)], a0 = Math.min(alo(ends[0]), alo(ends[1])), a1 = Math.max(alo(ends[0]), alo(ends[1])); if (a1 < lo + 1 || a0 > hi - 1) return;
+    var d0 = dep(ends[0]), d1 = dep(ends[1]); if (Math.cos(q.th - main.th) < -0.99 && d0 > 1) stop = Math.min(stop, d0); else D = Math.max(D, d0, d1); });
+  if (stop < 1e9) D = Math.max(stop, Math.max.apply(null, V.map(dep)));
+  var closed = Math.hypot(V[0][0] - V[V.length - 1][0], V[0][1] - V[V.length - 1][1]) < 2, P = V.slice();
+  if (!closed){ var back = function(pt){ var d = dep(pt); return [pt[0] + ms * (D - d), pt[1] - mc * (D - d)]; }; P.push(back(V[V.length - 1])); P.push(back(V[0])); }
+  P = P.filter(function(pt, k){ var o = P[(k + P.length - 1) % P.length]; return Math.hypot(pt[0] - o[0], pt[1] - o[1]) > 0.05; });
+  if (P.length < 3) return;
+  var sh = new THREE.Shape(); P.forEach(function(pt, k){ if (k) sh.lineTo(pt[0], pt[1]); else sh.moveTo(pt[0], pt[1]); });
+  var m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 10, bevelEnabled: false }), deckM); m.position.z = deckZ - 10 - (main.run || 0) * 0.0037;
+  m.userData = { sheetDeck: true, run: main.run || 0, deep: D, poly: P.map(function(pt){ return [+pt[0].toFixed(2), +pt[1].toFixed(2)]; }) }; world.add(m);
+}
 function v3dManOn(){ var S = v3d; if (S && S.manOn !== undefined) return S.manOn; var on = true; try { on = localStorage.getItem('v3dMan') !== '0'; } catch (e){} if (S) S.manOn = on; return on; }
 function v3dWorker(){
   var S = v3d; if (!S || !S.world) return;
