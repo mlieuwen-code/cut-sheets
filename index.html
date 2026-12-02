@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.01-14431f';
+var APP_VERSION = '2026.12.02-96dc58';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7081,6 +7081,7 @@ renderSetups();
         var fx = cx + d * q;                                                      // corner flange: 3 1/2 in up each fascia face
         piece(lab, Math.min(fx, fx - d * 3.5), Math.max(fx, fx - d * 3.5), q - T, q, zb);
         piece(lab, Math.min(fx, fx + d * T), Math.max(fx, fx + d * T), q, q + 3.5, zb);
+        for (var bi = parts.length - 7; bi < parts.length; bi++) { parts[bi].fcx = cx; parts[bi].fcd = d; parts[bi].fcr = role; }
         return;
       }
       if (Math.abs(g - 1.5) > 0.01 && !(e && /^FC/i.test(e.code))) {
@@ -7193,6 +7194,13 @@ renderSetups();
             o = { x: 0, y: 0, th: th }; var d2 = w(o, B.ded - B.pw / 2, 0);
             pose = { x: P.x - d2.x, y: P.y - d2.y, th: th };
           }
+          // a one-post fascia corner bracket (FC) reaches diagonally in to the corner of what it mounts on. Which way that is along the rail depends on
+          // the turn and on the mount (deck edge on the -y side for fascia, pony wall on the +y side for inside), so it is set here, once the turn is known.
+          if (t) { var fs = job.mount === 'Fascia' ? -1 : 1;
+            [[prev.built.parts, 'R', t < 0 ? fs : -fs], [b.parts, 'L', t < 0 ? -fs : fs]].forEach(function (z) { z[0].forEach(function (q) {
+              if (q.fcr !== z[1] || q.fcd === z[2]) return;
+              if (q.c) { q.c = [2 * q.fcx - q.c[0], q.c[1]]; q.rot = Math.PI - q.rot; } else { var nx0 = 2 * q.fcx - q.x1; q.x1 = 2 * q.fcx - q.x0; q.x0 = nx0; }
+              q.fcd = z[2]; }); }); }
           // corner sleeve: HS-012 profile (2.54 x 2.04) mitred at the turn, one leg over each top rail
           if (t && type !== 'joint' && type !== 'forced') {
             var half = (180 - interior) * Math.PI / 360, tn = Math.tan(half), hw = 1.27, LONG = 4, LEG = LONG - hw * tn;   // 4 in leg, measured on the long (outside) edge
@@ -7344,7 +7352,7 @@ function v3dCss(){
     '#v3d .v3bar{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}#v3d .v3bar button{min-height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--chip);color:var(--ink);font:inherit;font-weight:800}' +
     '#v3d .v3bar button[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}#v3d .v3lv .btn{padding:6px 10px;font-size:13px;margin:2px 0}#v3d .v3sbl{width:96px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card,#fff);color:var(--ink)}#v3d .v3sbx{padding:6px 10px}#v3d .v3sbj{padding-left:14px}#v3dSum .v3sbbr{padding-left:14px;border-left:4px solid var(--accent)}#v3d .v3bar .v3new{background:var(--accent);color:var(--onaccent);margin-left:auto}#v3d .v3sep{width:10px}' +
     '#v3dFull{position:absolute;right:8px;bottom:8px;z-index:2;min-height:38px;padding:0 12px;border-radius:10px;border:0;background:var(--accent);color:var(--onaccent);font:inherit;font-weight:800;font-size:13px;opacity:.94}#v3d.v3full .v3hd,#v3d.v3full #v3dPick,#v3d.v3full #v3dSum{display:none}#v3d.v3full .v3bar{position:absolute;left:0;right:0;top:0;z-index:2;padding:8px 10px;background:transparent}#v3d.v3full .v3bar button{box-shadow:0 1px 4px rgba(0,0,0,.25)}' +
-    '#v3dPick:empty{display:none}#v3d.v3sb .v3hd{padding:3px 10px 1px 14px;border-top-width:4px}#v3d.v3sb .v3hd b{font-size:16px}#v3d.v3sb .v3x{width:36px;height:36px;font-size:22px;border-radius:10px}' +
+    '#v3dPick .btn{padding:5px 10px;font-size:13px;min-height:34px;margin:2px 0 2px 4px}#v3dPick:empty{display:none}#v3d.v3sb .v3hd{padding:3px 10px 1px 14px;border-top-width:4px}#v3d.v3sb .v3hd b{font-size:16px}#v3d.v3sb .v3x{width:36px;height:36px;font-size:22px;border-radius:10px}' +
     '#v3d.v3sb .v3bar{padding:0 10px 6px;gap:5px}#v3d.v3sb .v3bar button{min-height:36px;padding:0 11px;font-size:14px;border-radius:10px}#v3d.v3sb #v3dPick{padding:5px 12px;min-height:0;font-size:13px}' +
     '#v3d.v3sb #v3dSum{max-height:38%;padding:0 12px 8px;font-size:14px}#v3d.v3sb #v3dSum div{padding:3px 0}#v3d.v3sb #v3dSum select{min-height:36px;padding:0 5px;margin-left:3px}#v3d.v3sb .v3sbl{padding:6px 8px;width:86px}#v3d.v3sb #v3dSum .btn{padding:5px 10px;font-size:13px;min-height:34px}#v3d.v3sb .v3sbj{font-size:13px}' +
     '#v3dSum .fracbar,#v3dSum .fracbar div{border-top:0}#v3dSum .fracbar{padding:8px;margin:4px 0}#v3dSum .fracbar .cap{padding:0 4px}#v3dSum .fracbar .keys{padding:0}#v3dSum .fracbar button{min-height:40px}' +
@@ -7470,7 +7478,7 @@ function v3dBuild(){
   if (MOUNTS.indexOf(job.mount) >= 0) S.w.setAttribute('data-mount', job.mount); else S.w.removeAttribute('data-mount');   // the whole 3D screen wears the mount's colour, like the rest of the app
   S.mountCol = MOUNT_COLOR[job.mount] || '';
   S.picks = []; S.picked = null; S.fade = null;
-  var lay = RV3D.layoutUnit(job, job.sections, d.ov); S.splits = d.splits || {};
+  var lay = RV3D.layoutUnit(job, job.sections, d.ov); S.splits = d.splits || {}; S.lay = lay;
   if (G && G.sandbox) v3dSbBranches(G, lay);   // sections that come off a T are laid out on their own and hung off the T
   // practice deck: the deck and building always come from the right codes; the railing comes from the codes picked
   var dk = G && !G.sandbox ? v3dGameJob(G, null) : d, deckLay = G && !G.sandbox ? RV3D.layoutUnit(dk.job, dk.job.sections, dk.ov) : lay, showRail = !G || G.built;
@@ -7576,7 +7584,10 @@ function v3dBuild(){
       for (var pass = 0; pass < R.length; pass++) for (var di = 0; di < R.length - 1; di++) if (tn(R[di], R[di + 1]) === 'S'){ var dm = Math.max(deep[di], deep[di + 1]); deep[di] = deep[di + 1] = dm; }
       R.forEach(function(p, i){
         var DP = deep[i], t0 = i ? tn(R[i - 1], p) : '', t1 = i < R.length - 1 ? tn(p, R[i + 1]) : '', ext = function(t){ return t === 'L' ? DEEP : t === 'R' ? e : 0; };   // inside corners fill the corner square; outside corners stop at the deck edge
-        var a0 = -ext(t0), a1 = p.sec.M + ext(t1), c = Math.cos(p.th), s = Math.sin(p.th), grp2 = new THREE.Group();
+        var c = Math.cos(p.th), s = Math.sin(p.th), grp2 = new THREE.Group();
+        var meet = function(q){ var c2 = Math.cos(q.th), s2 = Math.sin(q.th), den = c * s2 - s * c2; if (Math.abs(den) < 1e-6) return null; return (((q.x - e * s2) - (p.x - e * s)) * s2 - ((q.y + e * c2) - (p.y + e * c)) * c2) / den; };
+        var m0 = t0 === 'R' ? meet(R[i - 1]) : null, m1 = t1 === 'R' ? meet(R[i + 1]) : null;
+        var a0 = m0 !== null ? m0 : -ext(t0), a1 = m1 !== null ? m1 : p.sec.M + ext(t1);
         grp2.position.set(p.x, p.y, 0); grp2.rotation.z = p.th;
         var bd = new THREE.Mesh(new THREE.BoxGeometry(a1 - a0, DP + e, 10), deckM); bd.position.set((a0 + a1) / 2, (e - DP) / 2, deckZ - 5 - i * 0.01); bd.userData = { band: true, deep: DP }; grp2.add(bd);
         if (!isPony){ var FLs = 2, FTs = 0.12, f0 = t0 === 'L' ? 0 : a0, f1 = t1 === 'L' ? p.sec.M : a1;   // flashing follows the rail only, not the strip's fill-in past an inside corner
@@ -7643,6 +7654,11 @@ function v3dBuild(){
   }
   S.wscr = v3dWallScreens(lay, job, deckZ, { metal: metal, frost: frostM, deck: deckM });
   window.__v3dCalc = v3dScreenCalc;
+  window.__v3dPick = function(row, n){ var o = v3dSbPosts(row)[n]; v3dShowPick(o ? o.q : null); return !!o; };
+  window.__v3dGeo = function(){ var diag = [], bands = [];
+    lay.placed.forEach(function(p){ var c = Math.cos(p.th), s = Math.sin(p.th); p.built.parts.forEach(function(q){ if (!q.c || q.fcx === undefined) return; var lx = q.c[0] + Math.cos(q.rot) * q.len / 2, ly = q.c[1] + Math.sin(q.rot) * q.len / 2; diag.push([+(p.x + c * lx - s * ly).toFixed(2), +(p.y + s * lx + c * ly).toFixed(2)]); }); });
+    world.updateMatrixWorld(true); world.traverse(function(o){ if (!o.userData || !o.userData.band) return; var g = o.geometry.parameters, pr = o.parent; [[-1, 1], [1, 1]].forEach(function(k){ var lx = o.position.x + k[0] * g.width / 2, ly = o.position.y + k[1] * g.height / 2, c = Math.cos(pr.rotation.z), s = Math.sin(pr.rotation.z); bands.push([+(pr.position.x + c * lx - s * ly).toFixed(2), +(pr.position.y + s * lx + c * ly).toFixed(2)]); }); });
+    return { diag: diag, bands: bands }; };
   if (G) window.__v3dCam = function(x, y, z){ S.camera.position.set(x, z, -y); S.controls.update(); v3dFade(); };
   if (G) window.__v3dTest = function(){ var w = null, sides = [], door = null, fl = 0, P = deckLay.placed;
     world.children.forEach(function(o){ var u = o.userData || {}; if (u.wall === 'back') w = o; if (u.wall === 'side') sides.push(u.edge + ':' + o.material.opacity); if (u.door === 'frame') door = o; if (u.flashing) fl++; });
@@ -7711,19 +7727,24 @@ function v3dScreenGroup(size, kind, H, D, mats, tag){
 // where they go. Sandbox: off the end post of the row that asked for one, heading for the building. A real unit: beside the railing, because the app keeps their sizes but not which post they start on.
 function v3dWallScreens(lay, job, deckZ, mats){
   var S = v3d, G = S.game, out = [], B = lay.bounds, H = job.scrH || V3D_SCR_H, D = job.scrD || V3D_SCR_D;
-  var put = function(size, kind, x, y, th, name, tag){
+  var put = function(size, kind, x, y, th, name, tag, row){
     var b = v3dScreenGroup(size, kind, H, D, mats, tag); b.group.position.set(x, y, deckZ); b.group.rotation.z = th; S.world.add(b.group); b.picks.forEach(function(m){ S.picks.push(m); });
     var ex = x + Math.cos(th) * size, ey = y + Math.sin(th) * size; B.minX = Math.min(B.minX, x, ex); B.maxX = Math.max(B.maxX, x, ex); B.minY = Math.min(B.minY, y, ey); B.maxY = Math.max(B.maxY, y, ey);
     var lb = v3dLabel(tag + '  ' + RV3D.fmtIn(size), S.mountCol); lb.position.set(size / 2, 0, H + 8); b.group.add(lb);
-    out.push({ kind: kind, size: size, posts: b.calc.posts, bays: b.calc.bays, chan: b.calc.chan, top: b.calc.top, x: x, y: y, th: th, name: name }); return b; };
+    out.push({ row: row, kind: kind, size: size, posts: b.calc.posts, bays: b.calc.bays, chan: b.calc.chan, top: b.calc.top, x: x, y: y, th: th, name: name }); return b; };
   if (G && G.sandbox){
     var g = job.standoff || 0, y0 = job.mount === 'Fascia' ? -(g + 1) : -1;   // fascia: the screen starts at the deck edge, behind the rail post; inside mount: off the deck side of the post
+    var spots = [];
     v3dSb.rows.forEach(function(r, j){
-      if (r.s !== 'L' && r.s !== 'R' || job.mount === 'Top') return;
+      if (job.mount === 'Top') return;
       var ps = lay.placed.filter(function(p){ return parseInt(p.sec.tag, 10) === j + 1 && !p.sec.unknown; }); if (!ps.length) return;
-      var p = r.s === 'L' ? ps[0] : ps[ps.length - 1], e = r.s === 'L' ? p.built.eL : p.built.eR, xc = r.s === 'L' ? e.ded - e.pw / 2 : p.sec.M - e.ded + e.pw / 2;
-      var size = v3dNum(r.sl) || 72 + y0, c = Math.cos(p.th), s = Math.sin(p.th), th = p.th - Math.PI / 2;
-      put(size, 'RW', p.x + c * xc - s * y0, p.y + s * xc + c * y0, th, 'rail to wall', 'Screen ' + (j + 1));
+      if (r.s === 'L' || r.s === 'R'){ var p0 = r.s === 'L' ? ps[0] : ps[ps.length - 1], e = r.s === 'L' ? p0.built.eL : p0.built.eR; spots.push({ j: j, p: p0, xc: r.s === 'L' ? e.ded - e.pw / 2 : p0.sec.M - e.ded + e.pw / 2, size: v3dNum(r.sl) }); }
+      var all = v3dSbPosts(j); (r.wp || []).forEach(function(n){ if (all[n]) spots.push({ j: j, p: all[n].p, xc: (all[n].q.x0 + all[n].q.x1) / 2, size: 0 }); });   // posts tapped in the model: a joint, a corner, a mid post
+    });
+    spots.forEach(function(sp){
+      var p = sp.p, xc = sp.xc, j = sp.j;
+      var size = sp.size || 72 + y0, c = Math.cos(p.th), s = Math.sin(p.th), th = p.th - Math.PI / 2;
+      put(size, 'RW', p.x + c * xc - s * y0, p.y + s * xc + c * y0, th, 'rail to wall', 'Screen ' + (j + 1), j);
       // a piece of the building where the screen lands, so "to the wall" has a wall
       var wx = p.x + c * xc - s * (y0 - size), wy = p.y + s * xc + c * (y0 - size), wm = new THREE.Mesh(new THREE.BoxGeometry(8, 40, H + 14), new THREE.MeshStandardMaterial({ color: 0x7d8a95, roughness: 1 }));
       wm.position.set(wx + Math.cos(th) * 4, wy + Math.sin(th) * 4, deckZ + (H + 14) / 2 - 6); wm.rotation.z = th; wm.userData = { scrwall: true }; S.world.add(wm);
@@ -7767,8 +7788,34 @@ function v3dPickAt(e){
   if (dbl){ var dd = hits[0].point.clone().sub(S.controls.target); S.controls.target.add(dd); S.camera.position.add(dd); S.controls.update(); }
   var m = hits[0].object; m.userData._m = m.material; m.material = new THREE.MeshStandardMaterial({ color: 0xf2a33a, emissive: 0x7a4300 }); S.picked = m; v3dShowPick(m.userData);
 }
+// sandbox: every post of row j in order along the run (a split row's pieces one after the other)
+function v3dSbPosts(j){
+  var out = []; ((v3d && v3d.lay && v3d.lay.placed) || []).forEach(function(p){ if (parseInt(p.sec.tag, 10) !== j + 1 || p.sec.unknown) return;
+    p.built.parts.filter(function(q){ return q.kind === 'post'; }).sort(function(a, b){ return a.x0 - b.x0; }).forEach(function(q){ out.push({ p: p, q: q }); }); });
+  return out;
+}
+// put a new section in at position k (0 = before section 1). It takes over the junction that was there and joins what follows with a straight joint; the codes can then be changed.
+function v3dSbInsert(k){
+  var b = v3dSb, n = b.rows.length; if (n >= 12) return; k = Math.max(0, Math.min(n, k));
+  var nu, prev = b.rows[k - 1], next = b.rows[k];
+  if (!next){ if (prev.r === 'E'){ prev.r = 'CJ'; nu = { l: 'CJO', r: 'E', len: '' }; } else nu = { l: V3D_SB_PARTNER[prev.r] || 'E', r: 'E', len: '' }; }
+  else { nu = { l: next.l || 'E', r: 'CJ', len: '' }; if (next.main){ nu.main = true; next.main = false; } next.l = 'CJO'; }
+  b.rows.splice(k, 0, nu);
+  if (k > 0 && k < n){ b.flip.splice(k, 0, false); var na = {}; Object.keys(b.ang || {}).forEach(function(q){ na[+q >= k ? +q + 1 : +q] = b.ang[q]; }); b.ang = na; }
+  else if (k === 0){ b.flip.unshift(false); var nb = {}; Object.keys(b.ang || {}).forEach(function(q){ nb[+q + 1] = b.ang[q]; }); b.ang = nb; }
+  v3dSbRedo(true);
+}
 function v3dShowPick(q){
-  el('v3dPick').innerHTML = q ? '<b>' + esc(q.tag) + '</b> · ' + esc(q.label) + (q.kind === 'glass' ? '' : ' · <b>' + RV3D.fmtIn(q.size) + '</b>') : (v3d && v3d.game && v3d.game.sandbox ? '' : '<span class="muted">Tap any post, rail, channel, bracket or panel to read its size. Double-tap to centre on it.</span>');
+  var sb = v3d && v3d.game && v3d.game.sandbox, extra = '', j = q && sb && !q.wscr ? parseInt(q.tag, 10) - 1 : -1, pn = -1;
+  if (j >= 0 && v3dSb.rows[j]){
+    if (v3dSb.rows.length < 12) extra = ' <button type="button" class="btn v3sbx" data-pk="b">+ Section before</button> <button type="button" class="btn v3sbx" data-pk="a">+ Section after</button>';
+    if (q.kind === 'post' && v3dSb.m !== 'Top'){ v3dSbPosts(j).forEach(function(o, n){ if (o.q === q) pn = n; });
+      if (pn >= 0) extra += ' <button type="button" class="btn v3sbx" data-pk="s">' + ((v3dSb.rows[j].wp || []).indexOf(pn) >= 0 ? 'Remove the screen from this post' : '+ Screen to the wall from this post') + '</button>'; }
+  }
+  setTimeout(function(){ var bx = el('v3dPick'); if (!bx) return; bx.querySelectorAll('[data-pk]').forEach(function(o){ o.onclick = function(){ var a = o.getAttribute('data-pk'), r = v3dSb.rows[j];
+    if (a === 'b') v3dSbInsert(j); else if (a === 'a') v3dSbInsert(j + 1);
+    else { r.wp = r.wp || []; var at = r.wp.indexOf(pn); if (at >= 0) r.wp.splice(at, 1); else r.wp.push(pn); v3dSbRedo(false); } }; }); }, 0);
+  el('v3dPick').innerHTML = q ? '<b>' + esc(q.tag) + '</b> · ' + esc(q.label) + (q.kind === 'glass' ? '' : ' · <b>' + RV3D.fmtIn(q.size) + '</b>') + extra : (v3d && v3d.game && v3d.game.sandbox ? '' : '<span class="muted">Tap any post, rail, channel, bracket or panel to read its size. Double-tap to centre on it.</span>');
 }
 
 // ---------- Build it in 3D (practice): a deck on a building, pick the end codes, then see the railing those codes make ----------
@@ -7940,12 +7987,12 @@ function v3dSbPanel(lay, d){
   if (S.sbKey !== key){
     S.sbKey = key; parkFrac();   // the fraction bar may be docked inside this panel: take it out before the panel is redrawn
     var sel = function(j, side){ var cur = b.rows[j][side ? 'r' : 'l']; return '<select data-sbc="' + j + ':' + side + '" aria-label="Section ' + (j + 1) + (side ? ' right end' : ' left end') + '">' + codes.map(function(c){ return '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>'; };
-    box.innerHTML = '<div class="v3lv"><button type="button" class="btn" id="v3dSbBack">‹ Levels</button> <span class="mdot" id="v3dSbDot" style="background:' + MOUNT_COLOR[b.m] + '"></span><b>Mount</b> <select id="v3dSbM" aria-label="Mount">' + MOUNTS.map(function(m){ return '<option' + (m === b.m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select> <b>Rail</b> <select id="v3dSbR" aria-label="Rail type">' + ((lists.railTypes && lists.railTypes.length ? lists.railTypes : ['Glass', V3D_PICKET]).map(function(r){ return '<option value="' + esc(r) + '"' + (r === (b.rail || 'Glass') ? ' selected' : '') + '>' + esc(railLabel(r)) + '</option>'; }).join('')) + '</select></div>' +
+    box.innerHTML = '<div class="v3lv"><button type="button" class="btn" id="v3dSbBack">‹ Levels</button> <span class="mdot" id="v3dSbDot" style="background:' + MOUNT_COLOR[b.m] + '"></span><b>Mount</b> <select id="v3dSbM" aria-label="Mount">' + MOUNTS.map(function(m){ return '<option' + (m === b.m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select> <b>Rail</b> <select id="v3dSbR" aria-label="Rail type">' + ((lists.railTypes && lists.railTypes.length ? lists.railTypes : ['Glass', V3D_PICKET]).map(function(r){ return '<option value="' + esc(r) + '"' + (r === (b.rail || 'Glass') ? ' selected' : '') + '>' + esc(railLabel(r)) + '</option>'; }).join('')) + '</select>' + (b.rows.length < 12 ? ' <button type="button" class="btn" data-sbi="0">+ Section before 1</button>' : '') + '</div>' +
       b.rows.map(function(r, j){ return '<div class="v3row' + (grp.kind[j] === 'b' ? ' v3sbbr' : '') + '" data-fracslot><b>' + (grp.kind[j] === 'b' ? '↳ ' : '') + (j + 1) + '</b> ' + sel(j, 0) + ' ' + sel(j, 1) + ' <input class="v3sbl" data-sbl="' + j + '" type="text" inputmode="decimal" enterkeyhint="done" data-frac autocomplete="off" placeholder="Length" aria-label="Section ' + (j + 1) + ' length in inches" value="' + esc(String(r.len || '')) + '">' +
           ' <select data-sbs="' + j + '" aria-label="Section ' + (j + 1) + ' privacy screen">' + [['', 'No screen'], ['scr', 'This is a screen']].concat(b.m === 'Top' ? [] : [['L', '+ Screen to wall, left end'], ['R', '+ Screen to wall, right end']]).map(function(o){ return '<option value="' + o[0] + '"' + ((r.s || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
           (r.s === 'L' || r.s === 'R' ? ' <input class="v3sbl" data-sbw="' + j + '" type="text" inputmode="decimal" enterkeyhint="done" data-frac autocomplete="off" placeholder="Screen" aria-label="Section ' + (j + 1) + ' screen size in inches" value="' + esc(String(r.sl || '')) + '">' : '') +
           (b.rows.length > 1 ? ' <button type="button" class="btn v3sbx" data-sbx="' + j + '" aria-label="Remove section ' + (j + 1) + '">×</button>' : '') + ' <span class="muted" id="v3sbI' + j + '"></span></div>' +
-        (j < last ? '<div class="muted v3sbj"><span id="v3sbJ' + j + '"></span> ' + (angled.charAt(j) === 'a' ? '<input class="v3sbl" data-sba="' + j + '" type="text" inputmode="decimal" autocomplete="off" placeholder="Angle" aria-label="Corner angle between sections ' + (j + 1) + ' and ' + (j + 2) + ', in degrees" value="' + esc(String((b.ang || {})[j] || '135')) + '">° ' : '') + '<button type="button" class="btn v3sbx" data-sbf="' + j + '">Flip</button></div>' : ''); }).join('') +
+        (j < last ? '<div class="muted v3sbj"><span id="v3sbJ' + j + '"></span> ' + (angled.charAt(j) === 'a' ? '<input class="v3sbl" data-sba="' + j + '" type="text" inputmode="decimal" autocomplete="off" placeholder="Angle" aria-label="Corner angle between sections ' + (j + 1) + ' and ' + (j + 2) + ', in degrees" value="' + esc(String((b.ang || {})[j] || '135')) + '">° ' : '') + '<button type="button" class="btn v3sbx" data-sbf="' + j + '">Flip</button>' + (b.rows.length < 12 ? ' <button type="button" class="btn v3sbx" data-sbi="' + (j + 1) + '" aria-label="Add a section between ' + (j + 1) + ' and ' + (j + 2) + '">+ Section here</button>' : '') + '</div>' : ''); }).join('') +
       '<div>' + (b.rows.length < 12 ? '<button type="button" class="btn pri" id="v3dSbAdd">' + (grp.open ? '+ Add to the branch' : grp.kind[last] === 'm' && lastRow.r === 'T' ? '+ Add a section off the T' : '+ Add section') + '</button> ' + (grp.open || (grp.kind[last] === 'm' && lastRow.r === 'T') ? '<button type="button" class="btn pri" id="v3dSbAddMain">+ Carry on from the T</button> ' : '') : '') + '<button type="button" class="btn" id="v3dSbClr">Clear</button></div><div class="muted" id="v3sbT"></div>';
     el('v3dSbBack').onclick = v3dBuildGame;
     el('v3dSbR').onchange = function(){ b.rail = this.value; v3dSbRedo(false); };
@@ -7953,6 +8000,7 @@ function v3dSbPanel(lay, d){
     box.querySelectorAll('[data-sbc]').forEach(function(q){ q.onchange = function(){ var a = q.getAttribute('data-sbc').split(':'); b.rows[+a[0]][+a[1] ? 'r' : 'l'] = q.value; v3dSbRedo(false); }; });
     box.querySelectorAll('[data-sbl]').forEach(function(q){ q.oninput = function(){ b.rows[+q.getAttribute('data-sbl')].len = q.value; clearTimeout(v3dSbTimer); v3dSbTimer = setTimeout(function(){ v3dSbRedo(false); }, 350); };
       q.onfocus = function(){ setTimeout(function(){ if (!fracBar.hidden && fracBar.parentNode && box.contains(fracBar)) fracBar.scrollIntoView({ block: 'nearest' }); }, 380); }; });
+    box.querySelectorAll('[data-sbi]').forEach(function(q){ q.onclick = function(){ v3dSbInsert(+q.getAttribute('data-sbi')); }; });
     box.querySelectorAll('[data-sbs]').forEach(function(q){ q.onchange = function(){ b.rows[+q.getAttribute('data-sbs')].s = q.value; v3dSbRedo(true); }; });
     box.querySelectorAll('[data-sbw]').forEach(function(q){ q.oninput = function(){ b.rows[+q.getAttribute('data-sbw')].sl = q.value; clearTimeout(v3dSbTimer); v3dSbTimer = setTimeout(function(){ v3dSbRedo(false); }, 350); }; });
     box.querySelectorAll('[data-sba]').forEach(function(q){ q.oninput = function(){ b.ang = b.ang || {}; b.ang[+q.getAttribute('data-sba')] = q.value; clearTimeout(v3dSbTimer); v3dSbTimer = setTimeout(function(){ v3dSbRedo(false); }, 400); }; });
@@ -7963,17 +8011,17 @@ function v3dSbPanel(lay, d){
     el('v3dSbClr').onclick = function(){ b.rows = [{ l: 'E', r: 'E', len: '' }]; b.flip = []; b.ang = {}; v3dSbRedo(true); };
   }
   // what the codes made, per section
-  var posts = 0, glass = 0, pick2 = 0, G = S.game, ws = {}, wi = 0;
-  b.rows.forEach(function(r, j){ var pl = lay.placed.some(function(p){ return parseInt(p.sec.tag, 10) === j + 1 && !p.sec.unknown; }); if ((r.s === 'L' || r.s === 'R') && b.m !== 'Top' && pl) ws[j] = (S.wscr || [])[wi++]; });
+  var posts = 0, glass = 0, pick2 = 0, G = S.game, ws = {}, wi = (S.wscr || []).length;
+  (S.wscr || []).forEach(function(w){ (ws[w.row] = ws[w.row] || []).push(w); });
   var perRow = {}; lay.placed.forEach(function(p){ var j0 = parseInt(p.sec.tag, 10) - 1; (perRow[j0] = perRow[j0] || []).push(p); p.built.parts.forEach(function(q){ if (q.kind === 'glass') glass++; if (q.kind === 'picket') pick2++; }); });
   b.rows.forEach(function(row, j){
     var ps = perRow[j] || [], p = ps[0], o = el('v3sbI' + j); if (!p) return;
     var nP = ps.reduce(function(n, q){ return n + q.built.parts.filter(function(z){ return z.kind === 'post'; }).length; }, 0), sp = S.splits[j]; posts += nP;
-    if (o){ o.className = p.sec.unknown ? 'v3warn' : 'muted'; o.textContent = p.sec.unknown ? 'no length yet, drawn 3 ft' : (sp ? 'over ' + MAX_RAIL + '″: split into ' + sp.n + ' × ' + RV3D.fmtIn(sp.lens[0]) + ', joined CJ → CJO · ' : '') + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + p.sec.chText + (sp ? ' each' : '') + (p.sec.scr ? ' · screen ' + V3D_SCR_H + '″ high, double channel ' + V3D_SCR_D + '″ down' : '') + (ws[j] ? ' · screen to the wall ' + RV3D.fmtIn(ws[j].size) + ': ' + ws[j].posts + ' posts, channels ' + ws[j].bays + '@ ' + RV3D.fmtIn(ws[j].chan).replace('″', '') : '') + (p.built.notes.length ? ' · check: ' + p.built.notes.join(' ') : ''); }
+    if (o){ o.className = p.sec.unknown ? 'v3warn' : 'muted'; o.textContent = p.sec.unknown ? 'no length yet, drawn 3 ft' : (sp ? 'over ' + MAX_RAIL + '″: split into ' + sp.n + ' × ' + RV3D.fmtIn(sp.lens[0]) + ', joined CJ → CJO · ' : '') + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + p.sec.chText + (sp ? ' each' : '') + (p.sec.scr ? ' · screen ' + V3D_SCR_H + '″ high, double channel ' + V3D_SCR_D + '″ down' : '') + (ws[j] || []).map(function(w){ return ' · screen to the wall ' + RV3D.fmtIn(w.size) + ': ' + w.posts + ' posts, channels ' + w.bays + '@ ' + RV3D.fmtIn(w.chan).replace('″', ''); }).join('') + (p.built.notes.length ? ' · check: ' + p.built.notes.join(' ') : ''); }
     var jn = el('v3sbJ' + j), fb0 = jn && jn.parentNode.querySelector('[data-sbf]');
     if (jn && grp.kind[j] === 'm' && grp.kind[j + 1] === 'b'){ jn.className = ''; jn.textContent = '↳ T sleeve (7″ across): section ' + (j + 2) + ' comes off the T' + (b.flip[j] ? ', on the outside' : ', on the deck side'); if (fb0) fb0.hidden = false; }
     else if (jn && grp.kind[j] === 'b' && grp.kind[j + 1] === 'm'){ jn.className = ''; jn.textContent = '↳ branch done: section ' + (j + 2) + ' carries straight on from the T'; if (fb0) fb0.hidden = true; }
-    else if (jn){ var t = G.s.turns[j], a = b.rows[j].r, c = b.rows[j + 1].l, pair = V3D_SB_PARTNER[a] === c;
+    else if (jn){ var t = G.s.turns[j], a = b.rows[j].r, c = b.rows[j + 1].l, pair = V3D_SB_PARTNER[a] === c || (/^(FC|EC|IC)$/.test(c) && V3D_SB_PARTNER[c] === a);   // the open code can come first: the second rail owns the post
       jn.className = pair ? '' : 'v3warn'; jn.textContent = '↳ ' + a + ' / ' + c + ': ' + (t === 'S' ? (pair ? (a === 'T' ? 'T sleeve (7″ across), the run carries straight on' : 'joins straight on') : 'these two don’t make a corner or a joint, drawn straight') : (t.charAt(0) === 'R' ? 'turns right' : 'turns left') + (/\d$/.test(t) ? ' at the angle entered' : '') + (pair ? '' : ', but the codes don’t pair up'));
       var fb = jn.parentNode.querySelector('[data-sbf]'); if (fb) fb.hidden = t === 'S'; }
   });
