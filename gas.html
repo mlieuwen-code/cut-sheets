@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.03-ffb05d';
+var APP_VERSION = '2026.12.03-a78120';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7496,6 +7496,7 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
     var pan = b.getAttribute('data-v3d') === 'pan';
     controls.touches.ONE = pan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.mouseButtons.RIGHT = pan ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
     w.querySelectorAll('[data-v3d]').forEach(function(o){ o.setAttribute('aria-pressed', String(o === b)); }); }; });
+  v3dMouse(stage, camera, controls);
   var down = null;
   if (sheet){ el('v3dMan').setAttribute('aria-pressed', String(v3dManOn()));
     el('v3dMan').onclick = function(){ v3d.manOn = !v3dManOn(); this.setAttribute('aria-pressed', String(v3d.manOn)); try { localStorage.setItem('v3dMan', v3d.manOn ? '1' : '0'); } catch (e){} v3dWorker(); }; }
@@ -7521,6 +7522,34 @@ function v3dFade(){
     if (behind === f.on) return; f.on = behind;
     f.objs.forEach(function(o){ var m = o.material; m.transparent = behind; m.opacity = behind ? (o.isLineSegments ? 0.45 : 0.16) : 1; m.depthWrite = !behind; m.needsUpdate = true; o.renderOrder = behind ? 8 : 0; });
   });
+}
+// Mouse on a computer (Matt, 3 Dec): the wheel zooms toward the pointer, not the middle of the screen; the middle button pans; and holding
+// the left and right buttons together pans too, without having to press them at the same instant (press one, then the other).
+// The listeners sit on the stage in the capture phase, so OrbitControls on the canvas only sees what is passed down to it.
+function v3dMouse(stage, camera, controls){
+  controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
+  var ray = new THREE.Raycaster(), ndc = function(e){ var r = stage.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
+  stage.addEventListener('wheel', function(e){
+    if (!v3d || e.target.tagName !== 'CANVAS') return; e.preventDefault(); e.stopPropagation();
+    var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1), k = Math.exp(Math.max(-240, Math.min(240, dy)) * 0.0016);
+    ray.setFromCamera(ndc(e), camera); var P = null, list = []; v3d.world.traverse(function(o){ if (o.isMesh && o.visible) list.push(o); });
+    var h = ray.intersectObjects(list, false)[0]; if (h) P = h.point;
+    if (!P){ var n = camera.getWorldDirection(new THREE.Vector3()), t = controls.target.clone().sub(ray.ray.origin).dot(n) / ray.ray.direction.dot(n); P = ray.ray.origin.clone().add(ray.ray.direction.clone().multiplyScalar(t > 0 ? t : camera.position.distanceTo(controls.target))); }
+    var cam = P.clone().add(camera.position.clone().sub(P).multiplyScalar(k)), tgt = P.clone().add(controls.target.clone().sub(P).multiplyScalar(k)), d = cam.distanceTo(tgt);
+    if (d < Math.max(controls.minDistance, 4) || d > Math.min(controls.maxDistance, 30000)) return;
+    camera.position.copy(cam); controls.target.copy(tgt); controls.update(); if (v3d) v3d.zoomAt = P.toArray();
+  }, { capture: true, passive: false });
+  var chord = null;
+  stage.addEventListener('pointermove', function(e){
+    if (e.pointerType !== 'mouse' || e.target.tagName !== 'CANVAS') return;
+    if ((e.buttons & 3) === 3){
+      if (chord){ var dist = camera.position.distanceTo(controls.target), per = 2 * dist * Math.tan(camera.fov * Math.PI / 360) / stage.clientHeight, m = camera.matrix.elements;
+        var mv = new THREE.Vector3(m[0], m[1], m[2]).multiplyScalar(-(e.clientX - chord[0]) * per).add(new THREE.Vector3(m[4], m[5], m[6]).multiplyScalar((e.clientY - chord[1]) * per));
+        camera.position.add(mv); controls.target.add(mv); controls.update(); if (v3d) v3d.chordPan = (v3d.chordPan || 0) + 1; }
+      chord = [e.clientX, e.clientY]; e.stopPropagation(); return; }
+    if (chord){ if (e.buttons) e.stopPropagation(); else chord = null; }   // one button let go: stay put until both are up, so the view does not jump
+  }, true);
+  stage.addEventListener('pointerup', function(){ if (chord) setTimeout(function(){ chord = null; }, 0); }, true);
 }
 function v3dLabel(text, bg){
   var c = document.createElement('canvas'), x = c.getContext('2d'); var lf = '700 44px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif'); x.font = lf;
@@ -7622,7 +7651,7 @@ function v3dBuild(){
       if (q.kind === 'glass') mesh.renderOrder = 5;
       mesh.userData = q; grp.add(mesh); S.picks.push(mesh); if (q.gid) (S.gids[q.gid] = S.gids[q.gid] || []).push(mesh);
     });
-    var lb = v3dLabel((G ? 'Section ' + p.sec.tag : p.sec.tag) + '  ' + (p.sec.unknown ? '?' : RV3D.fmtIn(p.sec.M)), S.mountCol); lb.position.set(p.sec.M / 2, 0, railH + 9); grp.add(lb);
+    var lb = v3dLabel((G ? 'Section ' + p.sec.tag : p.sec.tag) + '  ' + (p.sec.unknown ? '?' : RV3D.fmtIn(p.sec.M)), S.mountCol); lb.position.set(p.sec.M / 2, 0, railH + 9); lb.userData = { secTag: p.sec.tag }; grp.add(lb);
     grp.userData = { run: p.run }; world.add(grp); legs.push({ x: p.x + c * p.sec.M / 2, y: p.y + s * p.sec.M / 2, nx: s, ny: -c, len: p.sec.M });
   });
   // deck: its edge follows the measured lines; corners where neighbouring edges meet
@@ -7805,7 +7834,7 @@ function v3dBuild(){
     var s = p.sec, j = jm[s.tag], nP = p.built.parts.filter(function(q){ return q.kind === 'post'; }).length;
     counts.post += nP; p.built.parts.forEach(function(q){ if (q.kind === 'glass') counts.glass++; if (q.kind === 'picket') counts.picket++; });
     var turn = j ? (j.type === 'joint' && j.pick === 'S' ? 'joins straight into ' : j.pick === 'L' ? 'turns left into ' : j.pick === 'R' ? 'turns right into ' : 'runs straight into ') + esc(j.b) : '';
-    return '<div' + (s.unknown ? ' class="v3warn"' : '') + '><b>' + esc(s.tag) + '</b> · ' + esc(s.endL) + ' – ' + esc(s.endR) + ' · ' + (s.unknown ? 'no measurement yet (drawn 3 ft, orange)' : '<b>' + f(s.M) + '</b>') +
+    return '<div' + (s.unknown ? ' class="v3warn"' : '') + ' data-sec="' + esc(s.tag) + '"><b>' + esc(s.tag) + '</b> · <span data-ed="L">' + esc(s.endL) + '</span> – <span data-ed="R">' + esc(s.endR) + '</span> · ' + (s.unknown ? 'no measurement yet (drawn 3 ft, orange)' : '<b data-ed="M">' + f(s.M) + '</b>') +
       (s.scr ? ' · <b>privacy screen</b>, post ' + f(s.postH || job.postHeight) + (s.post32 ? ' (3x2)' : '') + ', double channel ' + f(s.down) + ' down' : '') + ' · ' + nP + ' post' + (nP === 1 ? '' : 's') + ' · ' + esc(s.chText) + (turn ? ' · ' + turn : '') + (p.built.notes.length && !s.unknown && !S.sheet ? ' <span class="v3warn">· check: ' + esc(p.built.notes.join(' ')) + '</span>' : '') + '</div>';
   }).join('') + '<div class="muted">' + esc(job.mount) + ' mount · ' + esc(job.railType) + ' · post ' + f(job.postHeight) + ' · ' + counts.post + ' posts' + (counts.glass ? ' · ' + counts.glass + ' glass' : '') + (counts.picket ? ' · ' + counts.picket + ' pickets' : '') + '</div>' +
     S.wscr.map(function(w, k){ return '<div><b>Screen ' + (k + 1) + '</b> · ' + w.name + ' · <b>' + f(w.size) + '</b> · ' + w.posts + ' posts · top rail ' + f(w.top) + ' · channels ' + w.bays + '@ ' + f(w.chan).replace('″', '') + '</div>'; }).join('') +
