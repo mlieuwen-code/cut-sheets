@@ -1973,7 +1973,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-b29589';
+var APP_VERSION = '2026.12.02-a3bd4f';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7083,7 +7083,9 @@ renderSetups();
     function piece(label, x0, x1, u0, u1, zb) {
       parts.push({ kind: 'bracket', x0: x0, x1: x1, w: Math.abs(u1 - u0), y: f * (u0 + u1) / 2, z0: zb, z1: zb + bh, tag: sec.tag, label: label, size: bh });
     }
-    function bracket(cx, zb, e, role) {
+    var bidN = 0;
+    function bracket(cx, zb, e, role) { var n0 = parts.length; bracket0(cx, zb, e, role); if (parts.length > n0) { var id = sec.tag + ':b' + (bidN++); for (var bi2 = n0; bi2 < parts.length; bi2++) parts[bi2].gid = id; } }   // the boxes that draw one bracket are one piece to pick and to count
+    function bracket0(cx, zb, e, role) {
       if (job.mount === 'Top' || (e && e.float)) return;
       if (e && /^FC/i.test(e.code) && e.cat === 'corner') {
         var d = role === 'R' ? -1 : 1, lab = 'Corner bracket', q = 1 + g;       // fascia corner sits diagonally in from the post
@@ -7224,7 +7226,8 @@ renderSetups();
             var xa, xb;
             if (type === 'double') { var ymm = -((cc > 0 ? -1 : 1) * t) * (g * Math.abs(cc) + 1); xa = prev.sec.M + t * ymm * tn; xb = -t * ymm * tn; }
             else { xa = prev.sec.M - A.ded + A.pw / 2; xb = B.ded - B.pw / 2; }
-            var zs = { z0: -0.04, z1: 2.0, kind: 'sleeve', label: 'Corner sleeve leg', size: LONG };
+            var sq = Math.abs(interior - 90) < 0.5, zs = { z0: -0.04, z1: 2.0, kind: 'sleeve', size: LONG, gid: 'slv:' + prev.sec.tag + '>' + sec.tag, ang: interior, mitre: (180 - interior) / 2, legs: LONG,   // both legs are one welded piece (Matt, 2 Dec)
+              label: (sq ? 'Corner sleeve, 90°' : 'Angled sleeve, ' + (Math.round(interior * 10) / 10) + '°') + ', one piece, ' + LONG + '″ legs' };
             prev.built.parts.push(Object.assign({ tag: prev.sec.tag, poly: [[xa - LEG, -hw], [xa + t * hw * tn, -hw], [xa - t * hw * tn, hw], [xa - LEG, hw]] }, zs));
             b.parts.push(Object.assign({ tag: sec.tag, poly: [[xb - t * hw * tn, -hw], [xb + LEG, -hw], [xb + LEG, hw], [xb + t * hw * tn, hw]] }, zs));
           }
@@ -7233,9 +7236,9 @@ renderSetups();
           var isT = String(prev.sec.endR) === 'T';
           if (!t && (type === 'joint' || isT)) {
             var xj = prev.sec.M - A.ded + A.pw / 2;
-            prev.built.parts.push({ tag: prev.sec.tag, kind: 'sleeve', label: isT ? 'T sleeve, across the straight side' : 'Joint sleeve', size: 7, z0: -0.04, z1: 2.0,
+            prev.built.parts.push({ tag: prev.sec.tag, kind: 'sleeve', gid: 'slv:' + prev.sec.tag + '>' + sec.tag, label: isT ? 'T sleeve, across the straight side' : 'Joint sleeve', size: 7, z0: -0.04, z1: 2.0,
               poly: [[xj - 3.5, -1.27], [xj + 3.5, -1.27], [xj + 3.5, 1.27], [xj - 3.5, 1.27]] });
-            if (isT) prev.built.parts.push({ tag: prev.sec.tag, kind: 'sleeve', label: 'T sleeve, branch for the third rail', size: 3.5, tee: true, z0: -0.04, z1: 2.0,
+            if (isT) prev.built.parts.push({ tag: prev.sec.tag, kind: 'sleeve', gid: 'slv:' + prev.sec.tag + '>' + sec.tag, label: 'T sleeve, branch for the third rail', size: 3.5, tee: true, z0: -0.04, z1: 2.0,
               poly: [[xj - 1.27, -3.5], [xj - 1.27, -1.27], [xj + 1.27, -1.27], [xj + 1.27, -3.5]] });   // point order: p0→p1 and p3→p2 are the two long edges (v3dSleeveGeo arches across them)
           }
           junctions.push({ a: prev.sec.tag, b: sec.tag, type: type, pick: pick, def: def, angle: interior });
@@ -7248,9 +7251,10 @@ renderSetups();
     var joinedR = {}, joinedL = {};
     junctions.forEach(function (j) { joinedR[j.a] = 1; joinedL[j.b] = 1; });
     out.forEach(function (p, n) {
-      var hw = 1.27, LEG = 4 - 1.27, zs = { z0: -0.04, z1: 2.0, kind: 'sleeve', label: 'Corner sleeve leg', size: 4, tag: p.sec.tag };
+      var hw = 1.27, LEG = 4 - 1.27, zs = { z0: -0.04, z1: 2.0, kind: 'sleeve', label: 'Corner sleeve, 90°, one piece, 4″ legs', size: 4, tag: p.sec.tag, ang: 90, mitre: 45, legs: 4 };
       function stub(e, atLeft) {
         if (e.cat !== 'corner' || !/^(EC|FC|IC)/i.test(e.code)) return;
+        zs = Object.assign({}, zs, { gid: 'slv:' + p.sec.tag + (atLeft ? ':L' : ':R') });
         var f = /^IC/i.test(e.code) ? -1 : 1;                       // IC turns left, so its stub leg mirrors to the other side
         var xc = atLeft ? e.ded - e.pw / 2 : p.sec.M - e.ded + e.pw / 2, d = atLeft ? 1 : -1;
         var own = [[xc + d * hw, -hw * f], [xc + d * LEG, -hw * f], [xc + d * LEG, hw * f], [xc - d * hw, hw * f]];
@@ -7302,7 +7306,7 @@ renderSetups();
     return list;
   }
 
-  root.RV3D = { makeJob: makeJob, parseCutSheet: parseCutSheet, buildSection: buildSection, layoutUnit: layoutUnit, units: units, fmtIn: fmtIn, frac: frac };
+  root.RV3D = { computeRow: computeRow, endSpec: endSpec, makeJob: makeJob, parseCutSheet: parseCutSheet, buildSection: buildSection, layoutUnit: layoutUnit, units: units, fmtIn: fmtIn, frac: frac };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // ---------- Rail Measure adapter: one unit as it is typed in the app -> the engine's job ----------
@@ -7423,6 +7427,7 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
   if (sheet){ el('v3dMan').setAttribute('aria-pressed', String(v3dManOn()));
     el('v3dMan').onclick = function(){ v3d.manOn = !v3dManOn(); this.setAttribute('aria-pressed', String(v3d.manOn)); try { localStorage.setItem('v3dMan', v3d.manOn ? '1' : '0'); } catch (e){} v3dWorker(); }; }
   if (sheet && !sheet.deck && !sheet.stair) v3dArrWire(renderer.domElement);
+  if (sheet && !sheet.stair && window.cadWire) cadWire();
   if (sheet && !sheet.deck && !sheet.stair) renderer.domElement.addEventListener('pointermove', function(e){ if (v3d && !v3d.moving && !e.buttons) v3dGapHover(e, false); });
   renderer.domElement.addEventListener('pointerdown', function(e){ down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', function(e){ if (v3d && v3d.moving) return; if (down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 6) v3dPickAt(e); });
@@ -7503,7 +7508,7 @@ function v3dBuild(){
   while (world.children.length) world.remove(world.children[0]);
   if (MOUNTS.indexOf(job.mount) >= 0) S.w.setAttribute('data-mount', job.mount); else S.w.removeAttribute('data-mount');   // the whole 3D screen wears the mount's colour, like the rest of the app
   S.mountCol = MOUNT_COLOR[job.mount] || '';
-  S.picks = []; S.picked = null; S.fade = null;
+  S.picks = []; S.picked = null; S.pickedAll = []; S.gids = {}; S.fade = null;
   var lay = RV3D.layoutUnit(job, d.secs || job.sections, d.ov); S.splits = d.splits || {}; S.lay = lay;
   if (S.sheet && S.sheet.poses) v3dPoseApply(lay, S.sheet); else if (S.sheet) v3dArrApply(lay);   // runs the sheet doesn't join (gaps, stairs, a second deck) sit where they were dragged to
   if (G && G.sandbox) v3dSbBranches(G, lay);   // sections that come off a T are laid out on their own and hung off the T
@@ -7542,7 +7547,7 @@ function v3dBuild(){
         if (q.c){ mesh.position.set(q.c[0], q.c[1], (q.z0 + q.z1) / 2); mesh.rotation.z = q.rot; } else mesh.position.set((q.x0 + q.x1) / 2, q.y || 0, (q.z0 + q.z1) / 2);
       }
       if (q.kind === 'glass') mesh.renderOrder = 5;
-      mesh.userData = q; grp.add(mesh); S.picks.push(mesh);
+      mesh.userData = q; grp.add(mesh); S.picks.push(mesh); if (q.gid) (S.gids[q.gid] = S.gids[q.gid] || []).push(mesh);
     });
     var lb = v3dLabel((G ? 'Section ' + p.sec.tag : p.sec.tag) + '  ' + (p.sec.unknown ? '?' : RV3D.fmtIn(p.sec.M)), S.mountCol); lb.position.set(p.sec.M / 2, 0, railH + 9); grp.add(lb);
     grp.userData = { run: p.run }; world.add(grp); legs.push({ x: p.x + c * p.sec.M / 2, y: p.y + s * p.sec.M / 2, nx: s, ny: -c, len: p.sec.M });
@@ -7741,6 +7746,7 @@ function v3dBuild(){
       return '<div class="muted">A picture to check your codes and lengths. It never changes the cut sheet.' + (skip.length ? ' <span class="v3warn">Not drawn: ' + esc(skip.join(', ')) + '.</span>' : '') + '</div>';
     })();
   v3dShowPick(null);
+  if (S.sheet && window.cadAfter) cadAfter();   // the desktop builder's CAD tools (live/cad.js) re-apply layers, X-ray, dimensions
 }
 // ---------- privacy screens off the railing: rail to wall, wall to wall (the Privacy Screens sheet) ----------
 // Sizes are the sheet's own (Privacy Screen Master Table legend): Post A at the rail = screen height - 2; Post B (mid / wall) = screen height - 7,
@@ -8112,15 +8118,18 @@ function v3dView(kind){
   S.w.querySelectorAll('[data-v3v]').forEach(function(o){ o.setAttribute('aria-pressed', String(o.getAttribute('data-v3v') === kind)); });
 }
 function v3dPickAt(e){
+  if (v3d.sheet && window.cadClick && cadClick(e)) return;   // tape measure and other CAD tools take the click first
   if (v3dGapHover(e, true)) return;   // a click on a gap between two rails adds or removes the stair there
   var S = v3d, r = S.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), S.camera);
-  var hits = ray.intersectObjects(S.picks, false), now = Date.now(), dbl = now - S.tap.t < 380 && Math.abs(e.clientX - S.tap.x) + Math.abs(e.clientY - S.tap.y) < 30;
+  var hits = ray.intersectObjects(S.picks.filter(function(o){ return o.visible; }), false), now = Date.now(), dbl = now - S.tap.t < 380 && Math.abs(e.clientX - S.tap.x) + Math.abs(e.clientY - S.tap.y) < 30;
   S.tap = { t: now, x: e.clientX, y: e.clientY };
-  if (S.picked){ S.picked.material = S.picked.userData._m; S.picked = null; }
+  (S.pickedAll || []).forEach(function(o){ o.material = o.userData._m; }); S.pickedAll = []; S.picked = null;
   if (!hits.length) return v3dShowPick(null);
   if (dbl){ var dd = hits[0].point.clone().sub(S.controls.target); S.controls.target.add(dd); S.camera.position.add(dd); S.controls.update(); }
-  var m = hits[0].object; m.userData._m = m.material; m.material = new THREE.MeshStandardMaterial({ color: 0xf2a33a, emissive: 0x7a4300 }); S.picked = m; v3dShowPick(m.userData);
+  var m = hits[0].object, hi = new THREE.MeshStandardMaterial({ color: 0xf2a33a, emissive: 0x7a4300, side: THREE.DoubleSide });
+  S.pickedAll = (m.userData.gid && S.gids && S.gids[m.userData.gid]) || [m];   // a bracket or a corner sleeve is drawn from several boxes but is one piece
+  S.pickedAll.forEach(function(o){ o.userData._m = o.material; o.material = hi; }); S.picked = m; v3dShowPick(m.userData);
 }
 // sandbox: every post of row j in order along the run (a split row's pieces one after the other)
 function v3dSbPosts(j){
@@ -8150,6 +8159,7 @@ function v3dShowPick(q){
     if (a === 'b') v3dSbInsert(j); else if (a === 'a') v3dSbInsert(j + 1);
     else { r.wp = r.wp || []; var at = r.wp.indexOf(pn); if (at >= 0) r.wp.splice(at, 1); else r.wp.push(pn); v3dSbRedo(false); } }; }); }, 0);
   el('v3dPick').innerHTML = q ? '<b>' + esc(q.tag) + '</b> · ' + esc(q.label) + (q.kind === 'glass' ? '' : ' · <b>' + RV3D.fmtIn(q.size) + '</b>') + extra : (v3d && v3d.game && v3d.game.sandbox ? '' : '<span class="muted">Tap any post, rail, channel, bracket or panel to read its size. Double-tap to centre on it.</span>');
+  if (v3d && v3d.sheet && window.cadInfo) cadInfo(q);
 }
 
 // ---------- Build it in 3D (practice): a deck on a building, pick the end codes, then see the railing those codes make ----------
