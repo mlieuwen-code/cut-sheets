@@ -1981,7 +1981,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.02-a3bd4f';
+var APP_VERSION = '2026.12.03-ffb05d';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -6824,8 +6824,24 @@ renderSetups();
     'FC': [0, 1, -0.5, 1, -1, 1, 'corner', ''], 'FCO': [0, 1, -0.5, 1, -1, 1, 'open', ''],
     'CJ': [-1, 0, -1.25, 0, -1.25, 0, 'joint', ''], 'CJO': [-1, 0, -1.25, 0, -1.25, 0, 'open', ''],
     'CJO-1': [-1, 0, -2, 0, -2, 0, 'open', ''], '3x2E': [-3, 0, 0, 0, 0.125, 0, 'end', ''],
-    'W': [-5, 0, -0.75, 0, -0.75, 0, 'end', ''], 'T': [-2, 0, -2.5, 0, -3, 0, 'corner', ''], 'TO': [-2, 0, -2.5, 0, -3, 0, 'open', '']
+    'W': [-5, 0, -0.75, 0, -0.75, 0, 'end', ''], 'T': [-2, 0, -2.5, 0, -3, 0, 'corner', ''], 'TO': [-2, 0, -2.5, 0, -3, 0, 'open', ''],
+    // the rest of SPEC_EndTypes, so a sheet without that tab still reads every code
+    'FA': [-2.883883, 1, -0.5, 1, -0.75, 1, 'end', 'double_corner'], 'IA': [-4.883883, -1, -2.5, -1, -2.75, -1, 'end', 'double_corner'], '6EPA': [-4.883883, 0, -2.5, 0, -2.75, 0, 'end', 'double_corner'],
+    '3x2FE': [-0.5, 1, 2.5, 1, 2.625, 1, 'end', ''], '3x2IE': [-2.5, -1, 0.5, -1, 0.625, -1, 'end', ''], '3x2TE': [-3, 0, 0, 0, 0.125, 0, 'end', '']
   };
+  // ---------- the template's rail type catalogue (SPEC_RailTypes) and channel list (LISTS), used when a workbook does not carry those tabs ----------
+  // rail type: [family, top rail profile, channel profile, max channel, flat]
+  var RAILTYPES = { 'Glass': ['Glass', 'Glass', 'Glass', 46, 0], 'Relief': ['Glass', 'Picket', 'Glass and Relief', 46, 0], 'Glass Double': ['Glass', 'Glass', 'Glass and Double', 46, 0],
+    '3x1 Glass': ['Flat Glass', 'three_x_one_offset', 'Glass', 46, 1], '3x1 Double': ['Flat Glass', 'three_x_one_offset', 'Glass and Double', 46, 1],
+    '5/8"': ['Picket', 'Picket', '5/8 Punch', 54, 0], '3/4"': ['Picket', 'Picket', '3/4 Punch', 54, 0], '1"': ['Picket', 'Picket', '1 Punch', 54, 0], 'Wide': ['Picket', 'Picket', 'Wide Punch', 54, 0], 'Tight': ['Picket', 'Picket', 'Concentrated', 54, 0],
+    'Flat Glass': ['Flat Glass', 'Flat Glass', 'Glass', 46, 1], 'Flat Relief': ['Flat Glass', 'Flat Picket', 'Glass and Relief', 46, 1], 'Flat Double': ['Flat Glass', 'Flat Glass', 'Glass and Double', 46, 1],
+    'Flat 5/8"': ['Flat Picket', 'Flat Picket', '5/8 Punch', 54, 1], 'Flat 3/4"': ['Flat Picket', 'Flat Picket', '3/4 Punch', 54, 1], 'Flat 1"': ['Flat Picket', 'Flat Picket', '1 Punch', 54, 1], 'Flat Wide': ['Flat Picket', 'Flat Picket', 'Wide Punch', 54, 1], 'Flat Tight': ['Flat Picket', 'Flat Picket', 'Concentrated', 54, 1] };
+  // channel: [family, terminal (closes the infill), picket face, picket thickness, spacing on centre]
+  var CHANNELS = { 'Glass': ['glass', 0], '1 1/4 H Double': ['glass', 0], '1 U Relief': ['glass', 1], '5/8 Punch': ['picket', 0, 0.625, 0.625, 4.5], '3/4 Punch': ['picket', 0, 0.75, 0.75, 4.625], '1 Punch': ['picket', 0, 1, 1, 4.875],
+    'Wide Punch': ['picket', 0, 1.5, 0.625, 5.375], 'Concentrated': ['picket', 0, 0.625, 0.625, 2.25], '2x1 Tube': ['picket', 1] };
+  var MOUNT_STD = { Top: [0, 40.5, 38.3125], Fascia: [1.5, 49.5, 38.3125], Inside: [1.5, 39, 38.3125] };   // LISTS: standoff, post height, block height (Inside varies by site: 39 is only a stand-in)
+  function norm(t) { return txt(t).replace(/[”″]/g, '"').replace(/\s+/g, ' ').toLowerCase(); }
+  function lookup(table, name) { var n = norm(name), hit = null; Object.keys(table).forEach(function (k) { if (norm(k) === n) hit = table[k]; }); return hit; }
 
   function readSpec(XLSX, wb) {
     var spec = {};
@@ -6860,7 +6876,7 @@ renderSetups();
     var R = rows(XLSX, wb, inName);
     var job = { file: fileName || '', name: '', colour: '', mount: 'Fascia', railType: 'Glass', standoff: 1.5,
       postHeight: 49.5, blockHeight: 38.3125, bracketHeight: null, postWall: '2x2', glassType: '', glassDed: 3,
-      spec: readSpec(XLSX, wb), sections: [], warnings: [] };
+      spec: readSpec(XLSX, wb), sections: [], warnings: [], stackIn: [], had: {} };
 
     var hdr = -1;
     for (var i = 0; i < Math.min(R.length, 60); i++) {
@@ -6868,14 +6884,19 @@ renderSetups();
       for (var c = 0; c < row.length; c++) if (txt(row[c]) === 'Measurement') { hdr = i; break; }
       if (hdr >= 0) break;
       var k = txt(row[0]).toLowerCase(), v = row[1];
+      // the channel stack sits beside the job block: Primary / Built in 2nd / Additional 1-3, each a channel name and a height
+      var sk = txt(row[2]).toLowerCase(), sm = /^(primary|built in 2nd|additional \d)/.exec(sk);
+      if (sm && txt(row[3]) && txt(row[3]) !== '—') job.stackIn.push({ slot: sm[1], name: txt(row[3]), at: num(row[4]) });
       if (!k) continue;
       if (k === 'job') job.name = txt(v);
       else if (k === 'colour' || k === 'color') job.colour = txt(v);
       else if (k === 'mount') job.mount = txt(v) || job.mount;
       else if (k === 'rail type') job.railType = txt(v) || job.railType;
-      else if (k.indexOf('standoff') === 0 && num(v) !== null) job.standoff = num(v);
-      else if (k.indexOf('post height') === 0 && num(v) !== null) job.postHeight = num(v);
-      else if (k.indexOf('block height') === 0 && num(v) !== null) job.blockHeight = num(v);
+      else if (k.indexOf('standoff') === 0 && num(v) !== null) { job.standoff = num(v); job.had.standoff = 1; }
+      else if (k.indexOf('post height') === 0 && num(v) !== null) { job.postHeight = num(v); job.had.post = 1; }
+      else if (k.indexOf('block height') === 0 && num(v) !== null) { job.blockHeight = num(v); job.had.block = 1; }
+      else if (k === 'glass type bottom') job.glassTypeBottom = txt(v);
+      else if (k === 'substrate') job.substrate = txt(v);
       else if (k.indexOf('bracket height') === 0) job.bracketHeight = num(v);
       else if (k === 'post wall') job.postWall = txt(v);
       else if (k === 'glass type') job.glassType = txt(v);
@@ -6886,6 +6907,9 @@ renderSetups();
       }
     }
     if (hdr < 0) throw new Error('Could not find the measurement table on the INPUT tab.');
+    // a sheet that was never calculated has no standoff / post / block numbers: use the mount's standards from the LISTS tab
+    var std = MOUNT_STD[job.mount] || MOUNT_STD.Fascia;
+    if (!job.had.standoff) job.standoff = std[0]; if (!job.had.post) { job.postHeight = std[1]; job.warnings.push('Post height is not on the sheet: the ' + job.mount + ' standard ' + fmtIn(std[1]) + ' is used.'); } if (!job.had.block) job.blockHeight = std[2];
     if (job.mount === 'Top') job.standoff = 0;
     if (!job.name) job.name = (fileName || 'Cut sheet').replace(/\.[a-z]+$/i, '');
 
@@ -6894,7 +6918,9 @@ renderSetups();
     function col(n) { return H[n] === undefined ? -1 : H[n]; }
     var cM = col('measurement'), cTR = col('top rail'), cCh = col('channels (l→r)'), cMid = col('mids'),
       cAL = col('angle l'), cAR = col('angle r'), cSl = col('slope °'), cHi = col('high end'),
-      cFL = col('float l'), cFR = col('float r'), cSL = col('setback l'), cSR = col('setback r'), cScr = col('screen');
+      cFL = col('float l'), cFR = col('float r'), cSL = col('setback l'), cSR = col('setback r'), cScr = col('screen'),
+      cOL = col('ovr l'), cOR = col('ovr r'), cPL = col('plate l'), cPR = col('plate r'), cNS = col('non-sub'), cMA = col('mid ±'), cCu = col('custom');
+    var T = function (w, c) { return c >= 0 ? txt(w[c]) : ''; };
     if (cCh < 0) for (var hk in H) if (hk.indexOf('channels') === 0) cCh = H[hk];
 
     var blanks = 0;
@@ -6921,7 +6947,9 @@ renderSetups();
         floatL: cFL >= 0 && !!txt(w[cFL]), floatR: cFR >= 0 && !!txt(w[cFR]),
         floatLn: cFL >= 0 ? num(w[cFL]) : null, floatRn: cFR >= 0 ? num(w[cFR]) : null,
         scr: cScr >= 0 && /^y/i.test(txt(w[cScr])),   // INPUT column X: this rail is a privacy screen
-        setL: cSL >= 0 ? txt(w[cSL]) : '', setR: cSR >= 0 ? txt(w[cSR]) : ''
+        setL: cSL >= 0 ? txt(w[cSL]) : '', setR: cSR >= 0 ? txt(w[cSR]) : '',
+        ovrL: T(w, cOL), ovrR: T(w, cOR), plateL: T(w, cPL), plateR: T(w, cPR),   // Ovr = SF forces a single-flange bracket; Plate = Centered / Rev Offset base plate on top mount
+        nonSub: /^y/i.test(T(w, cNS)), midAdj: cMA >= 0 ? (num(w[cMA]) || 0) : 0, custom: /^y/i.test(T(w, cCu)), row: r - hdr - 1
       });
     }
     if (!job.sections.length) throw new Error('The INPUT tab has no measured rails yet.');
@@ -6938,16 +6966,26 @@ renderSetups();
     // rail type catalogue
     job.flat = /flat|3x1/i.test(job.railType);
     job.family = /"|wide|tight|picket/i.test(job.railType) ? 'picket' : 'glass';
+    var rtRow = lookup(RAILTYPES, job.railType);
     var rtName = findSheet(wb, 'SPEC_RAILTYPES'), rt = rtName ? rows(XLSX, wb, rtName) : null;
     if (rt) for (var a = 0; a < rt.length; a++) {
-      if (txt((rt[a] || [])[0]) === job.railType) {
-        job.family = /picket/i.test(txt(rt[a][1])) ? 'picket' : 'glass';
-        job.flat = /yes/i.test(txt(rt[a][5]));
-      }
+      if (norm((rt[a] || [])[0]) === norm(job.railType) && txt(rt[a][1])) rtRow = [txt(rt[a][1]), txt(rt[a][2]), txt(rt[a][3]), num(rt[a][4]) || 0, /yes/i.test(txt(rt[a][5])) ? 1 : 0];
     }
-    setPickets(job);
+    // the workbook's own channel list (LISTS: display, family, is_terminal, picket face, thickness, spacing)
+    job.chList = {}; Object.keys(CHANNELS).forEach(function (kk) { job.chList[kk] = CHANNELS[kk]; });
+    var lsName = findSheet(wb, 'LISTS'), ls = lsName ? rows(XLSX, wb, lsName) : null;
+    if (ls) { var lc = -1; for (var li = 0; li < Math.min(ls.length, 6) && lc < 0; li++) (ls[li] || []).forEach(function (h, c) { if (txt(h) === 'profile_id') lc = c; });
+      if (lc >= 0) for (var lj = 0; lj < ls.length; lj++) { var lr = ls[lj] || [], dn = txt(lr[lc + 1]), fam = txt(lr[lc + 2]).toLowerCase(); if (dn && (fam === 'glass' || fam === 'picket')) job.chList[dn] = [fam, /yes/i.test(txt(lr[lc + 3])) ? 1 : 0, num(lr[lc + 4]), num(lr[lc + 5]), num(lr[lc + 6])]; } }
+    applyRailType(job, rtRow);
+    if (!rtRow) job.warnings.push('Rail type “' + job.railType + '” is not in the rail type list: it is drawn as ' + (job.family === 'picket' ? 'a 5/8″ picket' : 'a glass') + ' rail.');
+    // rows the workbook never calculated (no top rail, no channels): work them out with the workbook's rule
+    job.sections.forEach(function (q) { if (!q.channels.length && endSpec(job, q.endL) && endSpec(job, q.endR)) { computeRow(job, q); q.calc = true; } });
+    // per-end post lengths from the ENGINE tab (postL_len / postR_len): a number there is that end's own post, 'std' is the job post
+    var enName = findSheet(wb, 'ENGINE'), en = enName ? rows(XLSX, wb, enName) : null;
+    if (en) { var eh = -1, cA = -1, cB = -1; for (var ei = 0; ei < Math.min(en.length, 8) && eh < 0; ei++) (en[ei] || []).forEach(function (h, c) { if (txt(h) === 'postL_len') { eh = ei; cA = c; } if (txt(h) === 'postR_len') cB = c; });
+      if (eh >= 0) { var byTag = {}; for (var ej = eh + 1; ej < en.length; ej++) { var er = en[ej] || []; if (txt(er[0])) byTag[txt(er[0])] = er; }
+        job.sections.forEach(function (q) { var er = byTag[q.tag]; if (!er) return; if (typeof er[cA] === 'number' && er[cA] > 0) q.postLn = er[cA]; if (cB >= 0 && typeof er[cB] === 'number' && er[cB] > 0) q.postRn = er[cB]; }); } }
 
-    job.double = /double/i.test(job.railType);
     // glass order: tag -> {qty,w,h}; the bottom panes of a double rail are on their own tab
     job.glass = {}; job.glassBottom = {};
     (wb.SheetNames || []).forEach(function (sn) {
@@ -6993,11 +7031,29 @@ renderSetups();
     return job;
   }
 
+  // rail type row -> family, flat, top rail profile, max channel, and the channel stack (primary, the 2nd channel the rail type implies, and any Additional ones typed on INPUT)
+  function applyRailType(job, rtRow) {
+    var list = job.chList || CHANNELS;
+    if (rtRow) { job.family = /picket/i.test(rtRow[0]) ? 'picket' : 'glass'; job.flat = !!rtRow[4]; job.maxCh = rtRow[3] || 0; job.trProfile = rtRow[1]; job.chProfile = rtRow[2]; }
+    job.topPicket = rtRow ? /picket/i.test(rtRow[1]) : job.family === 'picket';   // Relief is a glass rail under the picket top rail
+    job.offset31 = !!rtRow && /three_x_one/i.test(rtRow[1]);
+    job.double = /double/i.test(job.chProfile || job.railType); job.relief = /relief/i.test(job.chProfile || job.railType);
+    var prim = job.family === 'glass' ? 'Glass' : (job.chProfile || '5/8 Punch'), pc = lookup(list, prim);
+    job.primary = prim; setPickets(job);
+    if (job.family === 'picket' && pc && pc[2]) { job.picket = pc[2]; job.picketT = pc[3] || pc[2]; job.picketOC = pc[4] || job.picketOC; }
+    var D = job.distDown > 0 ? job.distDown : 0, stack = [];
+    if (job.relief) stack.push({ slot: 'built in 2nd', name: '1 U Relief', at: D || 2.25, family: 'glass', terminal: true, guess: !D });
+    else if (job.double) stack.push({ slot: 'built in 2nd', name: '1 1/4 H Double', at: D || job.blockHeight / 2, family: 'glass', terminal: false, guess: !D });
+    (job.stackIn || []).forEach(function (q) { if (!/^additional/.test(q.slot)) return; var c = lookup(list, q.name);
+      if (q.at === null || !(q.at > 0)) { job.warnings.push(q.slot.replace(/^a/, 'A') + ' channel “' + q.name + '” has no height on the sheet, so it is not drawn.'); return; }
+      stack.push({ slot: q.slot, name: q.name, at: q.at, family: c ? c[0] : 'glass', terminal: !!(c && c[1]), unknown: !c }); });
+    stack.sort(function (a, b) { return a.at - b.at; }); job.stack = stack;
+  }
   // picket face, thickness and spacing on centre, from the cut sheet's channel list (LISTS tab)
   function setPickets(job) {
-    var t = job.railType || '';
+    var t = (job.chProfile && job.family === 'picket' ? job.chProfile + ' ' : '') + (job.railType || '');
     var p = /tight|concentrated/i.test(t) ? [0.625, 0.625, 2.25] : /wide/i.test(t) ? [1.5, 0.625, 5.375] : /3\s*\/\s*4/.test(t) ? [0.75, 0.75, 4.625] :
-      /5\s*\/\s*8/.test(t) ? [0.625, 0.625, 4.5] : /1\s*"/.test(t) ? [1, 1, 4.875] : [0.625, 0.625, 4.5];
+      /5\s*\/\s*8/.test(t) ? [0.625, 0.625, 4.5] : /1\s*"|^1 punch/i.test(t) ? [1, 1, 4.875] : [0.625, 0.625, 4.5];
     job.picket = p[0]; job.picketT = p[1]; job.picketOC = p[2];
   }
   function parseChannels(text) {
@@ -7010,9 +7066,9 @@ renderSetups();
   function computeRow(job, sec) {
     var g = job.standoff || 0, a = endSpec(job, sec.endL), b = endSpec(job, sec.endR);
     if (!a || !b) return;
-    var maxCh = job.family === 'picket' && !sec.scr ? 54 : 46;
+    var maxCh = sec.scr ? 46 : job.maxCh || (job.family === 'picket' ? 54 : 46);
     var span = sec.M + (a.cb + a.cc * g) + (b.cb + b.cc * g);
-    var n = Math.max(1, Math.ceil((span + 2) / (maxCh + 2)));
+    var n = Math.max(1, Math.ceil((span + 2) / (maxCh + 2)) + (sec.midAdj || 0));   // Mid ± adds or drops mid posts, as ENGINE!V does
     var L = Math.floor(((span - (n - 1) * 2) / n) * 16) / 16;
     sec.channels = []; for (var i = 0; i < n; i++) sec.channels.push(L);
     sec.mids = n - 1; sec.chText = n + '@ ' + fmtIn(L).replace('″', '');
@@ -7025,6 +7081,7 @@ renderSetups();
       flat: false, family: /"|wide|tight|picket/i.test(head.railType || '') ? 'picket' : 'glass', glass: {}, postLen: head.postLen || {}, cut: head.cut || {} };
     if (head.glassDed) job.glassDed = head.glassDed;
     job.flat = /flat|3x1/i.test(head.railType || ''); job.double = /double/i.test(head.railType || ''); job.distDown = head.distDown || 0;
+    job.stackIn = head.stack || []; applyRailType(job, lookup(RAILTYPES, head.railType || 'Glass'));
     setPickets(job);
     rails.forEach(function (r) {
       var dot = r[0].lastIndexOf('.');
@@ -7052,6 +7109,7 @@ renderSetups();
     }
     var cut = job.cut[sec.tag] || {};
     var eL = end(sec.endL, cut.l, sec.floatL), eR = end(sec.endR, cut.r, sec.floatR);
+    if (/^SF/i.test(sec.ovrL || '')) eL.bf = 'sf'; if (/^SF/i.test(sec.ovrR || '')) eR.bf = 'sf';   // INPUT Ovr L / Ovr R
     var ch = sec.channels.map(function (v) { return Math.max(0, v); });
     var nMid = Math.max(0, ch.length - 1), midW = 2;
     var used = ch.reduce(function (a, b) { return a + b; }, 0) + nMid * midW;
@@ -7072,6 +7130,7 @@ renderSetups();
 
     function postLen(e, kind) {
       if (sec.postH) return sec.postH;   // a privacy screen section carries its own (taller) post
+      if (kind !== 'mid' && e === eL && sec.postLn) return sec.postLn; if (kind !== 'mid' && e === eR && sec.postRn) return sec.postRn;   // this end's own post length from the ENGINE tab
       var pl = job.postLen, base = job.postHeight;
       var key = kind === 'mid' ? 'mids' : e.float ? 'fl ends' : e.cat === 'corner' ? 'corners' : e.cat === 'joint' ? 'joints' : 'ends';
       var v = pl[key];
@@ -7079,7 +7138,8 @@ renderSetups();
       return v === undefined ? base : v;
     }
     var block = sec.blockH || job.blockHeight, depth = sec.post32 ? 3 : 2;   // a 3x2 screen post: 2 along the rail (the channel lengths count it as 2), 3 across
-    var railW = job.flat ? 3 : job.family === 'picket' ? 2.5 : 2.378, railH = job.flat ? 1 : 2;   // 2 1/2 in glass top rail GF10-892: 60.4 x 50.8 mm
+    var topP = job.topPicket === undefined ? job.family === 'picket' : job.topPicket;
+    var railW = job.flat ? 3 : topP ? 2.5 : 2.378, railH = job.flat ? 1 : 2;   // 2 1/2 in glass top rail GF10-892: 60.4 x 50.8 mm
     function add(kind, x0, x1, w, z0, z1, label, size) {
       parts.push({ kind: kind, x0: x0, x1: x1, w: w, z0: z0, z1: z1, tag: sec.tag, label: label, size: size });
     }
@@ -7138,14 +7198,27 @@ renderSetups();
       var L = ch[i];
       if (L > 0) {
         add('channel', x, x + L, 1.25, -block - 0.75, -block + 0.5, 'Bottom channel', L);
+        // secondary channels: the rail type's own 2nd channel (Double, Relief) and any Additional ones, each at its height below the top rail
+        var stk = sec.scr ? [] : (job.stack || []).filter(function (q) { return q.at > 0.5 && q.at < block - 0.5; }), simpleDouble = stk.length === 1 && job.double && !stk[0].terminal && stk[0].slot === 'built in 2nd';
+        var stopAt = 0; stk.forEach(function (q) { if (q.terminal) stopAt = Math.max(stopAt, q.at); });   // a terminal channel (Relief, 2x1 Tube) closes the infill: nothing above it
+        if (!simpleDouble) stk.forEach(function (q) { var tube = /2x1/i.test(q.name), hh = tube ? 1 : 0.5;
+          add('channel', x, x + L, tube ? 2 : 1.25, -q.at - hh, -q.at + (tube ? 0 : 0.5), (/relief/i.test(q.name) ? 'Relief channel' : /double/i.test(q.name) ? 'Double (mid) channel' : tube ? '2x1 tube' : q.name + ' channel') + ' (' + q.name + '), ' + fmtIn(q.at) + ' down', L);
+          parts[parts.length - 1].sec2 = q.slot; });
         if (job.family === 'picket' && !sec.scr) {
           // the cut sheet counts floor(channel / spacing) pickets per channel; they sit at that spacing, centred
-          var s = job.picket, oc = job.picketOC, k = Math.floor(L / oc), plen = block + 0.8125;
+          var s = job.picket, oc = job.picketOC, k = Math.floor(L / oc), plen = stopAt ? block - stopAt : block + 0.8125;
           var first = x + (L - (k - 1) * oc) / 2;
           for (var p = 0; p < k; p++) { var pc = first + p * oc; add('picket', pc - s / 2, pc + s / 2, job.picketT, -block, -block + plen, 'Picket ' + fmtIn(s), plen); }
         } else {
           var gw = go ? go.w : L - job.glassDed, gh = go ? go.h : block + 0.1875;
           if (gw > L) gw = L - 0.5;
+          var cuts = stk.filter(function (q) { return q.family === 'glass' || q.terminal; });
+          if (!sec.scr && !simpleDouble && cuts.length && gw > 0.5) {
+            // one pane between each pair of channels, from the bottom channel up; no pane above a terminal channel
+            var lv = cuts.map(function (q) { return q.at; }).sort(function (a2, b2) { return b2 - a2; }), zb = -block;
+            lv.forEach(function (at, li2) { var hP = (-at - 0.3) - zb; if (go && lv.length === 1 && stopAt && go.h > 1 && go.h < hP + 2) hP = go.h;   /* a relief rail's one pane: the glass order's own height */ if (hP > 1) add('glass', x + (L - gw) / 2, x + (L + gw) / 2, 0.25, zb, zb + hP, (li2 || (lv.length === 1 && stopAt) ? 'Glass' : 'Bottom glass') + ' ' + fmtIn(gw) + ' × ' + fmtIn(hP), gw); zb = -at + 0.3; });
+            if (!stopAt || stopAt < lv[lv.length - 1] - 0.01) { var hT = -zb - 0.1; if (hT > 1) add('glass', x + (L - gw) / 2, x + (L + gw) / 2, 0.25, zb, zb + hT, 'Top glass ' + fmtIn(gw) + ' × ' + fmtIn(hT), gw); }
+          } else
           if ((job.double || sec.scr) && gw > 0.5) {
             var D = sec.scr && sec.down > 0 ? sec.down : job.distDown > 0 ? job.distDown : block / 2, gb = (job.glassBottom || {})[sec.tag];
             add('channel', x, x + L, 1.25, -D - 0.5, -D + 0.5, 'Double (mid) channel, ' + fmtIn(D) + ' down', L);
@@ -7314,7 +7387,7 @@ renderSetups();
     return list;
   }
 
-  root.RV3D = { computeRow: computeRow, endSpec: endSpec, makeJob: makeJob, parseCutSheet: parseCutSheet, buildSection: buildSection, layoutUnit: layoutUnit, units: units, fmtIn: fmtIn, frac: frac };
+  root.RV3D = { railTypes: RAILTYPES, channelList: CHANNELS, computeRow: computeRow, endSpec: endSpec, makeJob: makeJob, parseCutSheet: parseCutSheet, buildSection: buildSection, layoutUnit: layoutUnit, units: units, fmtIn: fmtIn, frac: frac };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // ---------- Rail Measure adapter: one unit as it is typed in the app -> the engine's job ----------
@@ -7486,7 +7559,7 @@ function v3dProfile(q, job){
       glassCap: [[-1.25, -0.06], [1.25, -0.06]].concat(arch(1.25, 1.84, 2.06)), picketCap: [[-1.31, -0.06], [1.31, -0.06]].concat(arch(1.31, 1.84, 2.06))   // solid, a hair bigger than the rail it closes
     };
   }
-  var pk = job.family === 'picket';
+  var pk = job.topPicket === undefined ? job.family === 'picket' : job.topPicket;
   if (q.kind === 'toprail' && !job.flat) return V3D_PROFILES[pk ? 'picketTop' : 'glassTop'];
   if (q.kind === 'cap' && !job.flat) return V3D_PROFILES[pk ? 'picketCap' : 'glassCap'];
   if (q.kind === 'channel' && q.label === 'Bottom channel') return V3D_PROFILES[pk ? 'picketCh' : 'glassCh'];
