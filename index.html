@@ -485,6 +485,7 @@ body.hasfloors .wrap{padding-bottom:170px}
 .fpick .chip{min-height:64px;font-size:21px}
 .fres{border-radius:14px;padding:10px 14px;background:var(--tint2);color:var(--deep);font-weight:900;font-size:17px;font-variant-numeric:tabular-nums}
 .fhead{color:var(--muted);font-weight:800;font-size:15px;padding:0 4px}
+.funit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--accent);color:#E9EFF6}.funit label{font-family:var(--hfont);font-weight:900;font-size:19px;letter-spacing:.04em;text-transform:uppercase}.funit input{font-size:19px;font-weight:800;min-height:48px;color:#0F1E2C;background:#fff}html[data-theme="dark"] .funit input,html.glass .funit input{color:#0F1E2C!important;background:#F4F7FA!important}.funit .funitn{font-weight:800;font-size:14px;color:#A0B5D2;white-space:nowrap}
 .secrow.fop{flex-wrap:wrap;row-gap:2px}.secrow.fop .fsum{flex-basis:100%;color:var(--muted);font-weight:800;font-size:14px}
 .fgate{font-style:normal;font-size:13px;font-weight:900;background:var(--accent);color:#fff;border-radius:8px;padding:1px 7px;margin-left:4px}
 .g2 > .fracbar{grid-column:1/-1}
@@ -915,6 +916,7 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
       <div id="fence" class="stack" hidden></div>
       <button type="button" class="btn big" id="fenceDone" hidden>Done</button>
       <button type="button" class="btn big" id="addOpening" style="background:var(--chip2)" hidden>+ New opening</button>
+      <button type="button" class="btn big" id="addFUnit" hidden>+ New unit</button>
       <button type="button" class="btn big pri" id="laserGo" hidden>Next: laser post heights ›</button>
       <button type="button" class="btn big" id="addUnit" style="background:var(--chip2)">+ New unit</button>
     </div>
@@ -2033,7 +2035,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.03-f37566';
+var APP_VERSION = '2026.12.04-2d4b50';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3388,7 +3390,7 @@ function addButtons(u){
 function renderRuns(){
   try { towerMatch(); } catch (e) {}
   parkFrac();
-  var fz = isFence(); el('units').hidden = fz; el('addUnit').hidden = fz; el('fence').hidden = !fz; el('addOpening').hidden = !fz; el('fenceDone').hidden = true; el('laserGo').hidden = true; el('unitsWord').textContent = fz ? 'Openings' : 'Units';
+  var fz = isFence(); el('units').hidden = fz; el('addUnit').hidden = fz; el('fence').hidden = !fz; el('addOpening').hidden = !fz; el('addFUnit').hidden = !fz || (typeof isPostsOnly === 'function' && isPostsOnly()); el('fenceDone').hidden = true; el('laserGo').hidden = true; el('unitsWord').textContent = fz ? 'Openings' : 'Units';
   if (fz) return renderFence();
   units.forEach(resplitUnit);
   el('units').innerHTML = (units.length > 1 ? foldBar() : '') + units.map(unitHtml).join('');
@@ -5453,7 +5455,19 @@ function fNum(v){ var s = String(v == null ? '' : v).trim(); if (!s) return null
 function blankOpening(prev){
   var o = { u: '', oo: '', ok: false, gate: false, lp: prev ? 'Open' : 'End', lh: '', rp: 'Mid', rh: '', stepon: false, st: '', sd: 'up', notes: '', _open: true, _dp: true };
   if (prev) o.u = nextOpeningNum(prev.u); else o.u = '1';
+  o.unit = prev ? fUnit(prev) : '';
   return o;
+}
+// ---------- units: openings are grouped under a unit (a house, a yard, a side) so sections stay separate ----------
+function fUnit(o){ return String(o && o.unit != null ? o.unit : '').trim(); }
+// the first opening of each unit: a new group starts where the unit name changes, or where "+ New unit" was tapped (_us)
+function fUnitStart(ops, i){ return i === 0 || !!ops[i]._us || fUnit(ops[i]) !== fUnit(ops[i - 1]); }
+function fUnitGroup(ops, i){ var a = i; while (a > 0 && !fUnitStart(ops, a)) a--; var b = a + 1; while (b < ops.length && !fUnitStart(ops, b)) b++; return [a, b]; }
+function fUnitCount(ops){ var n = 0; ops.forEach(function(o, i){ if (fUnitStart(ops, i)) n++; }); return n; }
+function nextFUnitName(ops){ var u = fUnit(ops[ops.length - 1]), m = u.match(/^(.*?)(\d+)$/); return m ? m[1] + (parseInt(m[2], 10) + 1) : ''; }
+function fUnitHeadHtml(ops, i){
+  var g = fUnitGroup(ops, i), n = g[1] - g[0];
+  return '<div class="funit" data-fuh="' + i + '"><label for="fu' + i + '">Unit</label><input id="fu' + i + '" type="text" autocomplete="off" data-funit="' + i + '" placeholder="unit # or name" value="' + esc(fUnit(ops[i])) + '"><span class="funitn">' + n + ' opening' + (n === 1 ? '' : 's') + '</span></div>';
 }
 // 17 → 18, 17-G → 18, A3 → A4; anything else is left for the crew
 function nextOpeningNum(u){ var s = String(u == null ? '' : u).trim().replace(/-G$/i, ''), m = s.match(/^(.*?)(\d+)$/); return m ? m[1] + (parseInt(m[2], 10) + 1) : ''; }
@@ -5478,13 +5492,13 @@ function fenceSplitRun(i){
   var ops = fenceOps(), o = ops[i], ri = runInfo(o); if (!ri) return;
   var u = String(o.u || '').trim(), m = u.match(/^(.*?)(\d+)$/), n = ri.n, out = [];
   for (var k = 0; k < n; k++){
-    out.push({ u: m ? m[1] + (parseInt(m[2], 10) + k) : (u ? u + '.' + (k + 1) : ''), oo: numVal(ri.oo), ok: true, gate: false, meas: o.meas || '',
+    out.push({ unit: fUnit(o), _us: k === 0 && !!o._us, u: m ? m[1] + (parseInt(m[2], 10) + k) : (u ? u + '.' + (k + 1) : ''), oo: numVal(ri.oo), ok: true, gate: false, meas: o.meas || '',
       // each post once: the opening's right post is the next one's left (Open), same as openings added one at a time.
       // Laser: only the reading already taken carries over; every other post is left to read at its own spot.
       lp: k === 0 ? o.lp : 'Open', lh: k === 0 ? (o.lh || '') : '', rp: k === n - 1 ? o.rp : 'Mid', rh: o.lh || '', lr: k === 0 ? (o.lr || '') : '', rr: '', ls: k === 0 && !!o.ls, lt: k === 0 ? (o.lt || '') : '',
       stepon: false, st: '', sd: 'up', notes: k === 0 ? String(o.notes || '').trim() : '', _open: false, _dp: false });
   }
-  if (m && n > 1) ops.slice(i + 1).forEach(function(x){ var xm = String(x.u || '').match(/^(.*?)(\d+)(-G)?$/); if (xm && xm[1] === m[1] && parseInt(xm[2], 10) > parseInt(m[2], 10)) x.u = xm[1] + (parseInt(xm[2], 10) + n - 1) + (xm[3] || ''); });
+  if (m && n > 1) ops.slice(i + 1, fUnitGroup(ops, i)[1]).forEach(function(x){ var xm = String(x.u || '').match(/^(.*?)(\d+)(-G)?$/); if (xm && xm[1] === m[1] && parseInt(xm[2], 10) > parseInt(m[2], 10)) x.u = xm[1] + (parseInt(xm[2], 10) + n - 1) + (xm[3] || ''); });
   Array.prototype.splice.apply(ops, [i, 1].concat(out));
   return out;
 }
@@ -5780,12 +5794,12 @@ function renderFence(){
   if (!fLaserOn() && fenceView === 'laser') fenceView = 'ops';
   var L = fLaserOn() ? fenceLaser() : [], dn = L.filter(function(p){ return p.h != null; }).length;
   var sw = '<div class="stepdir fview">' + [['ops', 'Openings'], ['layout', 'Layout']].concat(fLaserOn() ? [['laser', 'Laser readings · ' + dn + '/' + L.length]] : []).map(function(v){ var on = fenceView === v[0]; return '<button type="button" class="btn' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-fview="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
-  el('addOpening').hidden = fenceView !== 'ops';
+  el('addOpening').hidden = fenceView !== 'ops'; el('addFUnit').hidden = fenceView !== 'ops';
   el('fenceDone').hidden = true;   // Done lives in each card now
   updDoneLbl();
   var lg = el('laserGo'); lg.hidden = fenceView !== 'ops' || !ops.some(function(o){ return fNum(o.oo) > 0; });
   lg.textContent = fLaserOn() ? 'Laser readings · ' + dn + ' of ' + L.length + ' posts ›' : 'Next: laser post heights ›';
-  el('fence').innerHTML = sw + '<div class="fhead">' + esc(fenceTotals(ops)) + '</div>' + (fenceView === 'laser' ? laserListHtml() : fenceView === 'layout' ? fenceLayoutHtml() : ops.map(openingHtml).join(''));
+  el('fence').innerHTML = sw + '<div class="fhead">' + esc(fenceTotals(ops)) + '</div>' + (fenceView === 'laser' ? laserListHtml() : fenceView === 'layout' ? fenceLayoutHtml() : ops.map(function(o, i){ return (fUnitStart(ops, i) ? fUnitHeadHtml(ops, i) : '') + openingHtml(o, i); }).join(''));
   el('unitCount').textContent = ops.length;
 }
 function fenceTotals(ops){
@@ -5796,6 +5810,8 @@ function fenceTotals(ops){
 function fenceAt(t){ var c = t.closest('[data-fo]'); if (!c) return null; var i = +c.getAttribute('data-fo'); return { i: i, o: fenceOps()[i], card: c }; }
 function updFres(p){ var r = p.card.querySelector('[data-fres]'); if (r) r.textContent = fenceResTxt(p.o); var h = el('fence').querySelector('.fhead'); if (h) h.textContent = fenceTotals(fenceOps()); }
 el('fence').addEventListener('input', function(e){
+  var fu = e.target.getAttribute && e.target.getAttribute('data-funit');
+  if (fu != null){ var fo = fenceOps(), g = fUnitGroup(fo, +fu); fo[g[0]]._us = true; for (var q = g[0]; q < g[1]; q++) fo[q].unit = e.target.value; changed(); return; }
   var t = e.target, p = fenceAt(t), k = t.getAttribute('data-ff'); if (!p || !k || t.type === 'checkbox') return;
   p.o[k] = t.value;
   if (t.hasAttribute('data-frac')) showHint(t);
@@ -5850,6 +5866,7 @@ el('fence').addEventListener('click', function(e){
   }
   if (a === 'del'){
     if (b.getAttribute('data-sure') !== '1'){ b.setAttribute('data-sure', '1'); b.textContent = 'Sure?'; setTimeout(function(){ if (b.isConnected){ b.removeAttribute('data-sure'); b.textContent = 'Delete'; } }, 3000); return; }
+    if (ops[p.i]._us && ops[p.i + 1] && !fUnitStart(ops, p.i + 1)) ops[p.i + 1]._us = true;   // the unit keeps its header when its first opening goes
     ops.splice(p.i, 1); renderFence(); changed(); return;
   }
 });
@@ -5876,6 +5893,12 @@ el('fenceDone').onclick = function(){
   if (wait >= 0){ var cf = el('fence').querySelector('[data-fo="' + wait + '"] [data-fconf] .confbox'); if (cf) cf.scrollIntoView({ block: 'center' }); }
   else window.scrollTo(0, 0);
 };
+// + New unit: a new section. Openings start again at 1 and the first post is its own (not shared with the unit before).
+el('addFUnit').onclick = function(){
+  var ops = fenceOps(); ops.forEach(function(x){ if (x.ok) x._open = false; });
+  var o = blankOpening(null); o.unit = nextFUnitName(ops); o._us = true; ops.push(o); renderFence(); changed();
+  var f = el('fu' + (ops.length - 1)); if (f){ f.scrollIntoView({ block: 'center' }); f.focus(); f.select(); }
+};
 el('addOpening').onclick = function(){
   if (isPostsOnly()) return addPost();
   var ops = fenceOps(); ops.forEach(function(x){ if (x.ok) x._open = false; });
@@ -5889,11 +5912,13 @@ function fenceSheets(errs){
   if (!FENCE_PUNCH[String(header.fB9 || '')]) errs.push('Pick the picket size (Job Info)');
   if (isMech() && mechRails() === 3 && isNaN(fStd('fMid'))) errs.push('Check the post top to middle block (Job Info)');
   Object.keys(FENCE_STD).forEach(function(k){ if (isNaN(fStd(k))) errs.push('Check the ' + ({ fH4: 'post height', fH5: 'post size', fH6: 'gate deduction', fH9: 'post top to rail / channel top', fH10: 'post top to bottom ch', fH11: 'channel height' })[k] + ' (Job Info)'); });
-  var ops = fenceOps().filter(function(o){ return String(o.oo || '').trim() !== '' || String(o.notes || '').trim() !== ''; }), seen = {};
+  var allOps = fenceOps(), multi = fUnitCount(allOps) > 1, unames = {};
+  allOps.forEach(function(o, k){ if (!fUnitStart(allOps, k)) return; var nm = fUnit(o); if (multi && !nm) errs.push('Unit ' + (Object.keys(unames).length + 1) + ' on the list needs a number or name'); else if (nm && unames[nm.toLowerCase()]) errs.push('Unit ' + nm + ' is on the list twice'); unames[nm.toLowerCase() || '#' + k] = true; });
+  var ops = allOps.filter(function(o){ return String(o.oo || '').trim() !== '' || String(o.notes || '').trim() !== ''; }), seen = {};
   ops.forEach(function(o, k){
-    var u = String(o.u || '').trim(), who = 'Opening ' + (u || '#' + (k + 1));
+    var u = String(o.u || '').trim(), un = fUnit(o), who = (un ? 'Unit ' + un + ', opening ' : 'Opening ') + (u || '#' + (k + 1));
     if (!u) errs.push('Opening ' + (k + 1) + ' on the list needs a number');
-    else if (seen[u.toLowerCase()]) errs.push('Opening ' + u + ' is entered twice'); seen[u.toLowerCase()] = true;
+    else if (seen[(un + '|' + u).toLowerCase()]) errs.push(who + ' is entered twice'); seen[(un + '|' + u).toLowerCase()] = true;
     if (!(fNum(o.oo) > 0)) errs.push(who + ': enter the O-O');
     else if (!o.ok) errs.push('Confirm ' + who);
     if (FENCE_POSTS.indexOf(o.lp) < 0 || FENCE_POSTS.indexOf(o.rp) < 0) errs.push(who + ': pick both posts');
@@ -5902,7 +5927,7 @@ function fenceSheets(errs){
     if (o.stepon && !isRun(o) && !(fNum(o.st) > 0)) errs.push(who + ': enter the step height (or untick the step)');
     if (isRun(o)){ var ri = runInfo(o), rn = String(o.rn || '').trim(); if (rn && !(fNum(rn) >= 1)) errs.push(who + ': Openings should be a number (or blank)'); if (String(o.rmax || '').trim() && !(fNum(o.rmax) > 0)) errs.push(who + ': check the max post spacing'); if (ri && !(ri.ch > 0)) errs.push(who + ': the run is too short for that many openings'); }
   });
-  ops.forEach(function(o, k){ var nx = ops[k + 1]; if (nx && CORNER_POSTS.indexOf(o.rp) >= 0 && CORNER_POSTS.indexOf(nx.lp) >= 0) errs.push('Openings ' + (o.u || k + 1) + ' and ' + (nx.u || k + 2) + ' both have a ' + o.rp + ' post where they meet. Set opening ' + (nx.u || k + 2) + '’s left post to Open (it shares the same post)'); });
+  ops.forEach(function(o, k){ var nx = ops[k + 1]; if (nx && fUnit(nx) === fUnit(o) && !nx._us && CORNER_POSTS.indexOf(o.rp) >= 0 && CORNER_POSTS.indexOf(nx.lp) >= 0) errs.push('Openings ' + (o.u || k + 1) + ' and ' + (nx.u || k + 2) + ' both have a ' + o.rp + ' post where they meet. Set opening ' + (nx.u || k + 2) + '’s left post to Open (it shares the same post)'); });
   if (!ops.length){ errs.push('Add at least one opening'); return []; }
   var nrows = ops.reduce(function(t, o){ var ri = isRun(o) ? runInfo(o) : null; return t + (ri ? ri.n : 1); }, 0);
   if (nrows > FENCE_MAX) errs.push('The fence sheet holds ' + FENCE_MAX + ' openings; this job has ' + nrows);
@@ -5925,7 +5950,8 @@ function buildFenceBlob(ops){
       var out = [];
       ops.forEach(function(o, i){
         var u = String(o.u || '').trim(), st = o.stepon && !isRun(o) ? fNum(o.st) : null;
-        var v = { A: /^\d+$/.test(u) ? +u : u, B: num(o.oo), C: o.gate ? 'Yes' : '', D: o.lp, E: o.lp === 'Open' ? '' : num(postHt(o, all.indexOf(o), 'l', LM)), F: o.rp, G: o.rp === 'Open' ? '' : num(postHt(o, all.indexOf(o), 'r', LM)),
+        var un = fUnit(o); if (un) u = un + '-' + u;
+        var v = { R: un, A: /^\d+$/.test(u) ? +u : u, B: num(o.oo), C: o.gate ? 'Yes' : '', D: o.lp, E: o.lp === 'Open' ? '' : num(postHt(o, all.indexOf(o), 'l', LM)), F: o.rp, G: o.rp === 'Open' ? '' : num(postHt(o, all.indexOf(o), 'r', LM)),
           H: st > 0 ? r6(o.sd === 'down' ? -st : st) : '', I: String(o.notes || '').trim(), J: st > 0 && o.sk === 'bottom' ? 'Bottom only' : (st > 0 && o.sk === 'top' ? 'Top only' : ''), P: o.meas ? r6(opDed(o)) : '' };
         // laser readings kept beside the openings (K, L) with setup breaks (M), so the job reopens ready to carry on; the sheet's maths never reads them
         if (LM){ v.K = o.lp === 'Open' ? '' : num(o.lr); v.L = o.rp === 'Open' ? '' : num(o.rr); v.M = o.ls && i > 0 ? 'New setup' : ''; v.N = o.ls && i > 0 ? num(o.lt) : ''; }
@@ -5944,9 +5970,10 @@ function buildFenceBlob(ops){
       });
       for (var i = 0; i < FENCE_MAX; i++){
         var row = FENCE_FIRST + i, v = out[i] || {};
-        ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'P', 'Q'].forEach(function(c){ xml = writeCell(xml, c + row, v[c] == null ? '' : v[c]); });
+        ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'P', 'Q', 'R'].forEach(function(c){ xml = writeCell(xml, c + row, v[c] == null ? '' : v[c]); });
       }
       xml = writeCell(xml, 'Q19', out.some(function(v){ return v.Q; }) ? 'Long run' : '');
+      xml = writeCell(xml, 'R19', out.some(function(v){ return v.R; }) ? 'Unit' : '');
       [['K19', 'Laser reading L'], ['L19', 'Laser reading R'], ['M19', 'Laser setup'], ['N19', 'Laser tie-in']].forEach(function(x){ xml = writeCell(xml, x[0], LM ? x[1] : ''); });
       z.file(path, xml, { createFolders: false });
       if (/<calcPr\b[^>]*fullCalcOnLoad=/.test(wb)) wb = wb.replace(/fullCalcOnLoad="[^"]*"/, 'fullCalcOnLoad="1"');
@@ -5972,13 +5999,14 @@ function fenceFromSheet(xml){
   var L6 = readCell(xml, 'L6'); h.fMid = h.fStyle === 'Mech' && typeof L6 === 'number' && Math.abs(L6 - parseLen(MECH_STD.fMid)) > 1e-6 ? numVal(L6) : '';
   for (var r = FENCE_FIRST; r < FENCE_FIRST + FENCE_MAX; r++){
     var A = rv('A' + r), B = rv('B' + r); if (A === '' && B === '') continue;
+    var RU = String(rv('R' + r)); if (RU && String(A).indexOf(RU + '-') === 0) A = String(A).slice(RU.length + 1);
     // a long run saved as its equal openings: fold them back into one run card
     var Q = String(readCell(xml, 'Q' + r) || ''), qm = Q.match(/^Long run ([\d.]+) \/ (auto|\d+) max ([\d.]+)$/);
     if (/^Long run /.test(Q) && !qm){ var lo = h.fops[h.fops.length - 1]; if (lo && lo.run){ lo.rp = rv('F' + r) || 'Open'; } continue; }
     var H = readCell(xml, 'H' + r), D = rv('D' + r) || 'Open', F = rv('F' + r) || 'Open';
     var P = readCell(xml, 'P' + r), isG = /^yes$/i.test(rv('C' + r)), om = '';
     if (typeof P === 'number') for (var mi = 0; mi < MEAS.length && !om; mi++) if (Math.abs((isG ? gateDed(h.fPost, MEAS[mi]) : endsDed(MEAS[mi], pp)) - P) < 1e-6) om = MEAS[mi];
-    h.fops.push({ meas: om && om !== (isG ? h.fGateMeas : h.fMeas) ? om : '', u: A, oo: B, ok: B !== '', gate: isG, lp: D, lh: D === 'Open' ? '' : rv('E' + r), rp: F, rh: F === 'Open' ? '' : rv('G' + r),
+    h.fops.push({ unit: RU, meas: om && om !== (isG ? h.fGateMeas : h.fMeas) ? om : '', u: A, oo: B, ok: B !== '', gate: isG, lp: D, lh: D === 'Open' ? '' : rv('E' + r), rp: F, rh: F === 'Open' ? '' : rv('G' + r),
       sk: /bottom/i.test(rv('J' + r)) ? 'bottom' : (/top only/i.test(rv('J' + r)) ? 'top' : ''), lr: rv('K' + r), rr: rv('L' + r), ls: /new setup/i.test(rv('M' + r)), lt: rv('N' + r), stepon: typeof H === 'number' && H !== 0, st: typeof H === 'number' && H !== 0 ? numVal(Math.abs(H)) : '', sd: typeof H === 'number' && H < 0 ? 'down' : 'up', notes: rv('I' + r), _open: false, _dp: false });
     if (qm){ var ro = h.fops[h.fops.length - 1]; ro.run = true; ro.u = String(A).replace(/\.1$/, ''); ro.oo = numVal(+qm[1]); ro.rn = qm[2] === 'auto' ? '' : qm[2]; ro.rmax = +qm[3] === RUN_MAX ? '' : numVal(+qm[3]); ro.rp = rv('F' + r) || 'Open'; ro.rh = ''; ro.rr = ''; }
   }
@@ -6077,7 +6105,7 @@ function renderPosts(){
   });
   el('unitCount').textContent = L.length;
   el('fenceDone').hidden = true;
-  el('addOpening').textContent = '+ New post'; el('laserGo').hidden = true; el('unitsWord').textContent = 'Posts';
+  el('addOpening').textContent = '+ New post'; el('addFUnit').hidden = true; el('laserGo').hidden = true; el('unitsWord').textContent = 'Posts';
 }
 function updPostOuts(){
   var L = postList(), ties = postsLaser();
