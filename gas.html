@@ -2025,7 +2025,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.03-6b1dc8';
+var APP_VERSION = '2026.12.03-6f4932';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7112,10 +7112,14 @@ renderSetups();
     if (!a || !b) return;
     var maxCh = sec.scr ? 46 : job.maxCh || (job.family === 'picket' ? 54 : 46);
     var span = sec.M + (a.cb + a.cc * g) + (b.cb + b.cc * g);
+    // a float end: the end post hangs free, the first mounted post sits the float distance in. That end gets its own short channel (float - 2) and the rest is divided as usual
+    var fl = sec.floatLn > 2 && sec.floatLn < sec.M ? sec.floatLn : 0, fr = sec.floatRn > 2 && sec.floatRn < sec.M ? sec.floatRn : 0;
+    if (fl) span -= fl; if (fr) span -= fr;   // the float takes its own length out: a (float - 2) channel plus the 2 in post
     var n = Math.max(1, Math.ceil((span + 2) / (maxCh + 2)) + (sec.midAdj || 0));   // Mid ± adds or drops mid posts, as ENGINE!V does
-    var L = Math.floor(((span - (n - 1) * 2) / n) * 16) / 16;
-    sec.channels = []; for (var i = 0; i < n; i++) sec.channels.push(L);
-    sec.mids = n - 1; sec.chText = n + '@ ' + fmtIn(L).replace('″', '');
+    var L = Math.floor(((span - (n - 1) * 2) / n) * 16) / 16, fx = function (v) { return fmtIn(v).replace('″', ''); };
+    sec.channels = []; if (fl) sec.channels.push(fl - 2); for (var i = 0; i < n; i++) sec.channels.push(L); if (fr) sec.channels.push(fr - 2);
+    sec.floatL = !!fl || !!sec.nonSub; sec.floatR = !!fr || !!sec.nonSub;
+    sec.mids = sec.channels.length - 1; sec.chText = (fl ? '1@ ' + fx(fl - 2) + ', ' : '') + n + '@ ' + fx(L) + (fr ? ', 1@ ' + fx(fr - 2) : '');
     sec.topRail = sec.M + (job.flat ? a.tfb + a.tfc * g + b.tfb + b.tfc * g : a.tnb + a.tnc * g + b.tnb + b.tnc * g);
   }
   function makeJob(head, rails) {
@@ -7292,7 +7296,10 @@ renderSetups();
     if (job.mount === 'Top') parts.filter(function (q) { return q.kind === 'post'; }).forEach(function (q) {
       var c = (q.x0 + q.x1) / 2, ps = job.bracketHeight === 5 ? 5 : 4, E = 0.25;
       // end posts take the offset plate, with the plate running toward the railing; mids, corners and joints are centred
-      if (q.end === 'L') add('plate', q.x0 - E, q.x0 - E + ps, ps, q.z0 - 0.375, q.z0, 'Base plate ' + ps + ' × ' + ps + ', offset toward the rail', ps);
+      var pv = q.end === 'L' ? sec.plateL : q.end === 'R' ? sec.plateR : '', lab = 'Base plate ' + ps + ' × ' + ps;   // INPUT Plate L / Plate R: Centered, or Rev Offset (the plate runs away from the rail)
+      if (q.end && /^cent/i.test(pv || '')) add('plate', c - ps / 2, c + ps / 2, ps, q.z0 - 0.375, q.z0, lab + ', centred', ps);
+      else if (q.end && /^rev/i.test(pv || '')) { if (q.end === 'L') add('plate', q.x1 + E - ps, q.x1 + E, ps, q.z0 - 0.375, q.z0, lab + ', reverse offset', ps); else add('plate', q.x0 - E, q.x0 - E + ps, ps, q.z0 - 0.375, q.z0, lab + ', reverse offset', ps); }
+      else if (q.end === 'L') add('plate', q.x0 - E, q.x0 - E + ps, ps, q.z0 - 0.375, q.z0, 'Base plate ' + ps + ' × ' + ps + ', offset toward the rail', ps);
       else if (q.end === 'R') add('plate', q.x1 + E - ps, q.x1 + E, ps, q.z0 - 0.375, q.z0, 'Base plate ' + ps + ' × ' + ps + ', offset toward the rail', ps);
       else add('plate', c - ps / 2, c + ps / 2, ps, q.z0 - 0.375, q.z0, 'Base plate ' + ps + ' × ' + ps + ', centred', ps);
     });
@@ -7431,7 +7438,7 @@ renderSetups();
     return list;
   }
 
-  root.RV3D = { railTypes: RAILTYPES, channelList: CHANNELS, computeRow: computeRow, endSpec: endSpec, makeJob: makeJob, parseCutSheet: parseCutSheet, buildSection: buildSection, layoutUnit: layoutUnit, units: units, fmtIn: fmtIn, frac: frac };
+  root.RV3D = { railTypes: RAILTYPES, channelList: CHANNELS, mountStd: MOUNT_STD, setRailType: function (job, name) { job.railType = name; applyRailType(job, lookup(RAILTYPES, name)); }, computeRow: computeRow, endSpec: endSpec, makeJob: makeJob, parseCutSheet: parseCutSheet, buildSection: buildSection, layoutUnit: layoutUnit, units: units, fmtIn: fmtIn, frac: frac };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // ---------- Rail Measure adapter: one unit as it is typed in the app -> the engine's job ----------
