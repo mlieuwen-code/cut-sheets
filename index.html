@@ -2033,7 +2033,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.03-6f4932';
+var APP_VERSION = '2026.12.03-f37566';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7540,9 +7540,9 @@ function v3dOpen(u, game, sheet){   // sheet (the desktop viewer): { job, secs }
   if (game && game.sandbox) w.classList.add('v3sb');   // sandbox: everything round the model is squeezed so the model gets the room
   document.body.appendChild(w);
   var stage = el('v3dStage'), renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { stage.innerHTML = '<p style="padding:16px;color:#17212a">This tablet can’t start the 3D view.</p>'; el('v3dX').onclick = v3dClose; return; }
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!sheet }); } catch (e) { stage.innerHTML = '<p style="padding:16px;color:#17212a">This tablet can’t start the 3D view.</p>'; el('v3dX').onclick = v3dClose; return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); stage.appendChild(renderer.domElement);
-  var scene = new THREE.Scene(); scene.background = new THREE.Color(0xdfe5ea);
+  var scene = new THREE.Scene(); if (sheet) renderer.setClearColor(0x000000, 0); else scene.background = new THREE.Color(0xdfe5ea);   /* the desktop builder shows its own sky behind the model (CSS on #v3dStage) */
   var camera = new THREE.PerspectiveCamera(38, 1, 2, 40000), controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = true; controls.panSpeed = 1.4; controls.zoomSpeed = 1.2;
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.95));
