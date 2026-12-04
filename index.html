@@ -2035,7 +2035,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.04-52e433';
+var APP_VERSION = '2026.12.04-0da87c';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2683,17 +2683,41 @@ function chanInfo(W, run, rail){
 // sheet has one mid post per measured post. The channels are NOT equal, so each one is listed on the CUSTOM CHANNELS tab.
 function opsOn(u, run){ return !!(run && run._ops) && !run._sp && !isGateSec(u, run) && unitSetup(u).mount === 'Top'; }
 function opsRows(run){ if (!run.ops || !run.ops.length) run.ops = [{ v: '' }]; return run.ops; }
-function opsDed(run){ return run.opm === 'OO' ? 2 * geo.p : geo.p; }
-function opCh(run, o){ var raw = String(o.v == null ? '' : o.v).trim(); if (!raw) return null; var v = parseLen(raw); return (v === null || isNaN(v) || v - opsDed(run) <= 0) ? NaN : Math.round((v - opsDed(run)) * 1e6) / 1e6; }
-function opChTxt(run, o){ var c = opCh(run, o); return c === null ? '' : isNaN(c) ? 'check' : '= ' + fmtFrac(c) + ' channel'; }
-function opsCalc(u, run){
-  var ch = [], meas = [], bad = 0;
-  (run.ops || []).forEach(function(o){ var c = opCh(run, o); if (c === null) return; if (isNaN(c)) { bad++; return; } ch.push(c); meas.push(parseLen(String(o.v))); });
-  if (!ch.length) return { n: 0, bad: bad, ch: ch, meas: meas };
-  var st = unitSetup(u), W = ch.reduce(function(a, b){ return a + b; }, 0) + geo.p * (ch.length - 1), adj = pieceAdj(run, st.mount, st.standoff);
-  var nat = chanInfo(W, { mid: '' }, st.rail).n - 1;
-  return { n: ch.length, bad: bad, ch: ch, meas: meas, W: W, len: Math.round((W - adj.v) * 1e6) / 1e6, mid: (ch.length - 1) - nat };
+function opsMode(run){ return run.opm === 'OO' ? 'OO' : run.opm === 'TP' ? 'TP' : 'CC'; }
+var OPS_NAME = { CC: 'C-C', OO: 'O-O', TP: 'Tape' };
+// the two end deductions on their own (pieceAdj adds them): the channel run starts -a in from the tape's zero and stops b short of the far end
+function opsEnds(u, run){
+  var st = unitSetup(u), m = run.ns === 'Yes' ? 'Top' : st.mount, g = m === 'Top' ? 0 : (parseLen(String(st.standoff == null ? '' : st.standoff)) || 0);
+  var fl = parseLen(String(run.fl == null ? '' : run.fl)), fr = parseLen(String(run.fr == null ? '' : run.fr));
+  var a = fl > 0 ? -fl - 2 : chDed(run.l, m, g, run.al), b = fr > 0 ? -fr - 2 : chDed(run.r, m, g, run.ar);
+  return { a: a === null ? 0 : a, b: b === null ? 0 : b };
 }
+// rows[k] lines up with run.ops[k]: null = blank, NaN = needs checking, else that row's channel length
+// C-C / O-O: each number is one opening. Tape: one tape laid over the whole run, hooked like a normal measurement; each number is the
+// reading at the centre of a post, and the last number is the end of the run (the section's Measurement, as measured)
+function opsCalc(u, run){
+  var md = opsMode(run), ch = [], meas = [], rows = [], bad = 0, st = unitSetup(u), r6 = function(x){ return Math.round(x * 1e6) / 1e6; };
+  var vals = (run.ops || []).map(function(o){ var raw = String(o.v == null ? '' : o.v).trim(); if (!raw) return null; var v = parseLen(raw); return v === null || isNaN(v) || v <= 0 ? NaN : v; });
+  if (md === 'TP'){
+    var e = opsEnds(u, run), last = -1; vals.forEach(function(v, k){ if (v !== null) last = k; });
+    var prev = -e.a, first = true;   // inside face of the left end post, in tape inches
+    vals.forEach(function(v, k){
+      if (v === null){ rows.push(null); return; }
+      var c = isNaN(v) ? NaN : k === last ? r6(v + e.b - prev) : r6(v - geo.p / 2 - prev);
+      if (isNaN(c) || c <= 0){ rows.push(NaN); bad++; return; }
+      rows.push(c); ch.push(c); meas.push(v); prev = v + geo.p / 2; first = false;
+    });
+    if (!ch.length || bad) return { n: ch.length, bad: bad, ch: ch, meas: meas, rows: rows };
+    var Wt = r6(vals[last] + e.a + e.b);
+    return { n: ch.length, bad: 0, ch: ch, meas: meas, rows: rows, W: Wt, len: r6(vals[last]), mid: (ch.length - 1) - (chanInfo(Wt, { mid: '' }, st.rail).n - 1) };
+  }
+  var ded = md === 'OO' ? 2 * geo.p : geo.p;
+  vals.forEach(function(v){ if (v === null){ rows.push(null); return; } var c = isNaN(v) ? NaN : r6(v - ded); if (isNaN(c) || c <= 0){ rows.push(NaN); bad++; return; } rows.push(c); ch.push(c); meas.push(v); });
+  if (!ch.length) return { n: 0, bad: bad, ch: ch, meas: meas, rows: rows };
+  var W = ch.reduce(function(x, y){ return x + y; }, 0) + geo.p * (ch.length - 1), adj = pieceAdj(run, st.mount, st.standoff);
+  return { n: ch.length, bad: bad, ch: ch, meas: meas, rows: rows, W: W, len: r6(W - adj.v), mid: (ch.length - 1) - (chanInfo(W, { mid: '' }, st.rail).n - 1) };
+}
+function opChTxt(c){ return c == null ? '' : isNaN(c) ? 'check' : '= ' + fmtFrac(c) + ' channel'; }
 function opsSync(u, run){
   if (!opsOn(u, run)) return;
   var c = opsCalc(u, run), len = c.n && !c.bad ? numVal(c.len) : '', mid = c.n && !c.bad && c.mid ? String(c.mid) : '';
@@ -2702,23 +2726,27 @@ function opsSync(u, run){
 }
 function opsSyncUnit(u){ (u.secs || []).forEach(function(r){ opsSync(u, r); }); }
 function opsLine(c){
-  if (!c.n) return c.bad ? 'Check the opening. Use 44, 44.5 or 44 1/2.' : 'Measure each opening between posts, left to right. The app adds them up for the top rail.';
+  if (!c.n) return c.bad ? 'Check the opening. Use 44, 44.5 or 44 1/2.' : 'Enter the numbers left to right.';
   return c.n + ' channel' + (c.n === 1 ? '' : 's') + ' · ' + (c.n - 1) + ' mid post' + (c.n === 2 ? '' : 's') + ' · rail measurement for the sheet ' + fmtFrac(c.len) +
     (c.bad ? ' · check ' + c.bad + ' opening' + (c.bad === 1 ? '' : 's') : '') + (c.len > MAX_RAIL ? ' · over ' + MAX_RAIL + '": make it two sections that meet at a post (CJ → CJO)' : '');
 }
 function opsBox(u, j, id){
-  var run = u.secs[j], rows = opsRows(run), oo = run.opm === 'OO';
-  return '<div class="fld opsbox"><div class="lbl">Openings, left to right</div>' +
-    '<div class="chips" style="--n:2">' + [['CC', 'C-C · centre to centre'], ['OO', 'O-O · outside to outside']].map(function(o){ return '<button type="button" class="chip" data-act="opm" data-v="' + o[0] + '" aria-pressed="' + ((oo ? 'OO' : 'CC') === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+  var run = u.secs[j], rows = opsRows(run), md = opsMode(run), c = opsCalc(u, run);
+  var how = md === 'TP' ? 'One tape over the whole run, hooked at the left end like a normal measurement. Enter the tape reading at the centre of each post, then the end of the run last.'
+    : md === 'OO' ? 'Each opening, outside of post to outside of post.' : 'Each opening, centre of post to centre of post.';
+  return '<div class="fld opsbox"><div class="lbl">' + (md === 'TP' ? 'Tape readings, left to right' : 'Openings, left to right') + '</div>' +
+    '<div class="chips" style="--n:3">' + [['CC', 'C-C'], ['OO', 'O-O'], ['TP', 'Tape · running']].map(function(o){ return '<button type="button" class="chip" data-act="opm" data-v="' + o[0] + '" aria-pressed="' + (md === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="hint">' + esc(how) + '</div>' +
     rows.map(function(o, k){
-      return '<div class="nprow oprow" data-fracslot><span class="opn">' + (k + 1) + '</span><input id="' + id + 'op' + k + '" type="text" inputmode="decimal" autocomplete="off" data-frac placeholder="' + (oo ? 'O-O' : 'C-C') + '" aria-label="Opening ' + (k + 1) + '" value="' + esc(o.v == null ? '' : o.v) + '" data-op="' + k + '">' +
-        '<span class="opch" data-opch="' + k + '">' + esc(opChTxt(run, o)) + '</span>' +
-        (rows.length > 1 ? '<button type="button" class="btn ghost npx" data-act="opdel" data-k="' + k + '" aria-label="Remove this opening">✕</button>' : '') + '</div>';
+      var ph = md === 'TP' ? (k === rows.length - 1 ? 'End of run' : 'Post ' + (k + 1)) : OPS_NAME[md];
+      return '<div class="nprow oprow" data-fracslot><span class="opn">' + (k + 1) + '</span><input id="' + id + 'op' + k + '" type="text" inputmode="decimal" autocomplete="off" data-frac placeholder="' + ph + '" aria-label="' + (md === 'TP' ? 'Tape reading ' : 'Opening ') + (k + 1) + '" value="' + esc(o.v == null ? '' : o.v) + '" data-op="' + k + '">' +
+        '<span class="opch" data-opch="' + k + '">' + esc(opChTxt(c.rows[k])) + '</span>' +
+        (rows.length > 1 ? '<button type="button" class="btn ghost npx" data-act="opdel" data-k="' + k + '" aria-label="Remove this line">✕</button>' : '') + '</div>';
     }).join('') +
-    '<button type="button" class="addsec npadd" data-act="opadd">+ Another opening</button>' +
-    '<div class="hint opsum" data-opsum>' + esc(opsLine(opsCalc(u, run))) + '</div></div>';
+    '<button type="button" class="addsec npadd" data-act="opadd">' + (md === 'TP' ? '+ Another reading' : '+ Another opening') + '</button>' +
+    '<div class="hint opsum" data-opsum>' + esc(opsLine(c)) + '</div></div>';
 }
-function opsNote(u){ return u.secs.map(function(r, j){ if (!opsOn(u, r)) return ''; var c = opsCalc(u, r); return c.n ? secLabel(u, j) + ': custom channels (measured ' + (r.opm === 'OO' ? 'O-O' : 'C-C') + '), left to right: ' + c.ch.map(function(x){ return fmtFrac(x); }).join(', ') + '. See the CUSTOM CHANNELS tab' : ''; }).filter(Boolean).join('\n'); }
+function opsNote(u){ return u.secs.map(function(r, j){ if (!opsOn(u, r)) return ''; var c = opsCalc(u, r); return c.n ? secLabel(u, j) + ': custom channels (measured ' + OPS_NAME[opsMode(r)] + '), left to right: ' + c.ch.map(function(x){ return fmtFrac(x); }).join(', ') + '. See the CUSTOM CHANNELS tab' : ''; }).filter(Boolean).join('\n'); }
 // the CUSTOM CHANNELS tab: one line per measured opening. list = [{ tag, mode, meas: [], ch: [] }]
 var CHAN_TAB = 'CUSTOM CHANNELS', CHAN_FIRST = 4;
 function chanSheetXml(list){
@@ -2726,8 +2754,8 @@ function chanSheetXml(list){
   var cell = function(ref, v){ return typeof v === 'number' ? '<c r="' + ref + '"><v>' + v + '</v></c>' : '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xe(v) + '</t></is></c>'; };
   var rows = ['<row r="1">' + cell('A1', 'CUSTOM CHANNELS') + '</row>',
     '<row r="2">' + cell('A2', 'These rails were measured opening by opening. Cut each channel to the length here, not the equal lengths on the cut sheet. Listed left to right.') + '</row>',
-    '<row r="3">' + ['Rail', 'Channel #', 'Measured as', 'Measured (in)', 'Channel (in)', 'Channel'].map(function(h, k){ return cell('ABCDEF'[k] + '3', h); }).join('') + '</row>'], r = CHAN_FIRST;
-  list.forEach(function(g){ g.ch.forEach(function(c, k){ rows.push('<row r="' + r + '">' + cell('A' + r, g.tag) + cell('B' + r, k + 1) + cell('C' + r, g.mode === 'OO' ? 'O-O' : 'C-C') + cell('D' + r, g.meas[k]) + cell('E' + r, c) + cell('F' + r, fmtFrac(c)) + '</row>'); r++; }); });
+    '<row r="3">' + ['Rail', 'Channel #', 'Measured as', 'Measured (in) · Tape = reading at the post / end', 'Channel (in)', 'Channel'].map(function(h, k){ return cell('ABCDEF'[k] + '3', h); }).join('') + '</row>'], r = CHAN_FIRST;
+  list.forEach(function(g){ g.ch.forEach(function(c, k){ rows.push('<row r="' + r + '">' + cell('A' + r, g.tag) + cell('B' + r, k + 1) + cell('C' + r, OPS_NAME[g.mode] || 'C-C') + cell('D' + r, g.meas[k]) + cell('E' + r, c) + cell('F' + r, fmtFrac(c)) + '</row>'); r++; }); });
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="6" width="15" customWidth="1"/></cols><sheetData>' + rows.join('') + '</sheetData></worksheet>';
 }
 function putChanSheet(z, list){
@@ -2748,7 +2776,7 @@ function readOps(runs, xml){
   var by = {};
   for (var r = CHAN_FIRST; r < CHAN_FIRST + 2000; r++){
     var tag = String(readCell(xml, 'A' + r)).trim(); if (!tag) break;
-    var g = by[tag] = by[tag] || { mode: /O-O/i.test(readCell(xml, 'C' + r)) ? 'OO' : 'CC', ops: [] }, v = parseFloat(readCell(xml, 'D' + r));
+    var g = by[tag] = by[tag] || { mode: /O-O/i.test(readCell(xml, 'C' + r)) ? 'OO' : /tape/i.test(readCell(xml, 'C' + r)) ? 'TP' : 'CC', ops: [] }, v = parseFloat(readCell(xml, 'D' + r));
     if (v > 0) g.ops.push({ v: numVal(Math.round(v * 1e6) / 1e6) });
   }
   runs.forEach(function(run){ var g = by[String(run.tag == null ? '' : run.tag).trim()]; if (g && g.ops.length){ run._ops = true; run.opm = g.mode; run.ops = g.ops; } });
@@ -3351,7 +3379,7 @@ function secHtml(u, i, run, j){
   if (run.lenOk && !run._open && String(run.len).trim() !== ''){
     var v = parseLen(run.len);
     return '<button type="button" class="secrow" data-s="' + j + '" data-act="open" aria-label="Edit section ' + esc(secLabel(u, j)) + '"><span class="ck" style="color:var(--onaccent)">' + CHECK + '</span>' +
-      '<span class="lab" data-lab>' + esc(secLabel(u, j)) + '</span><span class="ends">' + esc((run.l || '–') + ' → ' + (run.r || '–')) + (run._sp ? ' · split' : '') + (opsOn(u, run) ? ' · ' + opsCalc(u, run).n + ' openings' : '') + (run.scr === 'Yes' ? ' · screen' : '') + (run.ns === 'Yes' ? ' · floating' : '') + (stepSigned(run) ? ' · ' + stepTxt(stepSigned(run)) : hasStep(run) ? ' · step ' + (String(run.ph || '').trim() ? numVal(parseLen(String(run.ph))) + '/' : '') + (String(run.bh || '').trim() ? numVal(parseLen(String(run.bh))) : '') : '') + '</span>' +
+      '<span class="lab" data-lab>' + esc(secLabel(u, j)) + '</span><span class="ends">' + esc((run.l || '–') + ' → ' + (run.r || '–')) + (run._sp ? ' · split' : '') + (opsOn(u, run) ? ' · ' + opsCalc(u, run).n + ' channels' : '') + (run.scr === 'Yes' ? ' · screen' : '') + (run.ns === 'Yes' ? ' · floating' : '') + (stepSigned(run) ? ' · ' + stepTxt(stepSigned(run)) : hasStep(run) ? ' · step ' + (String(run.ph || '').trim() ? numVal(parseLen(String(run.ph))) + '/' : '') + (String(run.bh || '').trim() ? numVal(parseLen(String(run.bh))) : '') : '') + '</span>' +
       (stepDelta(u, j) ? '<span class="stepbadge ' + (stepDelta(u, j) > 0 ? 'up' : 'down') + '">' + esc(stepTxt(stepDelta(u, j))) + '</span>' : '') +
       (run._tm > 0 ? '<span class="stepbadge up" title="Added to match the tower">+' + run._tm + ' post</span>' : '') + (run._tmFlag ? '<span class="stepbadge down" title="Tower doesn’t match">tower?</span>' : '') +
       '<span class="len">' + esc(fmtFrac(v)) + '</span></button>';
@@ -4100,8 +4128,8 @@ el('units').addEventListener('input', function(e){
   var opk = t.getAttribute('data-op');
   if (opk != null && p.j >= 0){
     var orr = p.u.secs[p.j]; opsRows(orr)[+opk].v = t.value; opsSync(p.u, orr); showHint(t);
-    var och = p.sec && p.sec.querySelector('[data-opch="' + opk + '"]'); if (och) och.textContent = opChTxt(orr, orr.ops[+opk]);
-    var osm = p.sec && p.sec.querySelector('[data-opsum]'); if (osm) osm.textContent = opsLine(opsCalc(p.u, orr));
+    var occ = opsCalc(p.u, orr); if (p.sec) Array.prototype.forEach.call(p.sec.querySelectorAll('[data-opch]'), function(sp){ sp.textContent = opChTxt(occ.rows[+sp.getAttribute('data-opch')]); });
+    var osm = p.sec && p.sec.querySelector('[data-opsum]'); if (osm) osm.textContent = opsLine(occ);
     el('u' + p.i + '_sum').textContent = unitSum(p.u); updConf(p); updLayout(p.i); changed(); return;
   }
   var npk = t.getAttribute('data-npz');
@@ -4769,7 +4797,7 @@ function saveNow(){
       if (isGateSec(u, r)){ var gv = parseLen(String(r.len)); c.tag += ' Gate'; c.l = 'E'; c.r = 'E'; c.ns = 'Yes'; delete c._lv;
         if (gv === null || isNaN(gv) || gv <= GATE_CLEAR) errs.push(c.tag + ': enter the gate opening'); else c.len = String(Math.round((gv - GATE_CLEAR) * 1e6) / 1e6);
         if (r.gposts && r.gpm === 'Side'){ var gsv = parseLen(String(r.gso == null ? '' : r.gso)); if (gsv === null || isNaN(gsv)) errs.push(c.tag + ': enter the side mount gate post standoff'); } }
-      if (opsOn(u, r)){ var oc = opsCalc(u, r); if (!oc.n || oc.bad) errs.push(c.tag + ': check the openings'); else { if (oc.len > MAX_RAIL) errs.push(c.tag + ' is over ' + MAX_RAIL + '": make it two sections that meet at a post (CJ → CJO)'); c._chan = { tag: c.tag, mode: r.opm === 'OO' ? 'OO' : 'CC', meas: oc.meas, ch: oc.ch }; } }
+      if (opsOn(u, r)){ var oc = opsCalc(u, r); if (!oc.n || oc.bad) errs.push(c.tag + ': check the openings'); else { if (oc.len > MAX_RAIL) errs.push(c.tag + ' is over ' + MAX_RAIL + '": make it two sections that meet at a post (CJ → CJO)'); c._chan = { tag: c.tag, mode: opsMode(r), meas: oc.meas, ch: oc.ch }; } }
       rows.push(c); if (needsConf(r)) errs.push('Confirm ' + c.tag); } });
     var s = unitSetup(u), who = 'Unit ' + (un || '?');
     if (u.mountDiff && MOUNTS.indexOf(u.mount) < 0) errs.push(who + ': pick its mount');
