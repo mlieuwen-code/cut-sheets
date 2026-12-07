@@ -2029,7 +2029,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.07-da5c27';
+var APP_VERSION = '2026.12.07-9a9b8f';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -8965,10 +8965,18 @@ function offerDraft(){
 // ---------- Crew Board link: job names come from the Crew Job Board's jobsite list ----------
 var BOARD_API = 'https://script.google.com/macros/s/AKfycbydlE5l182hcs9PaOOMDPzRwoBIiyzwkDopbVJihlxNc3EHLLZeaEkeKofZ7PnaWnXH/exec';
 function boardCached(){ try { var c = JSON.parse(localStorage.getItem('ridgeway-board-jobs') || 'null'); return c && c.jobs ? c : null; } catch (e) { return null; } }
+// Since Dec 3 the Crew Board only answers with the crew code. The Crew Board app keeps it in localStorage "cjb-code" on this same
+// github.io address, so a tablet that has unlocked the Crew Board needs nothing more; otherwise the job picker asks for it once.
+// The code is never written into this (public) app.
+var boardLocked = false;
+function boardCode(){ try { return String(localStorage.getItem('cjb-code') || '').trim(); } catch (e) { return ''; } }
 function boardJobs(){
   var c = boardCached();
   if (navigator.onLine === false) return Promise.resolve(c);
-  return fetch(BOARD_API + '?action=board', { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+  return fetch(BOARD_API + '?action=board' + (boardCode() ? '&code=' + encodeURIComponent(boardCode()) : ''), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.error === 'code'){ boardLocked = true; return c; }   // locked: keep whatever list this tablet already had
+    if (!j || !j.state) return c;                                    // any other refusal: never swap a good list for an empty one
+    boardLocked = false;
     var jobs = ((j && j.state && j.state.jobs) || []).filter(function(x){ return x && x.name; }).map(function(x){ return { id: x.id, name: String(x.name).trim(), builder: x.builder || '', address: x.address || '', railType: x.railType || '', colour: x.colour || '', chan: x.chan || '', chanH: x.chanH || '' }; });
     jobs.sort(function(a, b){ return a.name.localeCompare(b.name); });
     var out = { at: Date.now(), jobs: jobs }; try { localStorage.setItem('ridgeway-board-jobs', JSON.stringify(out)); } catch (e) {}
@@ -8978,6 +8986,7 @@ function boardJobs(){
 function boardMatch(name){ var c = boardCached(), n = String(name || '').trim().toLowerCase(); if (!c || !n) return null; for (var i = 0; i < c.jobs.length; i++) if (c.jobs[i].name.toLowerCase() === n) return c.jobs[i]; return false; }
 function boardHint(){
   var m = boardMatch(header && header._name);
+  if (boardLocked) return '<span class="bh-off">Crew Board is locked on this tablet: tap “Pick job from the Crew Board” and enter the crew code.</span>';
   if (m === null) return '';
   if (m === false) return '<span class="bh-off">Not on the Crew Board. Check the spelling, or pick it from the list.</span>';
   return '<span class="bh-on">✓ Matches the Crew Board' + (m.builder ? ' · ' + esc(m.builder) : '') + '</span>';
@@ -8997,6 +9006,7 @@ function showBoardPicker(){
   wrap.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-labelledby="bpT" style="max-width:560px;max-height:85vh;overflow:hidden">' +
     '<p id="bpT" style="font-size:20px;font-weight:900">Pick the job</p>' +
     '<div class="fld"><input id="bpQ" type="search" placeholder="Search jobs, builders or addresses" aria-label="Search jobs" autocomplete="off"></div>' +
+    '<div id="bpLock" class="fld" hidden><label for="bpCode">The Crew Board is locked on this tablet. Enter the crew code once:</label><div style="display:flex;gap:8px"><input id="bpCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Crew code" style="flex:1"><button type="button" class="btn" id="bpUnlock">Unlock</button></div><div class="hint bad" id="bpCodeMsg" hidden>That code didn’t work. Check it and try again.</div></div>' +
     '<div id="bpL" class="stack" style="overflow-y:auto;max-height:52vh;gap:8px"><div class="hint">Loading jobs from the Crew Board…</div></div>' +
     '<div class="row"><button type="button" class="btn" id="bpX">Cancel</button></div></div>';
   document.body.appendChild(wrap);
@@ -9010,10 +9020,19 @@ function showBoardPicker(){
   el('bpQ').oninput = function(){ draw(); };
   el('bpL').onclick = function(e){ var b = e.target.closest('[data-k]'); if (!b) return; var j = all[+b.getAttribute('data-k')]; close(); setBoardJob(j); msg('Job set to ' + j.name + ' from the Crew Board' + (j._got.length ? ', with ' + j._got.join(' and ') : '') + '.', true); };
   var c = boardCached(); if (c){ all = c.jobs; draw(); }
-  boardJobs().then(function(r){
-    if (!r){ el('bpL').innerHTML = '<div class="hint bad">Couldn’t reach the Crew Board. Check your signal, or type the job name.</div>'; return; }
-    all = r.jobs; draw(navigator.onLine === false ? 'No signal: showing the list from ' + new Date(r.at).toLocaleDateString() + '.' : '');
-  });
+  var load = function(tried, prev){
+    boardJobs().then(function(r){
+      if (boardLocked && tried){ try { if (prev) localStorage.setItem('cjb-code', prev); else localStorage.removeItem('cjb-code'); } catch (e) {} }   // a wrong code isn't kept (the Crew Board app reads the same one)
+      if (!el('bpL')) return;
+      el('bpLock').hidden = !boardLocked; el('bpCodeMsg').hidden = !(boardLocked && tried);
+      if (!r || (boardLocked && !r.jobs.length)){ el('bpL').innerHTML = boardLocked ? '' : '<div class="hint bad">Couldn’t reach the Crew Board. Check your signal, or type the job name.</div>'; if (boardLocked) el('bpCode').focus(); return; }
+      all = r.jobs; draw(boardLocked ? 'Showing the list from ' + new Date(r.at).toLocaleDateString() + '. Unlock for today’s jobs.' : navigator.onLine === false ? 'No signal: showing the list from ' + new Date(r.at).toLocaleDateString() + '.' : '');
+      var bh = el('boardHint'); if (bh && header) bh.innerHTML = boardHint();
+    });
+  };
+  el('bpUnlock').onclick = function(){ var v = el('bpCode').value.trim(); if (!v) return; var prev = boardCode(); try { localStorage.setItem('cjb-code', v); } catch (e) {} load(true, prev); };
+  el('bpCode').onkeydown = function(e){ if (e.key === 'Enter') el('bpUnlock').click(); };
+  load(false);
   setTimeout(function(){ var f = el('bpQ'); if (f) f.focus(); }, 200);
 }
 document.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#boardPick')){ e.preventDefault(); showBoardPicker(); } });
