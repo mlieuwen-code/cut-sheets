@@ -443,6 +443,7 @@ body.hasfloors .wrap{padding-bottom:170px}
 .typerow{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:10px}
 .typehd{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:6px}
 .typehd .typen{margin-left:auto;font-size:14px;color:var(--muted)}
+.sechint{margin:2px 0 10px;font-size:15px;line-height:1.3;color:var(--muted)}
 .drawhint b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .toolbtn .chev{margin-left:auto;font-size:28px;color:var(--muted)}
 #calc{padding-bottom:60px}
@@ -2027,7 +2028,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.07-15958e';
+var APP_VERSION = '2026.12.07-04474b';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3386,6 +3387,7 @@ function secHtml(u, i, run, j){
       (run.lenOk ? '<button type="button" class="btn ghost" data-act="close">Done</button> ' : '') +
       (!run._sp && !run._ops && !isGateSec(u, run) && parseLen(String(run.len)) > 0 ? '<button type="button" class="btn" data-act="split">Split</button> ' : '') +
       (j === 2 && u.secs[0] && u.secs.length <= 3 ? '<button type="button" class="btn" data-act="same1">Same as .1, flipped</button> ' : '')   /* U decks only: gone once a 4th section is added */ + '<button type="button" class="btn danger" data-act="del">Delete</button></span></div>' +
+    (run._hint ? '<div class="sechint">' + esc(run._hint) + '</div>' : '') +
     (isGateSec(u, run) ? '' : '<div class="g2 endpair"><div class="fld"><label for="' + id + 'l">Left end' + carried + '</label><select id="' + id + 'l" data-key="l">' + optList(lists.ends, run.l, endLabelU) + '</select>' + quickEnds('Left', run.l, run.ns === 'Yes' ? 'Top' : unitSetup(u).mount) + '</div>' +
       '<div class="fld"><label for="' + id + 'r">Right end</label><select id="' + id + 'r" data-key="r">' + optList(lists.ends, run.r, endLabelU) + '</select>' + quickEnds('Right', run.r, run.ns === 'Yes' ? 'Top' : unitSetup(u).mount) + '</div></div>') +
     // angled corner posts (FA, IA, 6EPA…): ask for the angle right here instead of under More options
@@ -6857,38 +6859,46 @@ var SETUPS = [
         { u: '212', hint: 'SW corner deck: south side, then west side.', secs: [['E', 'F'], ['F', 'E']] }
       ] }
     ] },
-  // Whitetail Eastleigh Apartments (20650 Eastleigh Crescent, Langley), 2nd level, sheet A3.10 of the 2026-01-05 Re-IFC set.
-  // Every run Matt marked on the plan (blue and red polylines): all outside (fascia) mount. Units run 207 → 231 clockwise
-  // around the building, then the courtyard wall. The short dark-red lines between neighbouring decks are privacy screens.
-  { id: 'whitetail-l2', ver: 1, label: 'Whitetail Eastleigh · 2nd Floor', name: 'Whitetail Eastleigh', kind: 'apt', mount: 'Fascia', rail: '',
+  // Elijah (Whitetail Eastleigh Apartments, 20650 Eastleigh Crescent, Langley), 2nd level, sheet A3.10 of the 2026-01-05 Re-IFC set.
+  // Set up the way Matt's own "Elijah West 2" sheet (saved 2026-11-30) was measured: one continuous run per side under one
+  // unit number, Fascia glass, with the Job Info from that sheet. Between decks the railing jogs in (F–IC), runs along the
+  // wall line (ICO–IC) and jogs back out (ICO–F). West is copied section for section from that sheet; North, East and South
+  // follow the same pattern over the decks marked on the drawing. One tab per side; saves as "Elijah North 2.xlsx" etc.
+  { id: 'elijah-l2', ver: 1, label: 'Elijah · 2nd level', name: 'Elijah', kind: '', mount: 'Fascia', rail: 'Glass',
+    info: { B6: 'Silver', B9: '5', B10: '2x2 - .095', B11: '1.5', B12: '51.5', B13: '38.3125', B17: 'Concrete' },
     floors: [
-      { floor: '2', sheet: 'A3.10', units: [
-        { u: '207', hint: 'Deck beside the courtyard: the side facing the courtyard (starts at the courtyard wall corner), the south front, then the short return to the wall. Check: the first end is the inside corner where the courtyard wall meets this deck.', secs: [['ICO', 'F'], ['F', 'F'], ['F', 'E']] },
-        { u: '208', hint: 'SW corner deck: short return, south side, west side, short return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'F'], ['F', 'E']] },
-        { u: '209', screen: true, hint: 'West deck shared with 210: short south return, then the front to the privacy screen.' + SETUP_SCR.replace('east side', 'north side'), secs: [['E', 'F'], ['F', 'CJ']] },
-        { u: '210', hint: 'West deck shared with 209: the front from the privacy screen, then the short north return.', secs: [['CJO', 'F'], ['F', 'E']] },
-        { u: '211', screen: true, hint: 'West deck shared with 212: short south return, then the front to the privacy screen.' + SETUP_SCR.replace('east side', 'north side'), secs: [['E', 'F'], ['F', 'CJ']] },
-        { u: '212', hint: 'West deck shared with 211: the front from the privacy screen, then the short north return.', secs: [['CJO', 'F'], ['F', 'E']] },
-        { u: '213', screen: true, hint: 'West deck: short south return, then the front up to the angled privacy screen beside 214.' + SETUP_SCR.replace('east side', 'north side') + ' The drawing shows it on an angle, about 110" plus a 20" piece.', secs: [['E', 'F'], ['F', 'CJ']] },
-        { u: '214', hint: 'Deck beside 213: the short angled piece (about 53" on the drawing), then the long run west to the wall. Check: pick the codes at the angle on site.', secs: [['CJO', ''], ['', 'E']] },
-        { u: '215', hint: 'NW corner deck: west side, north front, short east return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
-        { u: '216', screen: true, hint: 'North deck shared with 217 and 218: short west return, then the front to the privacy screen.' + SETUP_SCR, secs: [['E', 'F'], ['F', 'CJ']] },
-        { u: '217', screen: true, hint: 'North deck shared with 216 and 218: the front, from privacy screen to privacy screen.' + SETUP_SCR, secs: [['CJO', 'CJ']] },
-        { u: '218', hint: 'North deck shared with 216 and 217: the front from the privacy screen, then the short east return.', secs: [['CJO', 'F'], ['F', 'E']] },
-        { u: '219', hint: 'North deck: short west return, front, short east return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
-        { u: '220', hint: 'North deck: the front from the wall, then the short east return.', secs: [['E', 'F'], ['F', 'E']] },
-        { u: '221', hint: 'North deck: short west return, front, short east return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
-        { u: '222', screen: true, hint: 'North deck shared with 223: short west return, then the front to the privacy screen.' + SETUP_SCR, secs: [['E', 'F'], ['F', 'CJ']] },
-        { u: '223', hint: 'North deck shared with 222: the front from the privacy screen, then the short east return.', secs: [['CJO', 'F'], ['F', 'E']] },
-        { u: '224', hint: 'NE corner deck: short west return, north front, east side, short south return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'F'], ['F', 'E']] },
-        { u: '225', hint: 'East deck: short north return, front, short south return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
-        { u: '226', screen: true, hint: 'East deck shared with 227: short north return, then the front to the privacy screen.' + SETUP_SCR.replace('east side', 'south side'), secs: [['E', 'F'], ['F', 'CJ']] },
-        { u: '227', hint: 'East deck shared with 226: the front from the privacy screen, then the short south return.', secs: [['CJO', 'F'], ['F', 'E']] },
-        { u: '228', screen: true, hint: 'East deck shared with 229: short north return, then the front to the privacy screen.' + SETUP_SCR.replace('east side', 'south side'), secs: [['E', 'F'], ['F', 'CJ']] },
-        { u: '229', hint: 'East deck shared with 228: the front from the privacy screen, then the short south return.', secs: [['CJO', 'F'], ['F', 'E']] },
-        { u: '230', hint: 'SE corner deck: short north return, east side, south side, short return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'F'], ['F', 'E']] },
-        { u: '231', hint: 'Deck beside the courtyard: short return from the wall, the south front, then the side facing the courtyard up to the courtyard wall corner. Check: the last end is the inside corner where this deck meets the courtyard wall.', secs: [['E', 'F'], ['F', 'F'], ['F', 'IC']] },
-        { u: 'Courtyard', hint: 'Courtyard retaining wall: the long run across the south end of the courtyard, between the 231 deck and the 207 deck (about 751" on the drawing). Set up as outside mount with an inside corner at each end. Check the mount and both corner codes on site.', secs: [['ICO', 'IC']] }
+      { floor: 'North 2', sheet: 'A3.10', units: [
+        { u: '215', hint: 'North side, west to east, as one continuous run like Elijah West 2. Between decks it is set up to jog in, run along the wall line and jog back out: delete or change those if a side is built differently. A measurement over 255" splits itself into matching pieces (CJ → CJO) when you tap Confirm.', secs: [
+          ['E', 'F', '215 deck: west side, from the wall'], ['F', 'F', '215 deck: north front'], ['F', 'IC', 'Jog in at the east end of the 215 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 216 deck'], ['ICO', 'F', 'Jog out to the 216 deck'], ['F', 'F', 'Front of the 216 / 217 / 218 deck'], ['F', 'IC', 'Jog in at the east end of the 218 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 219 deck'], ['ICO', 'F', 'Jog out to the 219 deck'], ['F', 'F', '219 deck: front'], ['F', 'IC', 'Jog in at the east end of the 219 deck'],
+          ['ICO', 'E', 'Along the wall line to the wall at the 220 deck. Check: the drawing shows a wall here'], ['E', 'F', '220 deck: front, from the wall'], ['F', 'IC', 'Jog in at the east end of the 220 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 221 deck'], ['ICO', 'F', 'Jog out to the 221 deck'], ['F', 'F', '221 deck: front'], ['F', 'IC', 'Jog in at the east end of the 221 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 222 deck'], ['ICO', 'F', 'Jog out to the 222 deck'], ['F', 'F', 'Front of the 222 / 223 deck'], ['F', 'IC', 'Jog in at the east end of the 223 deck. The run carries on in the East 2 tab']
+        ] }
+      ] },
+      { floor: 'East 2', sheet: 'A3.10', units: [
+        { u: '224', hint: 'NE corner and the east side, north to south, as one continuous run like Elijah West 2. Starts where the North 2 tab stops. Delete or change the jogs and wall-line runs if a side is built differently.', secs: [
+          ['ICO', 'IC', 'Along the wall line from the 223 deck to the 224 deck'], ['ICO', 'F', 'Jog out to the 224 deck'], ['F', 'F', '224 deck: north front'], ['F', 'F', '224 deck: east side'], ['F', 'IC', 'Jog in at the south end of the 224 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 225 deck'], ['ICO', 'F', 'Jog out to the 225 deck'], ['F', 'F', '225 deck: front'], ['F', 'IC', 'Jog in at the south end of the 225 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 226 deck'], ['ICO', 'F', 'Jog out to the 226 deck'], ['F', 'F', 'Front of the 226 / 227 deck'], ['F', 'IC', 'Jog in at the south end of the 227 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 228 deck'], ['ICO', 'F', 'Jog out to the 228 deck'], ['F', 'F', 'Front of the 228 / 229 deck'], ['F', 'IC', 'Jog in at the south end of the 229 deck. The run carries on in the South 2 tab']
+        ] }
+      ] },
+      { floor: 'South 2', sheet: 'A3.10', units: [
+        { u: '230', hint: 'SE corner, the south side and the courtyard retaining wall, east to west, as one continuous run like Elijah West 2. Starts where the East 2 tab stops and ends at the 207 deck. Delete or change the jogs and wall-line runs if a side is built differently.', secs: [
+          ['ICO', 'IC', 'Along the wall line from the 229 deck to the 230 deck'], ['ICO', 'F', 'Jog out to the 230 deck'], ['F', 'F', '230 deck: east side'], ['F', 'F', '230 deck: south side'], ['F', 'IC', 'Jog in at the west end of the 230 deck'],
+          ['ICO', 'IC', 'Along the south face to the 231 deck. Check: a long stretch the drawing does not mark, delete it if there is no railing here'], ['ICO', 'F', 'Jog out to the 231 deck'], ['F', 'F', '231 deck: south front'], ['F', 'IC', '231 deck: side facing the courtyard, up to the courtyard wall'],
+          ['ICO', 'IC', 'Courtyard retaining wall, between the 231 deck and the 207 deck'], ['ICO', 'F', '207 deck: side facing the courtyard'], ['F', 'F', '207 deck: south front'], ['F', 'E', '207 deck: short return to the wall']
+        ] }
+      ] },
+      { floor: 'West 2', sheet: 'A3.10', units: [
+        { u: '208', hint: 'Same 20 sections and end codes as the Elijah West 2 sheet saved on Nov 30, with the measurements blank. Saving this tab under the same name asks before it replaces that sheet.', secs: [
+          ['E', 'ECO', 'Short floating return at the start'], ['EC', 'CJ', 'South face, first piece'], ['CJO', 'F', 'South face, second piece, to the SW corner'], ['F', 'IC', '208 deck: west side'],
+          ['ICO', 'F', 'Jog out'], ['F', 'IC', 'Run north to the next jog'], ['ICO', 'F', 'Jog out to the 209 / 210 deck'], ['F', 'CJ', 'Front of the 209 / 210 deck, first piece'], ['CJO', 'F', 'Front of the 209 / 210 deck, second piece'], ['F', 'IC', 'Jog in at the north end of the 210 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 211 deck'], ['ICO', 'F', 'Jog out to the 211 deck'], ['F', 'CJ', 'Front of the 211 / 212 deck, first piece'], ['CJO', 'F', 'Front of the 211 / 212 deck, second piece'], ['F', 'IC', 'Jog in at the north end of the 212 deck'],
+          ['ICO', 'IC', 'Along the wall line to the 213 deck'], ['ICO', 'F', 'Jog out to the 213 deck'], ['F', 'IA', '213 deck: front, up to the angle'], ['IA', 'IA', 'Angled piece'], ['IA', 'E', 'Run west to the wall at 214']
+        ] }
       ] }
     ] }
 ];
@@ -6897,17 +6907,18 @@ function setupFloors(s){ return s.floors || [{ floor: s.floor || '', units: s.un
 function setupInfo(s){
   if (s.radius) return s.decks.length + ' radius deck' + (s.decks.length === 1 ? '' : 's') + ' · units filled in from the drawings';
   var fl = setupFloors(s), nu = 0, ns = 0; fl.forEach(function(f){ nu += f.units.length; f.units.forEach(function(u){ ns += u.secs.length; }); });
-  return (fl.length > 1 ? fl.length + ' floors · ' : '') + nu + ' units · ' + ns + ' sections · end codes, mount and rail type filled in from the drawings';
+  return (fl.length > 1 ? fl.length + (s.kind === 'apt' || s.kind === 'th' ? ' floors · ' : ' tabs · ') : '') + nu + (nu === 1 ? ' unit · ' : ' units · ') + ns + ' sections · end codes, mount and rail type filled in from the drawings';
 }
 // the job as the regular measure flow expects it: one tab per floor, each with its header and units, measurements blank
 function setupFloor(s, f){
   var h = { _name: s.name, _floor: fmtFloor(s.kind || '', f.floor || ''), _kind: s.kind || '', _setup: s.id, _sv: s.ver || 1, B7: s.mount || '' };
   h.B4 = joinJob(h); if (s.rail) h.B8 = s.rail; if (s.mainLabel) h._mainLabel = s.mainLabel;
+  if (s.info) Object.keys(s.info).forEach(function(c){ h[c] = s.info[c]; });   // Job Info already known for the job (colour, heights, substrate…)
   var ts = (s.types || []).concat(f.types || []);
   if (ts.length) h.types = ts.map(function(t){ return { id: t.id, label: t.label, mount: t.mount || '', rail: t.rail || '', so: '', post: '', block: '' }; });
   var us = f.units.map(function(x){
     var u = blankUnit(x.u);
-    u.secs = x.secs.map(function(c){ var r = blankRun(); r.l = c[0] || ''; r.r = c[1] || ''; return r; });
+    u.secs = x.secs.map(function(c){ var r = blankRun(); r.l = c[0] || ''; r.r = c[1] || ''; if (c[2]) r._hint = c[2]; return r; });
     if (x.t) u.type = x.t;
     if (x.mount && x.mount !== s.mount){ u.mountDiff = true; u.mount = x.mount; u.standoff = ''; }
     if (x.screen){ u.screen = true; u.screens = [{ l: 'R', r: 'W', size: '', so: '' }]; }
@@ -6971,7 +6982,7 @@ function openSetup(s){
   var go = function(){
     startNew(setupRestore(s)); setupFillFloors(s.id);
     var nf = setupFloors(s).length;
-    setTimeout(function(){ msg(s.label + ' is set up from the drawings' + (nf > 1 ? ', one tab per floor along the bottom' : '') + '. Fill in Job Info once, then measure. Units run in order around the building, each already set to its railing. Every end code can still be changed.', true); }, 700);
+    setTimeout(function(){ msg(s.label + ' is set up from the drawings' + (nf > 1 ? ', one tab per ' + (s.kind === 'apt' ? 'floor' : s.kind === 'th' ? 'building' : 'side') + ' along the bottom' : '') + '. Fill in Job Info once, then measure. Units run in order around the building, each already set to its railing. Every end code can still be changed.', true); }, 700);
   };
   if (d) return ask('Open ' + s.label + '? This replaces the unsaved draft on this tablet.', 'Open it', function(){ try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {} go(); }, 'Not now');
   go();
