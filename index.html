@@ -337,6 +337,7 @@ details.more .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px
 details.more .fld input,details.more .fld select{height:54px;font-size:18px}
 .addrow{display:flex;gap:10px;flex-wrap:wrap}.addrow .addsec{flex:1 1 220px;width:auto}.addsec .sameends{color:var(--muted);font-weight:700;margin-left:4px}
 textarea.notes{width:100%;min-height:96px;border-radius:16px;border:2px solid var(--line);background:var(--card);padding:12px 16px;font:inherit;font-size:18px;font-weight:600;color:var(--ink);resize:vertical}
+.nextup{outline:3px solid var(--accent);outline-offset:4px;border-radius:14px;animation:nextup 1.6s ease-in-out infinite}@keyframes nextup{0%,100%{outline-color:var(--accent)}50%{outline-color:transparent}}@media (prefers-reduced-motion:reduce){.nextup{animation:none}}.endmis{font-size:14px;font-weight:800;color:#B4540A}html[data-theme="dark"] .endmis{color:#F0A85C}
 .addsec{min-height:60px;border-radius:18px;border:2px dashed var(--dash);background:transparent;font-size:18px;font-weight:800;width:100%}
 
 /* fractions, docked under the box being typed in */
@@ -2036,7 +2037,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.07-fd5ffd';
+var APP_VERSION = '2026.12.07-7bd910';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2183,6 +2184,9 @@ var RUN_MORE = [
 var RUN_COLS = RUN_MAIN.concat(RUN_MORE);
 // end that the next section starts with, given the end this one finished on
 var CARRY = { CJ:'CJO', CJO:'CJ', EC:'ECO', IC:'ICO', ICO:'IC', FC:'FCO', FCO:'FC', 'CJO-1':'CJO-1' };
+// what the NEXT section starts with when this one ends in a shared post or corner (CARRY plus the two-post corners, ECO and the T post).
+// CARRY itself stays as it was: "Same as .1, flipped" and the split pieces rely on it
+var NEXT_END = { CJ:'CJO', CJO:'CJ', EC:'ECO', ECO:'EC', IC:'ICO', ICO:'IC', FC:'FCO', FCO:'FC', 'CJO-1':'CJO-1', F:'F', FA:'FA', I:'I', IA:'IA', T:'TO' };
 // standard standoff / post / block per mount (read from the template's LISTS tab when it loads; Inside varies by site)
 var STD = { Fascia: { B11: 1.5, B12: 49.5, B13: 38.3125 }, Top: { B11: 0, B12: 40.5, B13: 38.3125 }, Inside: { B11: '', B12: '', B13: '' } };
 function stdFor(m){
@@ -3390,6 +3394,8 @@ function secHtml(u, i, run, j){
   var more = RUN_MORE.some(function(c){ if (c.key === 'ns' || c.tick) return false; if ((c.key === 'al' && angL) || (c.key === 'ar' && angR)) return false; return run[c.key] !== '' && run[c.key] != null; });
   var showFloats = !!run._floats || String(run.fl == null ? '' : run.fl).trim() !== '' || String(run.fr == null ? '' : run.fr).trim() !== '';
   var carried = j > 0 && run.l && run._carried ? ' <span style="font-size:14px;color:var(--muted);font-weight:700">from ' + esc(secLabel(u, j - 1)) + '</span>' : '';
+  var pvr = j > 0 && u.secs[j - 1] ? u.secs[j - 1].r : '', want = NEXT_END[pvr];
+  if (!carried && want && run.l && run.l !== want && !run._sp && !isGateSec(u, run)) carried = ' <span class="endmis">' + esc(secLabel(u, j - 1)) + ' ends ' + esc(pvr) + ': usually ' + esc(want) + ' here</span>';
   return '<div class="sec' + (needsConf(run) ? ' unconf' : '') + '" data-s="' + j + '">' +
     '<div class="top"><b>Section <span data-lab>' + esc(secLabel(u, j)) + '</span>' + (isGateSec(u, run) ? ' · Gate' : '') + '</b><span>' +
       (run.lenOk ? '<button type="button" class="btn ghost" data-act="close">Done</button> ' : '') +
@@ -3491,10 +3497,11 @@ function foldBar(){
     (units.some(function(u){ return u.notReady; }) ? '<span class="nrcount">' + units.filter(function(u){ return u.notReady; }).length + ' not ready</span>' : '') + '</div>';
 }
 function addButtons(u){
-  return '<div class="addrow"><button type="button" class="addsec" data-act="addsec">+ Add section ' + esc(secLabel(u, u.secs.length)) + '</button>' +
+  return '<div class="addrow"><button type="button" class="addsec" data-act="addsec">+ Add section ' + esc(secLabel(u, u.secs.length)) + addSecHint(u) + '</button>' +
 '</div>';
 }
 function renderRuns(){
+  clearTimeout(nextTimer); nextTimer = setTimeout(markNext, 40);
   try { if (!isFence()) units.forEach(opsSyncUnit); } catch (e) {}
   try { towerMatch(); } catch (e) {}
   parkFrac();
@@ -4144,7 +4151,7 @@ el('units').addEventListener('input', function(e){
   if (uf === 'unit'){
     p.u.unit = t.value.trim();
     Array.prototype.forEach.call(p.box.querySelectorAll('[data-lab]'), function(l){ var s = l.closest('[data-s]'); l.textContent = secLabel(p.u, +s.getAttribute('data-s')); });
-    var asb = p.box.querySelector('[data-act="addsec"]'); if (asb) asb.textContent = '+ Add section ' + secLabel(p.u, p.u.secs.length);
+    var asb = p.box.querySelector('[data-act="addsec"]'); if (asb) asb.innerHTML = '+ Add section ' + esc(secLabel(p.u, p.u.secs.length)) + addSecHint(p.u);
     updDups();
   } else if (t.hasAttribute('data-scr')){ p.u.screens[+t.getAttribute('data-scr')][t.getAttribute('data-sf')] = t.value; showHint(t); }
   else if (uf === 'notetext'){ p.u.notes = t.value; }
@@ -4270,7 +4277,11 @@ el('units').addEventListener('change', function(e){
   if (key && t.tagName === 'INPUT' && p.j >= 0 && p.u.secs[p.j] && p.u.secs[p.j]._sp && /^(fl|fr|al|ar|mid)$/.test(key)){ renderRuns(); changed(); return; }
   if (key && t.tagName === 'SELECT' && p.j >= 0){
     var rs = p.u.secs[p.j], before = isFloatCombo(rs), angBefore = isAngled(rs.l) || isAngled(rs.r), angSide = key === 'l' ? 'al' : 'ar', wasAng = isAngled(rs[key]);
-    rs[key] = t.value; if (key === 'l') rs._carried = false; updLayout(p.i); syncQuick(t); if (key === 'l' || key === 'r'){ var sb = t.closest('[data-s]'); if (sb) updLenHint(sb, rs); }
+    rs[key] = t.value; if (key === 'l') rs._carried = false;
+    var nxs = key === 'r' && !rs._sp ? p.u.secs[p.j + 1] : null, nxMoved = false;
+    if (nxs && !nxs._sp && !isGateSec(p.u, nxs) && (nxs._carried || !nxs.l)){ var nl = NEXT_END[rs.r] || ''; if (String(nxs.l || '') !== nl){ nxs.l = nl; nxs._carried = !!nl; nxMoved = true; } }
+    var goLen = (key === 'l' || key === 'r') && rs.l && rs.r && !String(rs.len == null ? '' : rs.len).trim() && !isGateSec(p.u, rs);
+    updLayout(p.i); syncQuick(t); if (key === 'l' || key === 'r'){ var sb = t.closest('[data-s]'); if (sb) updLenHint(sb, rs); }
     if ((key === 'l' || key === 'r') && (wasAng !== isAngled(rs[key]) || angBefore !== (isAngled(rs.l) || isAngled(rs.r)))){
       renderRuns(); changed();
       var af = isAngled(rs[key]) ? el('u' + p.i + 's' + p.j + '_' + angSide) : el('u' + p.i + 's' + p.j + '_' + key); if (af) af.focus();
@@ -4282,9 +4293,52 @@ el('units').addEventListener('change', function(e){
       var again = el('u' + p.i + 's' + p.j + '_' + key); if (again) again.focus();
       return;
     }
+    if (nxMoved) renderRuns();
     changed();
+    // both ends picked and nothing measured yet: straight on to the measurement
+    if (goLen){ var gl = el('u' + p.i + 's' + p.j + '_len') || el('u' + p.i + 's' + p.j + '_op0'); if (gl) setTimeout(function(){ try { gl.focus(); } catch (e) {} }, 60); }
   }
 });
+// ---------- what's next: one ring on the next box to fill or button to tap (railing units) ----------
+function addSecHint(u){ var last = u.secs[u.secs.length - 1], nx = last && !isGateSec(u, last) ? NEXT_END[last.r] : ''; return nx ? ' <span class="sameends">· starts ' + esc(nx) + '</span>' : ''; }
+var nextUnit = -1, nextTimer = null;
+function unitNext(u, i, box, cur){
+  var num = el('u' + i + '_num'); if (num && !String(u.unit == null ? '' : u.unit).trim()) return num;
+  for (var j = 0; j < u.secs.length; j++){
+    var run = u.secs[j], sec = box.querySelector('[data-s="' + j + '"]'), id = 'u' + i + 's' + j + '_';
+    if (!sec || sec.classList.contains('secrow')) continue;   // confirmed and folded away
+    var l = el(id + 'l'), r = el(id + 'r'), len = el(id + 'len');
+    if (l && !run.l) return l.closest('.fld'); if (r && !run.r) return r.closest('.fld');
+    if (opsOn(u, run)){ var blank = null; opsRows(run).some(function(o, k){ if (!String(o.v == null ? '' : o.v).trim()){ blank = el(id + 'op' + k); return true; } return false; }); if (blank) return blank; }
+    else if (len && !String(run.len == null ? '' : run.len).trim()) return len;
+    var okb = sec.querySelector('[data-act="ok"]'); if (okb && needsConf(run)) return okb;
+    if (cur){ var done = sec.querySelector('[data-act="close"]'); if (done) return done; }
+  }
+  if (!cur) return null;
+  var last = u.secs[u.secs.length - 1];
+  if (!last || (!isGateSec(u, last) && NEXT_END[last.r])) return box.querySelector('[data-act="addsec"]');   // ends at a corner or shared post: another section follows
+  return null;
+}
+function markNext(){
+  var t = null, tab = el('tab-units');
+  try {
+    if (tab && !tab.hidden && !isFence() && !isScrOnly()){
+      var boxes = tab.querySelectorAll('.unit[data-u]'), cur = nextUnit >= 0 && nextUnit < units.length ? nextUnit : units.length - 1;
+      if (boxes.length && boxes[cur]) t = unitNext(units[cur], cur, boxes[cur], true);
+      for (var i = 0; !t && i < boxes.length; i++) if (i !== cur && units[i]) t = unitNext(units[i], i, boxes[i], false);
+      if (!t && boxes.length) t = el('addUnit');
+      if (t && t.offsetParent === null) t = null;
+    }
+  } catch (e) { t = null; }
+  Array.prototype.forEach.call(document.querySelectorAll('.nextup'), function(x){ if (x !== t) x.classList.remove('nextup'); });
+  if (t) t.classList.add('nextup');
+}
+function queueNext(e){
+  var ub = e && e.target && e.target.closest ? e.target.closest('.unit[data-u]') : null; if (ub && e.type !== 'input') nextUnit = +ub.getAttribute('data-u');
+  if (e && e.target && e.target.id === 'addUnit') nextUnit = -1;
+  clearTimeout(nextTimer); nextTimer = setTimeout(markNext, e && e.type === 'click' ? 320 : 40);
+}
+['input', 'change', 'click', 'focusin'].forEach(function(ev){ document.addEventListener(ev, queueNext); });
 function updConf(p){
   var run = p.u.secs[p.j], box = p.sec.querySelector('.conf');
   if (box) box.innerHTML = confHtml(run);
@@ -4406,7 +4460,7 @@ el('units').addEventListener('click', function(e){
   else if (act === 'dup'){ var c = JSON.parse(JSON.stringify(u.secs[j])); delete c._id; c.len = ''; c.lenOk = false; c._open = true; delete c._sp; delete c._spInfo; delete c._spOff; u.secs.splice(j + 1, 0, c); focus = 'u' + p.i + 's' + (j + 1) + '_len'; }
   else if (act === 'addsec'){
     var last = u.secs[u.secs.length - 1], r = blankRun();
-    if (last){ last._open = false; if (CARRY[last.r]){ r.l = CARRY[last.r]; r._carried = true; } }
+    if (last){ last._open = false; if (NEXT_END[last.r]){ r.l = NEXT_END[last.r]; r._carried = true; } }
     u.secs.push(r); focus = 'u' + p.i + 's' + (u.secs.length - 1) + '_' + (r.l ? 'r' : 'l');
   } else if (act === 'ucopy'){
     if (totalSecs() + u.secs.length > MAX_RUNS) return msg('Copying this unit would go over ' + MAX_RUNS + ' sections.');
