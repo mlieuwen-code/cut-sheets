@@ -2029,7 +2029,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.07-7bd910';
+var APP_VERSION = '2026.12.07-da5c27';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3386,6 +3386,7 @@ function secHtml(u, i, run, j){
   var more = RUN_MORE.some(function(c){ if (c.key === 'ns' || c.tick) return false; if ((c.key === 'al' && angL) || (c.key === 'ar' && angR)) return false; return run[c.key] !== '' && run[c.key] != null; });
   var showFloats = !!run._floats || String(run.fl == null ? '' : run.fl).trim() !== '' || String(run.fr == null ? '' : run.fr).trim() !== '';
   var carried = j > 0 && run.l && run._carried ? ' <span style="font-size:14px;color:var(--muted);font-weight:700">from ' + esc(secLabel(u, j - 1)) + '</span>' : '';
+  if (j === 0 && run.l && run._carried && run._from) carried = ' <span style="font-size:14px;color:var(--muted);font-weight:700">from ' + esc(run._from) + '</span>';
   var pvr = j > 0 && u.secs[j - 1] ? u.secs[j - 1].r : '', want = NEXT_END[pvr];
   if (!carried && want && run.l && run.l !== want && !run._sp && !isGateSec(u, run)) carried = ' <span class="endmis">' + esc(secLabel(u, j - 1)) + ' ends ' + esc(pvr) + ': usually ' + esc(want) + ' here</span>';
   return '<div class="sec' + (needsConf(run) ? ' unconf' : '') + '" data-s="' + j + '">' +
@@ -3489,7 +3490,7 @@ function foldBar(){
     (units.some(function(u){ return u.notReady; }) ? '<span class="nrcount">' + units.filter(function(u){ return u.notReady; }).length + ' not ready</span>' : '') + '</div>';
 }
 function addButtons(u){
-  return '<div class="addrow"><button type="button" class="addsec" data-act="addsec">+ Add section ' + esc(secLabel(u, u.secs.length)) + addSecHint(u) + '</button>' +
+  return '<div class="addrow"><button type="button" class="addsec" data-act="addsec">+ Add section ' + esc(secLabel(u, u.secs.length)) + addSecHint(u) + '</button>' + nextUnitBtn(u) +
 '</div>';
 }
 function renderRuns(){
@@ -4293,6 +4294,8 @@ el('units').addEventListener('change', function(e){
 });
 // ---------- what's next: one ring on the next box to fill or button to tap (railing units) ----------
 function addSecHint(u){ var last = u.secs[u.secs.length - 1], nx = last && !isGateSec(u, last) ? NEXT_END[last.r] : ''; return nx ? ' <span class="sameends">· starts ' + esc(nx) + '</span>' : ''; }
+// the shared post or corner can belong to the next unit instead (101 ends CJ, 102 starts CJO): one tap starts that unit with the matching code
+function nextUnitBtn(u){ var last = u.secs[u.secs.length - 1], nx = last && !isGateSec(u, last) ? NEXT_END[last.r] : ''; if (!nx || units[units.length - 1] !== u) return ''; var n = nextUnitNum(); return '<button type="button" class="addsec" data-act="nextunit">→ Carry into unit' + (n ? ' ' + esc(n) : ' (new)') + ' <span class="sameends">· starts ' + esc(nx) + '</span></button>'; }
 var nextUnit = -1, nextTimer = null;
 function unitNext(u, i, box, cur){
   var num = el('u' + i + '_num'); if (num && !String(u.unit == null ? '' : u.unit).trim()) return num;
@@ -4327,7 +4330,7 @@ function markNext(){
 }
 function queueNext(e){
   var ub = e && e.target && e.target.closest ? e.target.closest('.unit[data-u]') : null; if (ub && e.type !== 'input') nextUnit = +ub.getAttribute('data-u');
-  if (e && e.target && e.target.id === 'addUnit') nextUnit = -1;
+  if (e && e.target && (e.target.id === 'addUnit' || (e.target.closest && e.target.closest('[data-act="nextunit"]')))) nextUnit = -1;
   clearTimeout(nextTimer); nextTimer = setTimeout(markNext, e && e.type === 'click' ? 320 : 40);
 }
 ['input', 'change', 'click', 'focusin'].forEach(function(ev){ document.addEventListener(ev, queueNext); });
@@ -4450,6 +4453,13 @@ el('units').addEventListener('click', function(e){
     else { u.secs.push(mr); flashSec = { u: u, j: u.secs.length - 1 }; }
   }
   else if (act === 'dup'){ var c = JSON.parse(JSON.stringify(u.secs[j])); delete c._id; c.len = ''; c.lenOk = false; c._open = true; delete c._sp; delete c._spInfo; delete c._spOff; u.secs.splice(j + 1, 0, c); focus = 'u' + p.i + 's' + (j + 1) + '_len'; }
+  else if (act === 'nextunit'){
+    var lr = u.secs[u.secs.length - 1], nlc = lr ? NEXT_END[lr.r] : ''; if (!nlc) return;
+    var fromLab = secLabel(u, u.secs.length - 1);
+    units.forEach(function(x){ x.secs.forEach(function(q){ q._open = false; }); (x.screens || []).forEach(function(sc){ sc._done = true; }); });
+    var nun = blankUnit(nextUnitNum()); nun.secs[0].l = nlc; nun.secs[0]._carried = true; nun.secs[0]._from = fromLab;
+    sortUnits(); units.push(nun); focus = 'u' + units.indexOf(nun) + (nun.unit ? 's0_r' : '_num');
+  }
   else if (act === 'addsec'){
     var last = u.secs[u.secs.length - 1], r = blankRun();
     if (last){ last._open = false; if (NEXT_END[last.r]){ r.l = NEXT_END[last.r]; r._carried = true; } }
