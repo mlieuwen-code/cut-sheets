@@ -2035,7 +2035,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.04-0da87c';
+var APP_VERSION = '2026.12.07-15958e';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -6863,6 +6863,40 @@ var SETUPS = [
         { u: '210', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
         { u: '211', t: 'in', hint: SETUP_GAP, secs: [['E', 'E']] },
         { u: '212', hint: 'SW corner deck: south side, then west side.', secs: [['E', 'F'], ['F', 'E']] }
+      ] }
+    ] },
+  // Whitetail Eastleigh Apartments (20650 Eastleigh Crescent, Langley), 2nd level, sheet A3.10 of the 2026-01-05 Re-IFC set.
+  // Every run Matt marked on the plan (blue and red polylines): all outside (fascia) mount. Units run 207 → 231 clockwise
+  // around the building, then the courtyard wall. The short dark-red lines between neighbouring decks are privacy screens.
+  { id: 'whitetail-l2', ver: 1, label: 'Whitetail Eastleigh · 2nd Floor', name: 'Whitetail Eastleigh', kind: 'apt', mount: 'Fascia', rail: '',
+    floors: [
+      { floor: '2', sheet: 'A3.10', units: [
+        { u: '207', hint: 'Deck beside the courtyard: the side facing the courtyard (starts at the courtyard wall corner), the south front, then the short return to the wall. Check: the first end is the inside corner where the courtyard wall meets this deck.', secs: [['ICO', 'F'], ['F', 'F'], ['F', 'E']] },
+        { u: '208', hint: 'SW corner deck: short return, south side, west side, short return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'F'], ['F', 'E']] },
+        { u: '209', screen: true, hint: 'West deck shared with 210: short south return, then the front to the privacy screen.' + SETUP_SCR.replace('east side', 'north side'), secs: [['E', 'F'], ['F', 'CJ']] },
+        { u: '210', hint: 'West deck shared with 209: the front from the privacy screen, then the short north return.', secs: [['CJO', 'F'], ['F', 'E']] },
+        { u: '211', screen: true, hint: 'West deck shared with 212: short south return, then the front to the privacy screen.' + SETUP_SCR.replace('east side', 'north side'), secs: [['E', 'F'], ['F', 'CJ']] },
+        { u: '212', hint: 'West deck shared with 211: the front from the privacy screen, then the short north return.', secs: [['CJO', 'F'], ['F', 'E']] },
+        { u: '213', screen: true, hint: 'West deck: short south return, then the front up to the angled privacy screen beside 214.' + SETUP_SCR.replace('east side', 'north side') + ' The drawing shows it on an angle, about 110" plus a 20" piece.', secs: [['E', 'F'], ['F', 'CJ']] },
+        { u: '214', hint: 'Deck beside 213: the short angled piece (about 53" on the drawing), then the long run west to the wall. Check: pick the codes at the angle on site.', secs: [['CJO', ''], ['', 'E']] },
+        { u: '215', hint: 'NW corner deck: west side, north front, short east return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
+        { u: '216', screen: true, hint: 'North deck shared with 217 and 218: short west return, then the front to the privacy screen.' + SETUP_SCR, secs: [['E', 'F'], ['F', 'CJ']] },
+        { u: '217', screen: true, hint: 'North deck shared with 216 and 218: the front, from privacy screen to privacy screen.' + SETUP_SCR, secs: [['CJO', 'CJ']] },
+        { u: '218', hint: 'North deck shared with 216 and 217: the front from the privacy screen, then the short east return.', secs: [['CJO', 'F'], ['F', 'E']] },
+        { u: '219', hint: 'North deck: short west return, front, short east return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
+        { u: '220', hint: 'North deck: the front from the wall, then the short east return.', secs: [['E', 'F'], ['F', 'E']] },
+        { u: '221', hint: 'North deck: short west return, front, short east return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
+        { u: '222', screen: true, hint: 'North deck shared with 223: short west return, then the front to the privacy screen.' + SETUP_SCR, secs: [['E', 'F'], ['F', 'CJ']] },
+        { u: '223', hint: 'North deck shared with 222: the front from the privacy screen, then the short east return.', secs: [['CJO', 'F'], ['F', 'E']] },
+        { u: '224', hint: 'NE corner deck: short west return, north front, east side, short south return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'F'], ['F', 'E']] },
+        { u: '225', hint: 'East deck: short north return, front, short south return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'E']] },
+        { u: '226', screen: true, hint: 'East deck shared with 227: short north return, then the front to the privacy screen.' + SETUP_SCR.replace('east side', 'south side'), secs: [['E', 'F'], ['F', 'CJ']] },
+        { u: '227', hint: 'East deck shared with 226: the front from the privacy screen, then the short south return.', secs: [['CJO', 'F'], ['F', 'E']] },
+        { u: '228', screen: true, hint: 'East deck shared with 229: short north return, then the front to the privacy screen.' + SETUP_SCR.replace('east side', 'south side'), secs: [['E', 'F'], ['F', 'CJ']] },
+        { u: '229', hint: 'East deck shared with 228: the front from the privacy screen, then the short south return.', secs: [['CJO', 'F'], ['F', 'E']] },
+        { u: '230', hint: 'SE corner deck: short north return, east side, south side, short return.', secs: [['E', 'F'], ['F', 'F'], ['F', 'F'], ['F', 'E']] },
+        { u: '231', hint: 'Deck beside the courtyard: short return from the wall, the south front, then the side facing the courtyard up to the courtyard wall corner. Check: the last end is the inside corner where this deck meets the courtyard wall.', secs: [['E', 'F'], ['F', 'F'], ['F', 'IC']] },
+        { u: 'Courtyard', hint: 'Courtyard retaining wall: the long run across the south end of the courtyard, between the 231 deck and the 207 deck (about 751" on the drawing). Set up as outside mount with an inside corner at each end. Check the mount and both corner codes on site.', secs: [['ICO', 'IC']] }
       ] }
     ] }
 ];
