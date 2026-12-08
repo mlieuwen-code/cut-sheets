@@ -2029,7 +2029,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.08-8d3cfd';
+var APP_VERSION = '2026.12.08-d347e5';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3373,12 +3373,14 @@ function isFloatCombo(run){ var a = run.l, b = run.r; return (a === 'ECO' && (b 
 // the section's tick boxes as one even grid of tiles; whatever a tick opens (floats, no-post zone, sloping wall, step) sits underneath in that order
 function secOpts(u, j, run, id, showFloats){
   var tick = function(key, on, text){ return '<label class="chk" for="' + id + key + '"><input type="checkbox" id="' + id + key + '" data-sfield="' + key + '"' + (on ? ' checked' : '') + '>' + text + '</label>'; };
-  var np = !!(run._np || String(run.np || '').trim()), sw = swOn(run), st = !!(run._step || hasStep(run));
+  var np = !!(run._np || String(run.np || '').trim()), sw = swOn(run), st = !!(run._step || stepSigned(run));
+  var hasHt = String(run.ph == null ? '' : run.ph).trim() !== '' || String(run.bh == null ? '' : run.bh).trim() !== '', cph = !!(run._cph || hasHt), su = unitSetup(u);
   var opts = [tick('scr', run.scr === 'Yes', 'This rail is a screen'), tick('floatrail', run.ns === 'Yes', 'This rail is floating'), tick('floats', showFloats, 'Floats'),
     tick('npz', np, 'No-post zone'), tick('sw', sw, 'Sloping wall')];
   if (unitSetup(u).mount === 'Top') opts.splice(2, 0, tick('gate', run.gate, 'This section is a gate').replace('class="chk"', 'class="chk gatechk"'));
   if (unitSetup(u).mount === 'Top' && !run._sp) opts.unshift(tick('ops', !!run._ops, 'Measure by openings (custom channels)'));
-  if (j > 0 || hasStep(run)) opts.push(tick('step', st, 'Steps up or down from the last section'));
+  if (!u.laser || cph) opts.push(tick('cph', cph, 'Custom post height'));   // this section only (the unit has its own tick for every section)
+  if (j > 0 || st) opts.push(tick('step', st, 'Steps up or down from the last section'));
   return '<div class="secopts">' + opts.join('') + '</div>' +
     (showFloats ? '<div class="g2" data-fracslot>' + numField(id + 'fl', 'Float L', run.fl, { attrs: ' data-key="fl"' }) + numField(id + 'fr', 'Float R', run.fr, { attrs: ' data-key="fr"' }) + '</div>' +
       '<div class="floatrow"><button type="button" class="btn pri" data-act="floatok"' + (run._floatsOk ? ' hidden' : '') + '>Confirm floats</button><span class="floathint"' + (run._floatsOk ? '' : ' hidden') + '>✓ Floats set</span></div>' : '') +
@@ -3387,6 +3389,9 @@ function secOpts(u, j, run, id, showFloats){
       '<div class="fld"><div class="lbl">High end</div><div class="stepdir">' + ['L', 'R'].map(function(d){ var on = (run.hi === 'L' ? 'L' : 'R') === d; return '<button type="button" class="btn' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="swhi" data-v="' + d + '">' + (d === 'L' ? '◀ Left' : 'Right ▶') + '</button>'; }).join('') + '</div></div></div>' +
       '<div class="stepbox up" data-swline>' + esc(swLine(run)) + '</div>' +
       '<div class="stephint">Length = along the top of the wall, E to the direction change (or DC to DC, DC to E). Rise = the height gained over that same length. The sheet gets the slope and high end.</div>' : '') +
+    (cph ? '<div class="g2" data-fracslot>' + numField(id + 'ph', 'Post height (in) · this section', run.ph, { ph: hasVal(su.post) ? 'Unit: ' + su.post : 'This section only', attrs: ' data-key="ph"' }) +
+      numField(id + 'bh', 'Block height (in) · this section', run.bh, { ph: hasVal(su.block) ? 'Unit: ' + su.block : 'This section only', attrs: ' data-key="bh"' }) + '</div>' +
+      '<div class="stephint">Only this section’s posts change. They go on the Custom Posts tab. Leave a box blank to keep the unit’s height.' + (u.laser ? ' Laser post heights are on for this unit, so the laser readings win.' : '') + '</div>' : '') +
     // a section that sits higher or lower than the one before: the post where the two meet becomes a transition post on the Custom Posts tab
     (st ? '<div class="stepdir">' + ['up', 'down'].map(function(d){ var on = (run.sd || 'up') === d; return '<button type="button" class="btn' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="stepdir" data-v="' + d + '">' + (d === 'up' ? '▲ Up' : '▼ Down') + '</button>'; }).join('') + '</div>' +
       '<div class="g2" data-fracslot>' + numField(id + 'st', 'Step height', run.st, { ph: 'e.g. 8', attrs: ' data-key="st"' }) + '</div>' +
@@ -3398,7 +3403,7 @@ function secHtml(u, i, run, j){
   if (run.lenOk && !run._open && String(run.len).trim() !== ''){
     var v = parseLen(run.len);
     return '<button type="button" class="secrow" data-s="' + j + '" data-act="open" aria-label="Edit section ' + esc(secLabel(u, j)) + '"><span class="ck" style="color:var(--onaccent)">' + CHECK + '</span>' +
-      '<span class="lab" data-lab>' + esc(secLabel(u, j)) + '</span><span class="ends">' + esc((run.l || '–') + ' → ' + (run.r || '–')) + (run._sp ? ' · split' : '') + (opsOn(u, run) ? ' · ' + opsCalc(u, run).n + ' channels' : '') + (run.scr === 'Yes' ? ' · screen' : '') + (run.ns === 'Yes' ? ' · floating' : '') + (stepSigned(run) ? ' · ' + stepTxt(stepSigned(run)) : hasStep(run) ? ' · step ' + (String(run.ph || '').trim() ? numVal(parseLen(String(run.ph))) + '/' : '') + (String(run.bh || '').trim() ? numVal(parseLen(String(run.bh))) : '') : '') + '</span>' +
+      '<span class="lab" data-lab>' + esc(secLabel(u, j)) + '</span><span class="ends">' + esc((run.l || '–') + ' → ' + (run.r || '–')) + (run._sp ? ' · split' : '') + (opsOn(u, run) ? ' · ' + opsCalc(u, run).n + ' channels' : '') + (run.scr === 'Yes' ? ' · screen' : '') + (run.ns === 'Yes' ? ' · floating' : '') + (stepSigned(run) ? ' · ' + stepTxt(stepSigned(run)) : hasStep(run) ? ' · custom ' + (String(run.ph || '').trim() ? numVal(parseLen(String(run.ph))) + '/' : '') + (String(run.bh || '').trim() ? numVal(parseLen(String(run.bh))) : '') : '') + '</span>' +
       (stepDelta(u, j) ? '<span class="stepbadge ' + (stepDelta(u, j) > 0 ? 'up' : 'down') + '">' + esc(stepTxt(stepDelta(u, j))) + '</span>' : '') +
       (run._tm > 0 ? '<span class="stepbadge up" title="Added to match the tower">+' + run._tm + ' post</span>' : '') + (run._tmFlag ? '<span class="stepbadge down" title="Tower doesn’t match">tower?</span>' : '') +
       '<span class="len">' + esc(fmtFrac(v)) + '</span></button>';
@@ -4182,7 +4187,8 @@ el('units').addEventListener('input', function(e){
     if (key === 'len' && isGateSec(p.u, run)){ var gcb = p.sec && p.sec.querySelector('[data-gatecalc]'); if (gcb) gcb.outerHTML = gateSecHtml(p.u, p.j, 'u' + p.i + 's' + p.j + '_').split('</div>')[0] + '</div>'; }
     if (key === 'ar' || key === 'al') updLayout(p.i);
     if ((key === 'rise' || key === 'len') && swOn(run)){ swSync(run); var swl = p.sec && p.sec.querySelector('[data-swline]'); if (swl) swl.textContent = swLine(run); var sli = el('u' + p.i + 's' + p.j + '_slope'); if (sli) sli.value = run.slope || ''; }
-    if (key === 'st'){ run.ph = ''; run.bh = ''; var sl = p.sec && p.sec.querySelector('[data-stepline]'); if (sl){ sl.textContent = stepLine(p.u, p.j); sl.className = 'stepbox ' + ((stepDelta(p.u, p.j) || 1) > 0 ? 'up' : 'down'); } updLayout(p.i); }
+    if (key === 'ph' || key === 'bh') updLayout(p.i);
+    if (key === 'st'){ if (!run._cph){ run.ph = ''; run.bh = ''; } var sl = p.sec && p.sec.querySelector('[data-stepline]'); if (sl){ sl.textContent = stepLine(p.u, p.j); sl.className = 'stepbox ' + ((stepDelta(p.u, p.j) || 1) > 0 ? 'up' : 'down'); } updLayout(p.i); }
     if (key === 'fl' || key === 'fr'){
       run._floatsOk = false; updLayout(p.i);
       var fb = p.sec && p.sec.querySelector('[data-act="floatok"]'), fh = p.sec && p.sec.querySelector('.floathint'); if (fb) fb.hidden = false; if (fh) fh.hidden = true;
@@ -4269,9 +4275,14 @@ el('units').addEventListener('change', function(e){
     if (t.checked){ var rf = el('u' + p.i + 's' + p.j + '_rise'); if (rf) rf.focus(); }
     return;
   }
+  if (t.getAttribute('data-sfield') === 'cph' && p.j >= 0){
+    var chr = p.u.secs[p.j]; chr._cph = t.checked; if (!t.checked){ chr.ph = ''; chr.bh = ''; }
+    renderRuns(); changed(); if (t.checked){ var cf = el('u' + p.i + 's' + p.j + '_ph'); if (cf) cf.focus(); }
+    return;
+  }
   if (t.getAttribute('data-sfield') === 'step' && p.j >= 0){
     var stp = p.u.secs[p.j]; stp._step = t.checked;
-    if (!t.checked){ stp.ph = ''; stp.bh = ''; stp.st = ''; stp.sd = ''; }
+    if (!t.checked){ stp.st = ''; stp.sd = ''; if (!stp._cph){ stp.ph = ''; stp.bh = ''; } }
     renderRuns(); changed();
     if (t.checked){ var sf3 = el('u' + p.i + 's' + p.j + '_st'); if (sf3) sf3.focus(); }
     return;
@@ -4441,7 +4452,7 @@ el('units').addEventListener('click', function(e){
   else if (act === 'npdel'){ npRows(u.secs[j]).splice(+b.getAttribute('data-k'), 1); npSync(u.secs[j]); }
   else if (act === 'gpm'){ u.secs[j].gpm = b.getAttribute('data-v'); renderRuns(); changed(); if (u.secs[j].gpm === 'Side'){ var gsf = el('u' + p.i + 's' + j + '_gso'); if (gsf) gsf.focus(); } return; }
   else if (act === 'swhi'){ u.secs[j].hi = b.getAttribute('data-v'); swSync(u.secs[j]); renderRuns(); changed(); return; }
-  else if (act === 'stepdir'){ u.secs[j].sd = b.getAttribute('data-v'); u.secs[j].ph = ''; u.secs[j].bh = ''; renderRuns(); changed(); return; }
+  else if (act === 'stepdir'){ u.secs[j].sd = b.getAttribute('data-v'); if (!u.secs[j]._cph){ u.secs[j].ph = ''; u.secs[j].bh = ''; } renderRuns(); changed(); return; }
   else if (act === 'turn'){ var tj = +b.getAttribute('data-j'), tv = b.getAttribute('data-t'), sec = u.secs[tj]; sec._turn = autoTurnName(sec, unitSetup(u).mount) === { L:'Left', S:'Straight', R:'Right' }[tv] ? '' : tv; updLayout(p.i); changed(); return; }
   else if (act === 'rot'){ u._rot = ((u._rot || 0) + 90) % 360; if (u._feetXY) u._feetXY = { x: -u._feetXY.y, y: u._feetXY.x }; updLayout(p.i); changed(); return; }   // moved feet turn with the drawing
   else if (act === 'feetmove'){ u._feetMove = !u._feetMove; updLayout(p.i); return; }
@@ -4886,6 +4897,7 @@ function saveNow(){
         if (r.gposts && r.gpm === 'Side'){ var gsv = parseLen(String(r.gso == null ? '' : r.gso)); if (gsv === null || isNaN(gsv)) errs.push(c.tag + ': enter the side mount gate post standoff'); } }
       if (opsOn(u, r)){ var oc = opsCalc(u, r); if (!oc.n || oc.bad) errs.push(c.tag + ': check the openings'); else { if (oc.len > MAX_RAIL) errs.push(c.tag + ' is over ' + MAX_RAIL + '": make it two sections that meet at a post (CJ → CJO)'); c._chan = { tag: c.tag, mode: opsMode(r), meas: oc.meas, ch: oc.ch }; } }
       if ((isDC(r.l) && !String(r.al || '').trim()) || (isDC(r.r) && !String(r.ar || '').trim())) errs.push(c.tag + ': the DC end has no slope to work from. Tick Sloping wall on the section that slopes and enter its rise');
+      if (r._cph && !lzr){ var cp1 = String(r.ph == null ? '' : r.ph).trim(), cb1 = String(r.bh == null ? '' : r.bh).trim(); if (!cp1 && !cb1) errs.push(c.tag + ': enter its post or block height, or untick Custom post height'); else if ((cp1 && !(parseLen(cp1) > 0)) || (cb1 && !(parseLen(cb1) > 0))) errs.push(c.tag + ': check its post / block height'); }
       rows.push(c); if (needsConf(r)) errs.push('Confirm ' + c.tag); } });
     var s = unitSetup(u), who = 'Unit ' + (un || '?');
     if (u.mountDiff && MOUNTS.indexOf(u.mount) < 0) errs.push(who + ': pick its mount');
