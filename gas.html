@@ -2029,7 +2029,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.07-9a9b8f';
+var APP_VERSION = '2026.12.08-06cd5f';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2178,7 +2178,7 @@ var RUN_COLS = RUN_MAIN.concat(RUN_MORE);
 var CARRY = { CJ:'CJO', CJO:'CJ', EC:'ECO', IC:'ICO', ICO:'IC', FC:'FCO', FCO:'FC', 'CJO-1':'CJO-1' };
 // what the NEXT section starts with when this one ends in a shared post or corner (CARRY plus the two-post corners, ECO and the T post).
 // CARRY itself stays as it was: "Same as .1, flipped" and the split pieces rely on it
-var NEXT_END = { CJ:'CJO', CJO:'CJ', EC:'ECO', ECO:'EC', IC:'ICO', ICO:'IC', FC:'FCO', FCO:'FC', 'CJO-1':'CJO-1', F:'F', FA:'FA', I:'I', IA:'IA', T:'TO' };
+var NEXT_END = { CJ:'CJO', CJO:'CJ', EC:'ECO', ECO:'EC', IC:'ICO', ICO:'IC', FC:'FCO', FCO:'FC', 'CJO-1':'CJO-1', F:'F', FA:'FA', I:'I', IA:'IA', T:'TO', DC:'DC' };
 // standard standoff / post / block per mount (read from the template's LISTS tab when it loads; Inside varies by site)
 var STD = { Fascia: { B11: 1.5, B12: 49.5, B13: 38.3125 }, Top: { B11: 0, B12: 40.5, B13: 38.3125 }, Inside: { B11: '', B12: '', B13: '' } };
 function stdFor(m){
@@ -2298,16 +2298,16 @@ function parseSpecs(L, RT, ET, inputXml){
     var dv = inputXml.match(/<dataValidation\b[^>]*sqref="B20:C119"[^>]*>\s*<formula1>"([^"<]*)"<\/formula1>/);
     lists.ends = dv ? dv[1].split(',') : ['E','F','FA','I','IA','6EP','6EPA','W','EC','ECO','IC','ICO','FC','FCO','CJ','CJO','CJO-1','3x2E','3x2FE','3x2IE','3x2TE','T','TO'];
     // most-used codes first in the drop-downs, the rest after in their usual order
-    var FIRST_ENDS = ['E','F','EC','ECO','IC','ICO','CJ','CJO','FA'];
+    var FIRST_ENDS = ['E','F','EC','ECO','IC','ICO','CJ','CJO','FA','DC'];
     lists.ends = FIRST_ENDS.filter(function(c){ return lists.ends.indexOf(c) >= 0; }).concat(lists.ends.filter(function(c){ return FIRST_ENDS.indexOf(c) < 0; }));
     endDesc = {}; endCh = {}; railMax = {};
-    for (var q = 4; q <= 94; q++){ var ek = readCell(ET, 'A' + q), eb = readCell(ET, 'E' + q), ec = readCell(ET, 'F' + q); if (ek !== '' && typeof eb === 'number') endCh[String(ek)] = [eb, typeof ec === 'number' ? ec : 0]; }
+    for (var q = 4; q <= 110; q++){ var ek = readCell(ET, 'A' + q), eb = readCell(ET, 'E' + q), ec = readCell(ET, 'F' + q); if (ek !== '' && typeof eb === 'number') endCh[String(ek)] = [eb, typeof ec === 'number' ? ec : 0]; }
     var gnum = function(ref, d){ var v = readCell(ET, ref); return typeof v === 'number' ? v : d; };
     geo = { p: gnum('S7', 2), ang: gnum('S10', 90), gap: gnum('S11', 1.25), top: gnum('W15', 0), dir: {} };
-    for (var q2 = 11; q2 <= 13; q2++){ var gc = readCell(ET, 'V' + q2), gd = readCell(ET, 'W' + q2); if (gc !== '' && typeof gd === 'number') geo.dir[String(gc)] = gd; }
+    for (var q2 = 11; q2 <= 14; q2++){ var gc = readCell(ET, 'V' + q2), gd = readCell(ET, 'W' + q2); if (gc !== '' && typeof gd === 'number') geo.dir[String(gc)] = gd; }
     if (!Object.keys(geo.dir).length) geo.dir = { FA: 1, IA: -1, '6EPA': -1 };
     for (var q3 = 4; q3 <= 21; q3++){ var rn = readCell(RT, 'A' + q3), rm = readCell(RT, 'E' + q3); if (rn !== '' && typeof rm === 'number') railMax[String(rn)] = rm; }
-    for (var r = 4; r <= 94; r++){ var mt = readCell(ET,'B'+r), cd = readCell(ET,'C'+r), ds = readCell(ET,'D'+r); if (cd !== '' && ds !== ''){ ds = String(ds).trim().replace(/\bFasica\b/g, 'Fascia'); endDesc[mt + '|' + cd] = ds; if (!endDesc['*|' + cd]) endDesc['*|' + cd] = ds; } }
+    for (var r = 4; r <= 110; r++){ var mt = readCell(ET,'B'+r), cd = readCell(ET,'C'+r), ds = readCell(ET,'D'+r); if (cd !== '' && ds !== ''){ ds = String(ds).trim().replace(/\bFasica\b/g, 'Fascia'); endDesc[mt + '|' + cd] = ds; if (!endDesc['*|' + cd]) endDesc['*|' + cd] = ds; } }
     specsReady = true;
 }
 function startNew(restore){ loadData(TEMPLATE_B64, 'new-job', true, { base64: true }, restore); }
@@ -2657,7 +2657,7 @@ var MAX_RAIL = 255, endCh = {}, railMax = {}, railFam = {}, geo = { p: 2, ang: 9
 function chDed(code, mount, g, ang){
   var d = geo.dir[code] || 0;
   if (d){
-    var bc = g + (mount === 'Top' ? geo.top : 0), bg = d === 1 ? bc : -(bc + geo.p), a = parseLen(String(ang == null ? '' : ang)), A = ((a > 0 ? a : geo.ang) / 2) * Math.PI / 180;
+    var bc = g + (mount === 'Top' ? geo.top : 0), bg = d === 2 ? 0 : d === 1 ? bc : -(bc + geo.p), a = parseLen(String(ang == null ? '' : ang)), A = ((a > 0 ? a : geo.ang) / 2) * Math.PI / 180;
     return -((geo.gap / 2 - bg * Math.cos(A)) / Math.sin(A) + geo.p);
   }
   var s = endCh[mount + '|' + code]; return s ? s[0] + s[1] * g : null;
@@ -2980,6 +2980,28 @@ function stepDelta(u, j){
 }
 function stepTxt(d){ return (d > 0 ? '▲ Step up ' : '▼ Step down ') + fmtFrac(Math.abs(d)); }
 // angled double-corner codes (FA, IA, 6EPA) take an angle; read from the template, fall back to codes ending in A
+// ---------- DC: direction change up / down. The rail stays in line and tips up or down at two posts (like FA, but nothing to do with
+// the standoff). Its angle isn't typed: it comes from the slopes of the two sections that meet there (Sloping wall rise, or Slope ° / High end).
+function isDC(code){ code = String(code || ''); return !!code && !!geo && !!geo.dir && geo.dir[code] === 2; }
+function dcSlope(run){ var d = run ? fNum(run.slope) : 0; return d > 0 && d < 90 ? (run.hi === 'L' ? -d : d) : 0; }   // + = climbing left to right
+function dcNeighbour(u, j, side){
+  var ui = units.indexOf(u), k = side === 'r' ? j + 1 : j - 1, n = u.secs[k], other = side === 'r' ? 'l' : 'r';
+  if (!n && ui >= 0){ var nu = units[side === 'r' ? ui + 1 : ui - 1]; n = nu ? nu.secs[side === 'r' ? 0 : nu.secs.length - 1] : null; if (n && !isDC(n[other])) n = null; }   // carried into the next unit
+  return n && isDC(n[other]) ? n : null;
+}
+function dcAngle(u, j, side){
+  var run = u.secs[j], n = dcNeighbour(u, j, side), d = Math.abs(dcSlope(run) - (n ? dcSlope(n) : 0));
+  return d > 0.05 && d < 90 ? Math.round((180 - d) * 10) / 10 : null;
+}
+function dcSyncUnit(u){ (u.secs || []).forEach(function(run, j){ [['l', 'al'], ['r', 'ar']].forEach(function(s){
+  if (isDC(run[s[0]])){ var a = dcAngle(u, j, s[0]); run[s[1]] = a === null ? '' : String(a); run['_dc' + s[0]] = true; }
+  else if (run['_dc' + s[0]]){ delete run['_dc' + s[0]]; if (!isAngled(run[s[0]])) run[s[1]] = ''; }
+}); }); }
+function dcLine(u, j){
+  var run = u.secs[j], out = [];
+  [['l', 'Left'], ['r', 'Right']].forEach(function(s){ if (!isDC(run[s[0]])) return; var a = dcAngle(u, j, s[0]); out.push(s[1] + ' end DC: ' + (a === null ? 'no slope yet. Tick Sloping wall on the section that slopes and enter its rise.' : 'direction change of ' + (Math.round((180 - a) * 10) / 10) + '° (' + a + '° between the rails), worked out from the slope.')); });
+  return out.join(' ');
+}
 function isAngled(code){ code = String(code || ''); if (!code) return false; return geo && geo.dir && code in geo.dir ? true : /^(FA|IA|6EPA)$/.test(code); }
 // ---------- triangle calculator: corner angle from three tape measurements ----------
 // index of an existing last section that's already .1's mirror by its codes (ends on .1's first code), or -1
@@ -3382,8 +3404,8 @@ function secHtml(u, i, run, j){
       '<span class="len">' + esc(fmtFrac(v)) + '</span></button>';
   }
   // open "More options" only for values set there, not for Non-Sub set by "Rail is floating"
-  var angL = isAngled(run.l), angR = isAngled(run.r);
-  var more = RUN_MORE.some(function(c){ if (c.key === 'ns' || c.tick) return false; if ((c.key === 'al' && angL) || (c.key === 'ar' && angR)) return false; return run[c.key] !== '' && run[c.key] != null; });
+  var dcL = isDC(run.l), dcR = isDC(run.r), angL = isAngled(run.l) && !dcL, angR = isAngled(run.r) && !dcR;
+  var more = RUN_MORE.some(function(c){ if (c.key === 'ns' || c.tick) return false; if ((c.key === 'al' && (angL || dcL)) || (c.key === 'ar' && (angR || dcR))) return false; return run[c.key] !== '' && run[c.key] != null; });
   var showFloats = !!run._floats || String(run.fl == null ? '' : run.fl).trim() !== '' || String(run.fr == null ? '' : run.fr).trim() !== '';
   var carried = j > 0 && run.l && run._carried ? ' <span style="font-size:14px;color:var(--muted);font-weight:700">from ' + esc(secLabel(u, j - 1)) + '</span>' : '';
   if (j === 0 && run.l && run._carried && run._from) carried = ' <span style="font-size:14px;color:var(--muted);font-weight:700">from ' + esc(run._from) + '</span>';
@@ -3403,13 +3425,14 @@ function secHtml(u, i, run, j){
       (angR ? numField(id + 'ar', 'Angle R (°) · ' + esc(run.r), run.ar, { nofrac: true, ph: 'e.g. 135', attrs: ' data-key="ar"' }) : '<div></div>') + '</div>' +
       '<button type="button" class="calctog" data-act="calc" aria-expanded="' + !!run._calc + '">' + (run._calc ? 'Hide triangle calculator ▴' : 'Work out the angle from 3 sides ▾') + '</button>' +
       (run._calc ? calcHtml(id, angL, angR) : '') + '</div>' : '') +
+    (dcL || dcR ? '<div class="anglebox"><div class="anglehd" data-dcline>' + esc(dcLine(u, j)) + '</div></div>' : '') +
     (opsOn(u, run) ? opsBox(u, j, id) : '<div data-fracslot>' + numField(id + 'len', isGateSec(u, run) ? 'Gate opening (inside of post to inside of post)' : 'Measurement (in)', run.len, { cls: 'meas', ph: '96 then tap 3/8', attrs: ' data-key="len"', hint: lenReadback(run), hintCls: 'lenrb' }) + '</div>') +
     '<div class="conf">' + confHtml(run) + '</div>' + '<div data-tmw="' + j + '">' + towerNote(u, run) + '</div>' +
     (isGateSec(u, run) ? '<div class="chkrow">' + (unitSetup(u).mount === 'Top' ? '<label class="chk gatechk" for="' + id + 'gate"><input type="checkbox" id="' + id + 'gate" data-sfield="gate"' + (run.gate ? ' checked' : '') + '>This section is a gate</label>' : '') + '</div>' + gateSecHtml(u, j, id) : '') +
     (isGateSec(u, run) ? '' : (   // a gate needs no floats, steps or more options
     secOpts(u, j, run, id, showFloats) +
     '<details class="more"' + (more ? ' open' : '') + '><summary>More options: overrides, plates, angles, slope ›</summary><div class="g" data-fracslot>' +
-      RUN_MORE.filter(function(c){ return !c.tick && c.key !== 'ns' && !((c.key === 'al' && angL) || (c.key === 'ar' && angR)); }).map(function(c){ return c.type === 'select' ? selField(id + c.key, c.label, c.opts, run[c.key], ' data-key="' + c.key + '"') : numField(id + c.key, c.label, run[c.key], { nofrac: c.nofrac, attrs: ' data-key="' + c.key + '"' }); }).join('') +
+      RUN_MORE.filter(function(c){ return !c.tick && c.key !== 'ns' && !((c.key === 'al' && (angL || dcL)) || (c.key === 'ar' && (angR || dcR))); }).map(function(c){ return c.type === 'select' ? selField(id + c.key, c.label, c.opts, run[c.key], ' data-key="' + c.key + '"') : numField(id + c.key, c.label, run[c.key], { nofrac: c.nofrac, attrs: ' data-key="' + c.key + '"' }); }).join('') +
     '</div></details>')) + '</div>';
 }
 function unitHtml(u, i){
@@ -3495,6 +3518,7 @@ function addButtons(u){
 }
 function renderRuns(){
   clearTimeout(nextTimer); nextTimer = setTimeout(markNext, 40);
+  try { if (!isFence()) units.forEach(dcSyncUnit); } catch (e) {}
   try { if (!isFence()) units.forEach(opsSyncUnit); } catch (e) {}
   try { towerMatch(); } catch (e) {}
   parkFrac();
@@ -3512,7 +3536,7 @@ function renderRuns(){
 // ---------- bird's-eye layout: sections drawn to scale, joints straight, EC/FC turn out, IC turns in ----------
 var JOINT_CODES = { CJ:1, CJO:1, 'CJO-1':1, T:1, TO:1 };
 // bird's-eye turn direction for each corner code, by mount (+1 right, -1 left)
-var DOUBLE_CORNER_POSTS = { F:1, FA:1, I:1, IA:1, '6EP':1, '6EPA':1 };
+var DOUBLE_CORNER_POSTS = { F:1, FA:1, I:1, IA:1, '6EP':1, '6EPA':1, DC:1 };
 var CORNER_DIR = {
   Fascia: { EC: 1, ECO: 1, FC: 1, FCO: 1, IC: -1, ICO: -1 },
   Top:    { EC: 1, ECO: 1, FC: 1, FCO: 1, IC: -1, ICO: -1 },
@@ -3521,6 +3545,7 @@ var CORNER_DIR = {
 function cornerDir(code, mount){
   var t = CORNER_DIR[mount] || CORNER_DIR.Fascia;
   if (code in t) return t[code];
+  if (isDC(code)) return 0;   // direction change up / down: straight on in plan
   if (DOUBLE_CORNER_POSTS[code]) return 1;
   return JOINT_CODES[code] ? 0 : null;
 }
@@ -4334,6 +4359,10 @@ function queueNext(e){
   clearTimeout(nextTimer); nextTimer = setTimeout(markNext, e && e.type === 'click' ? 320 : 40);
 }
 ['input', 'change', 'click', 'focusin'].forEach(function(ev){ document.addEventListener(ev, queueNext); });
+document.addEventListener('input', function(){
+  var lines = document.querySelectorAll('[data-dcline]'); if (!lines.length || isFence()) return;
+  try { units.forEach(dcSyncUnit); Array.prototype.forEach.call(lines, function(d){ var sb = d.closest('[data-s]'), ub = d.closest('.unit[data-u]'); if (sb && ub){ var uu = units[+ub.getAttribute('data-u')]; if (uu) d.textContent = dcLine(uu, +sb.getAttribute('data-s')); } }); } catch (e) {}
+});
 function updConf(p){
   var run = p.u.secs[p.j], box = p.sec.querySelector('.conf');
   if (box) box.innerHTML = confHtml(run);
@@ -4827,7 +4856,7 @@ function saveAllNext(){
 function saveNow(){
   clearMsg();
   units.forEach(resplitUnit);
-  if (!isFence() && !isScrOnly()) units.forEach(opsSyncUnit);
+  if (!isFence() && !isScrOnly()){ units.forEach(dcSyncUnit); units.forEach(opsSyncUnit); }
   var errs = [], seenU = {}, groups = {}, mainKey = setupKey(unitSetup({})), setupSkipped = [], notReady = [], nrGroups = {};
   if (!String(header.B4 || '').trim()) errs.push('Enter the job name (it becomes the file name)');
   else if (header._kind && !String(header._floor || '').trim()) errs.push(header._kind === 'th' ? 'Enter the building number (Job Info)' : 'Enter the floor number (Job Info)');
@@ -4856,6 +4885,7 @@ function saveNow(){
         if (gv === null || isNaN(gv) || gv <= GATE_CLEAR) errs.push(c.tag + ': enter the gate opening'); else c.len = String(Math.round((gv - GATE_CLEAR) * 1e6) / 1e6);
         if (r.gposts && r.gpm === 'Side'){ var gsv = parseLen(String(r.gso == null ? '' : r.gso)); if (gsv === null || isNaN(gsv)) errs.push(c.tag + ': enter the side mount gate post standoff'); } }
       if (opsOn(u, r)){ var oc = opsCalc(u, r); if (!oc.n || oc.bad) errs.push(c.tag + ': check the openings'); else { if (oc.len > MAX_RAIL) errs.push(c.tag + ' is over ' + MAX_RAIL + '": make it two sections that meet at a post (CJ → CJO)'); c._chan = { tag: c.tag, mode: opsMode(r), meas: oc.meas, ch: oc.ch }; } }
+      if ((isDC(r.l) && !String(r.al || '').trim()) || (isDC(r.r) && !String(r.ar || '').trim())) errs.push(c.tag + ': the DC end has no slope to work from. Tick Sloping wall on the section that slopes and enter its rise');
       rows.push(c); if (needsConf(r)) errs.push('Confirm ' + c.tag); } });
     var s = unitSetup(u), who = 'Unit ' + (un || '?');
     if (u.mountDiff && MOUNTS.indexOf(u.mount) < 0) errs.push(who + ': pick its mount');
@@ -5278,6 +5308,8 @@ var CODE_GROUPS = [
   { h: 'Corners with two posts', note: 'Each rail gets its own post at the corner. Code both sections the same.', mounts: ['Top'], items: [
     { c: ['F'], row: '6EP', pic: 'dout', what: 'Double corner: two posts at the corner.', use: 'Top mount outside corners where each rail gets its own post: F on both sections.' },
     { c: ['FA'], row: '6EPA', pic: 'dout', ang: true, what: 'Same as F, but the corner isn’t square.', use: 'Angled top mount corners with two posts.' } ] },
+  { h: 'Direction change, up or down', note: 'The rail carries straight on but tips up or down. Two posts, one each side of the bend. Code both sections DC.', items: [
+    { c: ['DC'], pic: 'dc', what: 'Direction change. The rail stays in line and changes slope: level to sloping, or one slope to another.', use: 'Tick Sloping wall on the section that slopes and enter its rise. The app works out the angle; nothing to type.' } ] },
   { h: 'Corners with one post', note: 'One post is shared. The section that owns it gets the plain code; the next section starts on that same post with the O (open) code.', items: [
     { c: ['EC', 'ECO'], pic: 'sout', what: 'End corner. One post at the corner.', use: 'One-post corners on any mount: top, fascia or inside. Most often top mount outside corners and inside mount inside corners.' },
     { c: ['IC', 'ICO'], pic: 'sin', what: 'Inside corner. One post at the corner.', use: { Fascia: 'Inside corners on fascia mount.', Top: 'Inside corners on top mount.', Inside: 'Inside corners on inside mount: where the deck corner sticks out, because the rail is on the deck side.' } },
@@ -5312,6 +5344,7 @@ function codePic(kind, codes, o){
   var wall = function(x){ return '<rect x="' + x + '" y="10" width="16" height="74" fill="var(--line)"/><path d="M' + x + ' 20l16-10M' + x + ' 34l16-10M' + x + ' 48l16-10M' + x + ' 62l16-10M' + x + ' 76l16-10" stroke="' + M + '" stroke-width="1.2"/>'; };
   var c0 = codes[0], c1 = codes[1] || codes[0], s = '';
   if (kind === 'end'){ s = '<rect x="0" y="44" width="128" height="40" fill="' + D + '"/>' + wall(128) + rail(8, 44, 104, 44) + post(108, 44) + '<rect x="112.5" y="38.5" width="3" height="11" rx="1" fill="' + M + '"/>' + note(124, 62, 'end cap', 'end') + lab(104, 30, c0); }
+  else if (kind === 'dc'){ s = '<path d="M0 60H70L150 34V84H0Z" fill="' + D + '"/>' + rail(8, 44, 60, 44) + rail(80, 40.5, 142, 20.5) + post(60, 49, 9, 19) + post(80, 46, 9, 19) + note(34, 78, 'level') + note(118, 66, 'slopes up or down') + lab(60, 30, c0) + lab(84, 26, c1); }
   else if (kind === 'end32'){ s = '<rect x="0" y="44" width="150" height="40" fill="' + D + '"/>' + rail(8, 44, 110, 44) + post(116, 44, 14, 9) + lab(116, 30, c0); }
   else if (kind === 'wall'){ s = '<rect x="0" y="44" width="128" height="40" fill="' + D + '"/>' + wall(128) + rail(8, 44, 114, 44) + post(118, 44) + '<path d="M118 37.5h10M118 50.5h10" stroke="' + M + '" stroke-width="2.4"/>' + note(124, 62, 'clip', 'end') + lab(104, 30, c0); }
   else if (kind === 'dout'){
@@ -9082,7 +9115,7 @@ document.addEventListener('click', function(e){
     else go();
   }, 400);
 })();
-window.__test = { parseLen: parseLen, fmtFrac: fmtFrac, writeCell: writeCell, readCell: readCell, CARRY: CARRY, natMids: function(len, l, r){ return natMids({ secs: [] }, { len: String(len), l: l || 'E', r: r || 'E' }); }, towerKey: towerKey };
+window.__test = { chDed: chDed, parseLen: parseLen, fmtFrac: fmtFrac, writeCell: writeCell, readCell: readCell, CARRY: CARRY, natMids: function(len, l, r){ return natMids({ secs: [] }, { len: String(len), l: l || 'E', r: r || 'E' }); }, towerKey: towerKey };
 
 // Google-hosted copy: the template and the saving both go through the Apps Script (runs as the owner).
 function startNew(restore){
