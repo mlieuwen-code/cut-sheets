@@ -2037,7 +2037,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.08-8820c6';
+var APP_VERSION = '2026.12.10-ab0f78';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2634,12 +2634,23 @@ function lenWarn(raw, v){
   if (v < 6) w.push('Very short. Is that right?'); else if (v > MAX_RAIL) w.push('Over ' + MAX_RAIL + '". Confirm splits it into matching pieces joined CJ → CJO.'); else if (v > 240) w.push('Over 20 ft. Is that right?');
   return w;
 }
+// ---------- Matt's rule (Dec 10): a rail that is a corner at BOTH ends needs a channel of at least 3 3/4" between them ----------
+var CORNER_ENDS = { F:1, FA:1, I:1, IA:1, '6EP':1, '6EPA':1, EC:1, ECO:1, IC:1, ICO:1, FC:1, FCO:1, T:1, TO:1 }, CORNER_MIN_CH = 3.75;
+function cornerMin(u, run){
+  if (!u || !run || !CORNER_ENDS[run.l] || !CORNER_ENDS[run.r] || isGateSec(u, run)) return '';
+  var v = parseLen(String(run.len == null ? '' : run.len)); if (v === null || isNaN(v) || !(v > 0)) return '';
+  var st = unitSetup(u), each;
+  if (opsOn(u, run)){ var oc = opsCalc(u, run); if (!oc.n || oc.bad) return ''; each = Math.min.apply(null, oc.ch); }
+  else each = chanInfo(v + pieceAdj(run, st.mount, st.standoff).v, run).each;
+  if (!(each < CORNER_MIN_CH - 1e-6)) return '';
+  return 'Corner to corner (' + run.l + ' – ' + run.r + '): the channel comes out ' + (each > 0 ? fmtFrac(each) : 'at nothing') + '. The minimum between two corners is ' + fmtFrac(CORNER_MIN_CH) + '.';
+}
 var CHECK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 function confHtml(run){
   var raw = String(run.len == null ? '' : run.len).trim(); if (!raw || run.lenOk) return '';
   var v = parseLen(raw); if (v === null || isNaN(v)) return '';
   return '<div class="confbox"><div class="t"><div class="q">Read it back. Does this match the tape?</div><div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big">' + esc(lenReadback(run) || fmtFrac(v)) + '</span></div>' +
-    (run._ops ? (v > MAX_RAIL ? ['Over ' + MAX_RAIL + '". Make it two sections that meet at a post (CJ → CJO).'] : []) : lenWarn(raw, v)).map(function(x){ return '<div class="warn">' + esc(x) + '</div>'; }).join('') + '</div><button type="button" class="btn pri" data-act="ok">' + CHECK + 'Confirm</button></div>';
+    (run._ops ? (v > MAX_RAIL ? ['Over ' + MAX_RAIL + '". Make it two sections that meet at a post (CJ → CJO).'] : []) : lenWarn(raw, v)).concat((function(){ var cu = units.filter(function(x){ return x.secs.indexOf(run) >= 0; })[0], cm = cornerMin(cu, run); return cm ? [cm] : []; })()).map(function(x){ return '<div class="warn">' + esc(x) + '</div>'; }).join('') + '</div><button type="button" class="btn pri" data-act="ok">' + CHECK + 'Confirm</button></div>';
 }
 function needsConf(run){ var raw = String(run.len == null ? '' : run.len).trim(); return raw !== '' && !run.lenOk; }
 function totalSecs(){ return units.reduce(function(n, u){ return n + u.secs.length; }, 0); }
@@ -4318,7 +4329,7 @@ el('units').addEventListener('change', function(e){
     var nxs = key === 'r' && !rs._sp ? p.u.secs[p.j + 1] : null, nxMoved = false;
     if (nxs && !nxs._sp && !isGateSec(p.u, nxs) && (nxs._carried || !nxs.l)){ var nl = NEXT_END[rs.r] || ''; if (String(nxs.l || '') !== nl){ nxs.l = nl; nxs._carried = !!nl; nxMoved = true; } }
     var goLen = (key === 'l' || key === 'r') && rs.l && rs.r && !String(rs.len == null ? '' : rs.len).trim() && !isGateSec(p.u, rs);
-    updLayout(p.i); syncQuick(t); if (key === 'l' || key === 'r'){ var sb = t.closest('[data-s]'); if (sb) updLenHint(sb, rs); }
+    updLayout(p.i); syncQuick(t); updConf(p); if (key === 'l' || key === 'r'){ var sb = t.closest('[data-s]'); if (sb) updLenHint(sb, rs); }
     if ((key === 'l' || key === 'r') && (wasAng !== isAngled(rs[key]) || angBefore !== (isAngled(rs.l) || isAngled(rs.r)))){
       renderRuns(); changed();
       var af = isAngled(rs[key]) ? el('u' + p.i + 's' + p.j + '_' + angSide) : el('u' + p.i + 's' + p.j + '_' + key); if (af) af.focus();
@@ -4906,6 +4917,7 @@ function saveNow(){
       if (opsOn(u, r)){ var oc = opsCalc(u, r); if (!oc.n || oc.bad) errs.push(c.tag + ': check the openings'); else { if (oc.len > MAX_RAIL) errs.push(c.tag + ' is over ' + MAX_RAIL + '": make it two sections that meet at a post (CJ → CJO)'); c._chan = { tag: c.tag, mode: opsMode(r), meas: oc.meas, ch: oc.ch }; } }
       if ((isDC(r.l) && !String(r.al || '').trim()) || (isDC(r.r) && !String(r.ar || '').trim())) errs.push(c.tag + ': the DC end has no slope to work from. Tick Sloping wall on the section that slopes and enter its rise');
       if (r._cph && !lzr){ var cp1 = String(r.ph == null ? '' : r.ph).trim(), cb1 = String(r.bh == null ? '' : r.bh).trim(); if (!cp1 && !cb1) errs.push(c.tag + ': enter its post or block height, or untick Custom post height'); else if ((cp1 && !(parseLen(cp1) > 0)) || (cb1 && !(parseLen(cb1) > 0))) errs.push(c.tag + ': check its post / block height'); }
+      var cmn = cornerMin(u, r); if (cmn) errs.push(c.tag + ': ' + cmn);
       rows.push(c); if (needsConf(r)) errs.push('Confirm ' + c.tag); } });
     var s = unitSetup(u), who = 'Unit ' + (un || '?');
     if (u.mountDiff && MOUNTS.indexOf(u.mount) < 0) errs.push(who + ': pick its mount');
