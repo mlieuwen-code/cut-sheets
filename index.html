@@ -230,6 +230,14 @@ details.fold>summary span:last-child{display:inline-block;transition:transform .
 details.fold .in{padding:0 20px 20px;display:flex;flex-direction:column;gap:14px}
 
 /* units */
+.tilesbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tilesbar .btn{min-height:56px;font-weight:800}.tileshead{font-size:24px;font-weight:900;flex:1}.tilespos{flex:1;text-align:center;font-weight:800;color:var(--muted)}.tilesw{margin-left:auto}
+.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.ugrid[hidden]{display:none}
+.utile{min-height:168px;border-radius:22px;padding:16px;background:var(--card);color:var(--ink);border:3px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:6px;text-align:left;font:inherit;cursor:pointer}
+.uttop{display:flex;align-items:center;justify-content:space-between;gap:8px}.utnum{font-size:42px;font-weight:900;line-height:1}.utstate{font-size:14px;font-weight:900;border-radius:999px;padding:5px 10px;background:var(--chip);white-space:nowrap}
+.utsum{font-size:17px;font-weight:700;color:var(--muted)}.uttower{font-size:15px;font-weight:800;color:#1E6B38;min-height:20px}.uttower.bad{color:#B4540A}
+.utile.done{border-color:#1E7A3C}.utile.done .utstate{background:#1E7A3C;color:#fff}.utile.part{border-color:#B86E00}.utile.part .utstate{background:#FCEFD2;color:#7A4A00}.utile.nr{border-color:#B3261E}.utile.nr .utstate{background:#B3261E;color:#fff}
+.utile.add{border-style:dashed;border-color:var(--dash);align-items:center;justify-content:center;font-size:24px;font-weight:900;color:var(--muted);background:transparent}
+html[data-theme="dark"] .uttower{color:#7FD49A}html[data-theme="dark"] .uttower.bad{color:#F0A85C}
 .unit{background:var(--card);border-radius:28px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 2px 0 var(--line)}
 .uhead{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
 .ucol{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
@@ -924,6 +932,8 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
     <div id="tab-job" class="stack"></div>
 
     <div id="tab-units" class="stack" hidden>
+      <div id="tilesBar" hidden></div>
+      <div id="unitGrid" class="ugrid" hidden></div>
       <div id="units" class="stack"></div>
       <div id="fence" class="stack" hidden></div>
       <button type="button" class="btn big" id="fenceDone" hidden>Done</button>
@@ -2047,7 +2057,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.10-1b34cc';
+var APP_VERSION = '2026.12.10-a1cada';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2685,7 +2695,7 @@ function confHtml(run){
   var raw = String(run.len == null ? '' : run.len).trim(); if (!raw || run.lenOk) return '';
   var v = parseLen(raw); if (v === null || isNaN(v)) return '';
   return '<div class="confbox"><div class="t"><div class="q">Read it back. Does this match the tape?</div><div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big">' + esc(lenReadback(run) || fmtFrac(v)) + '</span></div>' +
-    (run._ops ? (v > MAX_RAIL ? ['Over ' + MAX_RAIL + '". Make it two sections that meet at a post (CJ → CJO).'] : []) : lenWarn(raw, v)).concat((function(){ var cu = units.filter(function(x){ return x.secs.indexOf(run) >= 0; })[0], cm = cornerMin(cu, run); return cm ? [cm] : []; })()).map(function(x){ return '<div class="warn">' + esc(x) + '</div>'; }).join('') + '</div><button type="button" class="btn pri" data-act="ok">' + CHECK + 'Confirm</button></div>';
+    (run._ops ? (v > MAX_RAIL ? ['Over ' + MAX_RAIL + '". Make it two sections that meet at a post (CJ → CJO).'] : []) : lenWarn(raw, v)).concat((function(){ var cu = units.filter(function(x){ return x.secs.indexOf(run) >= 0; })[0], cm = cornerMin(cu, run); return cm ? [cm] : []; })()).map(function(x){ return '<div class="warn">' + esc(x) + '</div>'; }).join('') + '</div><button type="button" class="btn pri" data-act="ok">' + CHECK + (tilesActive() ? 'Confirm &amp; next' : 'Confirm') + '</button></div>';
 }
 function needsConf(run){ var raw = String(run.len == null ? '' : run.len).trim(); return raw !== '' && !run.lenOk; }
 function totalSecs(){ return units.reduce(function(n, u){ return n + u.secs.length; }, 0); }
@@ -3582,7 +3592,7 @@ function renderRuns(){
   try { towerMatch(); } catch (e) {}
   parkFrac();
   var fz = isFence(); el('units').hidden = fz; el('addUnit').hidden = fz; el('fence').hidden = !fz; el('addOpening').hidden = !fz; el('addFUnit').hidden = !fz || (typeof isPostsOnly === 'function' && isPostsOnly()); el('fenceDone').hidden = true; el('laserGo').hidden = true; el('unitsWord').textContent = fz ? 'Openings' : 'Units';
-  if (fz) return renderFence();
+  if (fz){ try { renderTiles(); } catch (e) {} return renderFence(); }
   units.forEach(resplitUnit);
   el('units').innerHTML = (units.length > 1 ? foldBar() : '') + units.map(unitHtml).join('');
   units.forEach(function(u, i){ if (u._dr) initDraw(u, i); if (u._full && !u._layout) u._full = false; });
@@ -3590,6 +3600,7 @@ function renderRuns(){
   document.body.classList.toggle('layfull', units.some(function(u){ return (u._full && u._layout) || (u._dr && u._drFull); }));
   el('unitCount').textContent = units.length;
   updBadge();
+  try { renderTiles(); } catch (e) {}
 }
 
 // ---------- bird's-eye layout: sections drawn to scale, joints straight, EC/FC turn out, IC turns in ----------
@@ -4382,6 +4393,58 @@ el('units').addEventListener('change', function(e){
     if (goLen){ var gl = el('u' + p.i + 's' + p.j + '_len') || el('u' + p.i + 's' + p.j + '_op0'); if (gl) setTimeout(function(){ try { gl.focus(); } catch (e) {} }, 60); }
   }
 });
+// ---------- tile layout (PREVIEW ONLY until Matt approves): the floor is a grid of unit tiles, one unit on screen at a time ----------
+// Borrowed from RailTrack's unit tiles. Nothing about the data, the sections or the cut sheet changes: the grid only chooses which
+// unit box is showing. TILES_ON is false in the crew's builds (build.py); TILES_DEFAULT is false in the offline build the tests use.
+var TILES_ON = false, TILES_DEFAULT = false;
+var tilesWanted = (function(){ try { var v = localStorage.getItem('rm-tiles'); return v === null ? TILES_DEFAULT : v === '1'; } catch (e) { return TILES_DEFAULT; } })();
+var tileRef = null;   // the unit that is open; null = the grid
+function tilesActive(){ return TILES_ON && tilesWanted && !isFence() && !isScrOnly(); }
+function tileIdx(){ return tileRef ? units.indexOf(tileRef) : -1; }
+function secNeeds(run){ return !run.l || !run.r || !String(run.len == null ? '' : run.len).trim() || needsConf(run); }
+function tileInfo(u){
+  var n = u.secs.length, need = u.secs.filter(secNeeds).length, started = u.secs.some(function(r){ return String(r.len == null ? '' : r.len).trim() !== ''; });
+  var flag = u.secs.some(function(r){ return r._tmFlag && r._tmFlag.length; }), added = u.secs.some(function(r){ return r._tm > 0; }), key = towerKey(u), peer = false;
+  if (key && floors) floors.forEach(function(f, fi){ if (fi !== curFloor) (f.units || []).forEach(function(x){ if (towerKey(x) === key && x.secs.some(function(r){ return String(r.len == null ? '' : r.len).trim() !== ''; })) peer = true; }); });
+  return { state: u.notReady ? 'nr' : !started ? 'new' : need ? 'part' : 'done', label: u.notReady ? 'Not ready' : !started ? 'Not started' : need ? (n - need) + ' of ' + n : '✓ Done',
+    sum: started ? unitSum(u) : 'Tap to start', tower: flag ? 'Tower: doesn’t match' : !peer || !started ? '' : added ? 'Tower ✓ post added to match' : 'Tower ✓', towerBad: flag };
+}
+function tileOpen(u){
+  tileRef = u; units.forEach(function(x){ x.secs.forEach(function(q){ q._open = false; }); });
+  if (u){ u._fold = false; var first = u.secs.filter(secNeeds)[0]; if (first) first._open = true; }
+  renderRuns(); window.scrollTo(0, 0);
+}
+function renderTiles(){
+  var bar = el('tilesBar'), grid = el('unitGrid'), list = el('units'); if (!bar || !grid) return;
+  var can = TILES_ON && !isFence() && !isScrOnly(), on = tilesActive(), idx = on ? tileIdx() : -1;
+  if (on && tileRef && idx < 0) tileRef = null;
+  bar.hidden = !can; grid.hidden = !(on && idx < 0); list.hidden = on && idx < 0; if (can) el('addUnit').hidden = on;
+  Array.prototype.forEach.call(list.querySelectorAll('.unit[data-u]'), function(b){ b.hidden = on && +b.getAttribute('data-u') !== idx; });
+  var fb = list.querySelector('.foldbar'); if (fb) fb.hidden = on;
+  if (!can) return;
+  var sw = '<button type="button" class="btn tilesw" data-tile="switch">' + (on ? 'Back to the list layout' : 'Try the tile layout (preview)') + '</button>';
+  if (!on){ bar.innerHTML = '<div class="tilesbar">' + sw + '</div>'; return; }
+  if (idx >= 0){
+    bar.innerHTML = '<div class="tilesbar"><button type="button" class="btn" data-tile="grid">‹ All units</button><span class="tilespos">Unit ' + (idx + 1) + ' of ' + units.length + '</span>' +
+      '<button type="button" class="btn" data-tile="prev"' + (units.length < 2 ? ' disabled' : '') + '>‹ Prev</button><button type="button" class="btn" data-tile="next" id="tilesNext"' + (units.length < 2 ? ' disabled' : '') + '>Next ›</button></div>';
+    return;
+  }
+  var infos = units.map(tileInfo), done = infos.filter(function(x){ return x.state === 'done'; }).length;
+  bar.innerHTML = '<div class="tilesbar"><span class="tileshead">' + units.length + ' unit' + (units.length === 1 ? '' : 's') + ' · ' + done + ' done</span>' + sw + '</div>';
+  grid.innerHTML = units.map(function(u, i){ var t = infos[i];
+    return '<button type="button" class="utile ' + t.state + '" data-tile="open" data-k="' + i + '"><span class="uttop"><span class="utnum">' + esc(String(u.unit || '').trim() || '?') + '</span><span class="utstate">' + esc(t.label) + '</span></span>' +
+      '<span class="utsum">' + esc(t.sum) + '</span><span class="uttower' + (t.towerBad ? ' bad' : '') + '">' + esc(t.tower) + '</span></button>';
+  }).join('') + '<button type="button" class="utile add" data-tile="add">+ New unit</button>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('[data-tile]') : null; if (!b) return;
+  var a = b.getAttribute('data-tile');
+  if (a === 'switch'){ tilesWanted = !tilesWanted; try { localStorage.setItem('rm-tiles', tilesWanted ? '1' : '0'); } catch (er) {} tileRef = null; renderRuns(); return; }
+  if (a === 'grid') return tileOpen(null);
+  if (a === 'open') return tileOpen(units[+b.getAttribute('data-k')]);
+  if (a === 'prev' || a === 'next'){ var n = units.length, i = tileIdx(); return tileOpen(units[(i + (a === 'next' ? 1 : n - 1)) % n]); }
+  if (a === 'add'){ el('addUnit').onclick(); }
+});
 // ---------- what's next: one ring on the next box to fill or button to tap (railing units) ----------
 function addSecHint(u){ var last = u.secs[u.secs.length - 1], nx = last && !isGateSec(u, last) ? NEXT_END[last.r] : ''; return nx ? ' <span class="sameends">· starts ' + esc(nx) + '</span>' : ''; }
 // the shared post or corner can belong to the next unit instead (101 ends CJ, 102 starts CJO): one tap starts that unit with the matching code
@@ -4409,9 +4472,10 @@ function markNext(){
   try {
     if (tab && !tab.hidden && !isFence() && !isScrOnly()){
       var boxes = tab.querySelectorAll('.unit[data-u]'), cur = nextUnit >= 0 && nextUnit < units.length ? nextUnit : units.length - 1;
+      if (tilesActive() && tileIdx() >= 0) cur = tileIdx();
       if (boxes.length && boxes[cur]) t = unitNext(units[cur], cur, boxes[cur], true);
       for (var i = 0; !t && i < boxes.length; i++) if (i !== cur && units[i]) t = unitNext(units[i], i, boxes[i], false);
-      if (!t && boxes.length) t = el('addUnit');
+      if (!t && boxes.length) t = tilesActive() ? (tileIdx() >= 0 && units.length > 1 ? el('tilesNext') : null) : el('addUnit');
       if (t && t.offsetParent === null) t = null;
     }
   } catch (e) { t = null; }
@@ -4462,6 +4526,7 @@ el('units').addEventListener('click', function(e){
   var act = b.getAttribute('data-act'), u = p.u, j = p.j, focus = null, scrollTo = null;
   if (act === 'ok'){
     var okr = u.secs[j]; okr.lenOk = true; okr._open = false;
+    if (tilesActive()){ var nxo = u.secs.filter(function(q){ return q !== okr && secNeeds(q); })[0]; if (nxo) nxo._open = true; }   // tile layout: straight on to the next rail that needs something
     if (!okr._sp && !okr._ops && !okr._noSplit && parseLen(String(okr.len)) > MAX_RAIL) splitRun(u, j);
   }
   else if (act === 'split'){ if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); var spr = u.secs[j]; spr.lenOk = true; delete spr._noSplit; if (!splitRun(u, j)) return; }
@@ -4552,7 +4617,7 @@ el('units').addEventListener('click', function(e){
     var fromLab = secLabel(u, u.secs.length - 1);
     units.forEach(function(x){ x.secs.forEach(function(q){ q._open = false; }); (x.screens || []).forEach(function(sc){ sc._done = true; }); });
     var nun = blankUnit(nextUnitNum()); nun.secs[0].l = nlc; nun.secs[0]._carried = true; nun.secs[0]._from = fromLab;
-    sortUnits(); units.push(nun); focus = 'u' + units.indexOf(nun) + (nun.unit ? 's0_r' : '_num');
+    sortUnits(); units.push(nun); if (tilesActive()) tileRef = nun; focus = 'u' + units.indexOf(nun) + (nun.unit ? 's0_r' : '_num');
   }
   else if (act === 'addsec'){
     var last = u.secs[u.secs.length - 1], r = blankRun();
@@ -4582,7 +4647,7 @@ el('units').addEventListener('click', function(e){
 el('addUnit').onclick = function(){
   if (totalSecs() >= MAX_RUNS) return msg('The cut sheet holds ' + MAX_RUNS + ' sections in total.');
   units.forEach(function(u){ u.secs.forEach(function(s){ s._open = false; }); (u.screens || []).forEach(function(sc){ sc._done = true; }); });
-  sortUnits(); var nu = blankUnit(nextUnitNum()); units.push(nu); renderRuns(); changed();   // finished units go into number order; the new one stays at the bottom while it's filled in
+  sortUnits(); var nu = blankUnit(nextUnitNum()); units.push(nu); if (tilesActive()) tileRef = nu; renderRuns(); changed();   // finished units go into number order; the new one stays at the bottom while it's filled in
   var f = el('u' + units.indexOf(nu) + '_num'); if (f){ f.scrollIntoView({ block: 'center' }); setTimeout(function(){ f.focus(); f.select(); }, 250); }
 };
 
