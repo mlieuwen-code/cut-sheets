@@ -189,6 +189,16 @@ h1,h2{text-wrap:balance}
 .apphead .ttl{flex:1;min-width:0}
 .apphead h2{margin:0;font-size:26px;font-weight:900;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .mbadge{background:var(--accent);color:var(--onaccent);border-radius:999px;padding:3px 14px;font-size:14px;font-weight:900;letter-spacing:.4px}
+.pill.unsent{background:#FCEFD2;color:#7A4A00}html[data-theme="dark"] .pill.unsent{background:#4A3410;color:#FFD88A}
+.sendpill.sent{background:#1E7A3C;color:#fff}.sendpill.wait{background:#B86E00;color:#fff}.sendpill.fail{background:#B3261E;color:#fff}.sendpill.file{background:#1B78B6;color:#fff}
+.senddone{position:fixed;inset:0;z-index:4000;display:flex;align-items:center;justify-content:center;padding:20px;color:#fff;text-align:center;animation:sdin .18s ease-out}
+.senddone[hidden]{display:none}.senddone.sent{background:#1E7A3C}.senddone.wait{background:#B86E00}.senddone.fail{background:#B3261E}.senddone.file{background:#1B5E8E}
+.sdbox{max-width:640px;width:100%;max-height:100%;overflow:auto}.sdicon{display:block;margin:0 auto 6px}
+.sdtitle{font-size:clamp(38px,8vw,64px);font-weight:900;line-height:1.05;text-transform:uppercase;letter-spacing:.01em}
+.sdwhere{font-size:20px;font-weight:800;margin-top:10px;opacity:.95}.sdfiles{list-style:none;margin:18px 0 0;padding:0;font-size:22px;font-weight:800}.sdfiles li{background:rgba(255,255,255,.16);border-radius:14px;padding:10px 14px;margin:8px 0;word-break:break-word}
+.sdnote{font-size:18px;font-weight:700;line-height:1.4;margin-top:16px}.sdbtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:26px}
+.sdbtns .btn{min-height:68px;min-width:180px;font-size:24px;font-weight:900;background:rgba(255,255,255,.18)!important;color:#fff!important;border:2px solid rgba(255,255,255,.7)!important}.sdbtns .btn.pri{background:#fff!important;color:#0F1E2C!important;border-color:#fff!important}
+@keyframes sdin{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.senddone{animation:none}}
 .pill{display:inline-flex;align-items:center;gap:6px;background:var(--tint2);color:var(--deep);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:800;white-space:nowrap}
 
 /* cards + fields */
@@ -908,7 +918,7 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
     <div class="apphead">
       <button type="button" class="btn backbtn" id="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Start page</button>
       <div class="ttl"><div class="eyebrow" id="eyebrow">Step 1 of 2</div><h2><span id="screenTitle">Job Info</span><span class="mbadge" id="mbadge" hidden></span></h2></div>
-      <span class="pill" id="draftPill" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Draft saved</span>
+      <span class="pill unsent" id="draftPill" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Draft on this tablet · not sent</span>
     </div>
 
     <div id="tab-job" class="stack"></div>
@@ -2037,7 +2047,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.10-ab0f78';
+var APP_VERSION = '2026.12.10-f447e0';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2224,6 +2234,31 @@ var srcData = null, srcOpts = {}, fileName = '', inputPath = '', sheetXml = '', 
 // ---------- messages ----------
 function msg(text, ok){ var m = el('msg'); m.hidden = false; m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; window.scrollTo(0, 0); }
 function clearMsg(){ el('msg').hidden = true; }
+// ---------- "did it go to the office?": one big card nobody can miss, and a pill in the header that stays ----------
+// kind: sent (green, in Drive) | wait (amber, on this tablet, goes by itself with signal) | fail (red, not saved) | file (blue, downloaded: preview only)
+var BIGSAVE = !navigator.webdriver || /[?&]bigsave\b/.test(location.search);   // automated tests click straight on after a save, so they ask for the card
+var SEND_ICON = { sent: '<path d="M20 6 9 17l-5-5"/>', wait: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', fail: '<path d="M18 6 6 18M6 6l12 12"/>', file: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>' };
+function nowTime(){ return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+function sendPill(kind, text){
+  var p = el('sentPill'), dp = el('draftPill');
+  if (!p && dp){ p = document.createElement('span'); p.id = 'sentPill'; dp.parentNode.insertBefore(p, dp.nextSibling); }
+  if (!p) return;
+  p.className = 'pill sendpill ' + kind; p.textContent = text; p.hidden = false;
+}
+function sendCard(kind, title, files, note, where){
+  sendPill(kind, kind === 'sent' ? '✓ Sent to the office · ' + nowTime() : kind === 'wait' ? 'Not sent yet · waiting for signal' : kind === 'fail' ? '✕ Not saved' : 'Downloaded · ' + nowTime());
+  if (!BIGSAVE) return;
+  var d = el('sendDone');
+  if (!d){ d = document.createElement('div'); d.id = 'sendDone'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); document.body.appendChild(d);
+    d.addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('button') : null; if (!b) return; d.hidden = true; if (b.id === 'sdOutbox') showOutbox(); }); }
+  d.className = 'senddone ' + kind;
+  d.innerHTML = '<div class="sdbox"><svg class="sdicon" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SEND_ICON[kind] + '</svg>' +
+    '<div class="sdtitle" id="sdTitle">' + esc(title) + '</div>' + (where ? '<div class="sdwhere">' + esc(where) + '</div>' : '') +
+    ((files || []).length ? '<ul class="sdfiles">' + files.map(function(f){ return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>' : '') +
+    (note ? '<div class="sdnote">' + esc(note) + '</div>' : '') +
+    '<div class="sdbtns">' + (kind === 'wait' ? '<button type="button" class="btn" id="sdOutbox">See the outbox</button>' : '') + '<button type="button" class="btn pri" id="sdOk">OK</button></div></div>';
+  d.hidden = false; try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); el('sdOk').focus(); } catch (e) {}
+}
 function msgLinks(text, links, ok){ msg(text + ' ', ok); var m = el('msg'); links.forEach(function(l){ var a = document.createElement('a'); a.href = l[1]; a.textContent = l[0]; a.target = '_blank'; a.rel = 'noopener'; m.appendChild(a); }); }
 function ask(text, yesLabel, cb, noLabel, noCb){
   el('modalText').textContent = text; el('modalText').style.whiteSpace = 'pre-line'; el('modalYes').textContent = yesLabel; el('modalNo').textContent = noLabel || 'Stay'; el('modal').hidden = false;
@@ -5022,6 +5057,12 @@ function saveNow(){
       if (!queued.length && savedDownload) msg('Downloaded to this computer: ' + done.join(' · ') + '. (The preview saves here instead of Drive; the tablets still save to Drive.)', true);
       else if (!queued.length) msgLinks('Saved to the Rail Measure Sheets folder in Drive: ' + done.join(' · ') + '.' + (setupSkipped.length ? ' Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. Save again once they are.' : '') + (notReady.length ? ' Not ready for measure: ' + notReady.join(', ') + '. They are on the Not Ready list in Drive; open it next visit, and that visit saves as “' + jobFile() + ' - Missing”.' : header._missing ? ' Every unit from the Not Ready list is measured, so that list can be deleted from Drive.' : ''), [['Open folder', CUT_FOLDER_URL]], true);
       else msg((done.length ? 'Saved to Drive: ' + done.join(' · ') + '. ' : '') + 'No signal right now, so ' + queued.join(' · ') + (queued.length === 1 ? ' is' : ' are') + ' saved on this tablet and will go to Drive by itself once you’re on a hotspot or Wi-Fi. Keep the app open, or open it again when you have signal.', true);
+      var moreFloors = !!(saveAllQ && saveAllQ.length), extra = (setupSkipped.length ? 'Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. ' : '') + (notReady.length ? 'Not ready for measure: ' + notReady.join(', ') + '.' : '');
+      if (!moreFloors){
+        if (!queued.length && savedDownload) sendCard('file', 'Downloaded to this computer', done, 'The preview saves here instead of Drive. The tablets send to the office.', '');
+        else if (!queued.length) sendCard('sent', 'Sent to the office', done, extra, 'In the Rail Measure Sheets folder in Drive · ' + nowTime());
+        else sendCard('wait', 'Not sent yet', queued, 'No signal right now. ' + (queued.length === 1 ? 'It is' : 'They are') + ' safe on this tablet and ' + (queued.length === 1 ? 'goes' : 'go') + ' to the office by itself once you have signal. Keep the app open, or open it again on a hotspot or Wi-Fi.' + (done.length ? ' Already sent: ' + done.join(' · ') + '.' : ''), 'Saved on this tablet only');
+      }
       var nf = document.createElement('div'); nf.style.marginTop = '10px';
       nf.innerHTML = '<button type="button" class="btn pri" id="nextFloorGo">Start next ' + nextWord() + ' · same setup ›</button>';
       el('msg').appendChild(nf); el('nextFloorGo').onclick = function(){ if (floors) addFloor(); else startNextFloor(); };
@@ -5032,8 +5073,10 @@ function saveNow(){
       if (local.length) t += 'Saved to this tablet instead: ' + local.join(' · ') + '. ';
       if (failed.length) t += 'Not saved yet: ' + failed.join(' · ') + '. ';
       msg(t + 'Your entries are still on this tablet, so you can tap Save again.', !failed.length);
+      if (failed.length) sendCard('fail', 'Not saved', failed, why + '. Your entries are still on this tablet. Tap Save again.' + (done.length ? ' Already sent: ' + done.join(' · ') + '.' : ''), 'Nothing went to the office for ' + (failed.length === 1 ? 'this sheet' : 'these sheets'));
+      else if (local.length) sendCard('wait', 'Not sent to the office', local, why + '. Saved to this tablet’s files instead: send ' + (local.length === 1 ? 'it' : 'them') + ' to the office yourself.', 'Saved on this tablet only');
     }
-  }).catch(function(e){ btn.disabled = false; btn.firstChild.textContent = 'Save'; busy = false; saveAllQ = null; msg('Save failed: ' + (e && e.message ? e.message : e)); });
+  }).catch(function(e){ btn.disabled = false; btn.firstChild.textContent = 'Save'; busy = false; saveAllQ = null; msg('Save failed: ' + (e && e.message ? e.message : e)); sendCard('fail', 'Not saved', [], 'Save failed: ' + (e && e.message ? e.message : e) + '. Your entries are still on this tablet. Tap Save again.', 'Nothing went to the office'); });
 };
 
 // ---------- outbox: finished sheets waiting for signal, sent to Drive automatically ----------
@@ -5093,7 +5136,9 @@ function flushOutbox(){
     }, Promise.resolve(false));
   }).then(function(){
     flushing = false; updOutbox(); refreshObModal();
-    if (sent.length) msgLinks('Back online. Sent to the Rail Measure Sheets folder in Drive: ' + sent.join(' · ') + '.', [['Open folder', CUT_FOLDER_URL]], true);
+    if (sent.length){ msgLinks('Back online. Sent to the Rail Measure Sheets folder in Drive: ' + sent.join(' · ') + '.', [['Open folder', CUT_FOLDER_URL]], true);
+      var typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('input,select,textarea');
+      if (typing) sendPill('sent', '✓ Sent to the office · ' + nowTime()); else sendCard('sent', 'Sent to the office', sent, 'Back online: the sheets that were waiting on this tablet have gone.', 'In Drive · ' + nowTime()); }
   }, function(){ flushing = false; updOutbox(); refreshObModal(); });
 }
 var outboxTimer = null;
@@ -6738,17 +6783,17 @@ function stairSavePdf(){
     var blob = new Blob([bytes], { type: 'application/pdf' });
     return outboxIdle().then(function(){ return outboxDrop(name); }).then(function(){ return upload(blob, name); }).then(function(){
       logSent(name, name + ' (stair sheet)', false);
-      stairSaved = true; m.textContent = (typeof savedDownload !== 'undefined' && savedDownload) ? 'Downloaded to this computer: ' + name : 'Saved to Measured Stair Sheets For Jordan in Drive: ' + name; m.className = 'stairmsg ok'; return true;
+      stairSaved = true; m.textContent = (typeof savedDownload !== 'undefined' && savedDownload) ? 'Downloaded to this computer: ' + name : 'Saved to Measured Stair Sheets For Jordan in Drive: ' + name; m.className = 'stairmsg ok'; if (typeof savedDownload !== 'undefined' && savedDownload) sendCard('file', 'Downloaded to this computer', [name], '', ''); else sendCard('sent', 'Sent to the office', [name], '', 'In Measured Stair Sheets For Jordan in Drive · ' + nowTime()); return true;
     }, function(e){
       if (e && e.code === 'declined'){ m.textContent = 'Not saved (you chose not to).'; m.className = 'stairmsg err'; return false; }
       // no signal: into the outbox like a cut sheet, sent to Drive by itself once the tablet's online
       var fallback = function(){ return saveToTablet(blob, name).then(function(ok){
-        stairSaved = !!ok; m.textContent = ok ? 'Couldn’t reach Drive, so it’s saved on this tablet as ' + name + '. Send it to the office.' : 'Couldn’t save the PDF. ' + driveError(e); m.className = 'stairmsg ' + (ok ? 'ok' : 'err'); return !!ok;
+        stairSaved = !!ok; m.textContent = ok ? 'Couldn’t reach Drive, so it’s saved on this tablet as ' + name + '. Send it to the office.' : 'Couldn’t save the PDF. ' + driveError(e); m.className = 'stairmsg ' + (ok ? 'ok' : 'err'); if (ok) sendCard('wait', 'Not sent to the office', [name], 'Couldn’t reach Drive, so it is saved in this tablet’s files. Send it to the office yourself.', 'Saved on this tablet only'); else sendCard('fail', 'Not saved', [name], 'Couldn’t save the PDF. ' + driveError(e), 'Nothing went to the office'); return !!ok;
       }); };
       if (!shouldQueue(e)) return fallback();
       return outboxAdd(blob, name, name + ' (stair sheet)').then(function(){
         stairSaved = true; updOutbox();
-        m.textContent = 'No signal. ' + name + ' is in the outbox and goes to Measured Stair Sheets For Jordan by itself once you’re online.'; m.className = 'stairmsg ok'; return true;
+        m.textContent = 'No signal. ' + name + ' is in the outbox and goes to Measured Stair Sheets For Jordan by itself once you’re online.'; m.className = 'stairmsg ok'; sendCard('wait', 'Not sent yet', [name], 'No signal right now. It is safe on this tablet and goes to the office by itself once you have signal.', 'Saved on this tablet only'); return true;
       }, fallback);
     });
   }).catch(function(e){ m.textContent = 'Couldn’t make the PDF (' + (e && e.message ? e.message : e) + ').'; m.className = 'stairmsg err'; return false; });
@@ -8889,7 +8934,7 @@ function v3dGamePanel(){
 
 function syncFloor(){ if (floors && floors[curFloor]){ floors[curFloor].header = header; floors[curFloor].units = units; } }
 function persist(){
-  syncFloor();
+  syncFloor(); var sp0 = el('sentPill'); if (sp0) sp0.hidden = true;
   if (PRACTICE){ el('draftPill').hidden = true; return; }
   // the current floor is already in header/units, so the floors list only carries the other floors in full
   var fl = floors ? floors.map(function(f, k){ return k === curFloor ? { saved: f.saved } : f; }) : null;
