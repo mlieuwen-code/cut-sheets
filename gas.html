@@ -720,6 +720,19 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
 @keyframes rmBar{0%,42%{transform:scaleX(0)}80%,100%{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){#rm-splash *{animation:none!important}}
 
+/* motion: errors shake; a toast slides up when a sheet is sent or saved */
+.rmshake{animation:rmshake .4s ease-in-out}
+@keyframes rmshake{15%{transform:translateX(-9px)}35%{transform:translateX(8px)}55%{transform:translateX(-5px)}75%{transform:translateX(3px)}}
+input.rmbad{border-color:var(--bad)!important;background:var(--badbg)!important}
+.rmtoast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));z-index:3900;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100% - 24px));padding:12px 8px 14px 18px;border-radius:16px;color:#fff;font-weight:800;font-size:18px;box-shadow:0 12px 30px -10px #0008;overflow:hidden;transform:translate(-50%,-160%);opacity:0;transition:transform .15s ease-in,opacity .15s ease-in;pointer-events:none}
+.rmtoast.on{transform:translate(-50%,0);opacity:1;transition:transform .25s ease-out,opacity .2s ease-out;pointer-events:auto}
+.rmtoast.sent{background:#1E7A3C}.rmtoast.wait{background:#B86E00}.rmtoast.fail{background:#B3261E}.rmtoast.file{background:#1B78B6}
+.rmtoast span{flex:1}
+.rmtoast button{flex:none;width:48px;height:48px;border:0;background:none;color:#fff;font-size:28px;line-height:1;cursor:pointer}
+.rmbar{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#fff8;transform-origin:left}
+.rmtoast.on .rmbar{animation:rmbar 4s linear forwards}
+@keyframes rmbar{to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.rmshake,.rmtoast.on .rmbar{animation:none}.rmtoast,.rmtoast.on{transition:none}}
 </style>
 </head><body>
 <!-- opening animation: first thing in the body so it covers the screen before the app draws -->
@@ -2060,7 +2073,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.10-2f06d7';
+var APP_VERSION = '2026.12.11-8f2034';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2245,7 +2258,7 @@ var floors = null, curFloor = 0, OPEN_KEY = 'ridgeway-open';
 var srcData = null, srcOpts = {}, fileName = '', inputPath = '', sheetXml = '', lists = {}, endDesc = {}, units = [], header = {}, tab = 'job';
 
 // ---------- messages ----------
-function msg(text, ok){ var m = el('msg'); m.hidden = false; m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; window.scrollTo(0, 0); }
+function msg(text, ok){ var m = el('msg'); m.hidden = false; m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; window.scrollTo(0, 0); if (!ok && text) shake(m); }
 function clearMsg(){ el('msg').hidden = true; }
 // ---------- "did it go to the office?": one big card nobody can miss, and a pill in the header that stays ----------
 // kind: sent (green, in Drive) | wait (amber, on this tablet, goes by itself with signal) | fail (red, not saved) | file (blue, downloaded: preview only)
@@ -2257,7 +2270,21 @@ function sendPill(kind, text){
   if (!p && dp){ p = document.createElement('span'); p.id = 'sentPill'; dp.parentNode.insertBefore(p, dp.nextSibling); }
   if (!p) return;
   p.className = 'pill sendpill ' + kind; p.textContent = text; p.hidden = false;
+  rmToast(kind, text);
 }
+// a small message that slides up from the bottom, then goes by itself (the save card, when it shows, sits on top of it)
+var toastT = 0;
+function rmToast(kind, text){
+  var t = el('rmToast');
+  if (!t){ t = document.createElement('div'); t.id = 'rmToast'; t.setAttribute('role', 'status'); document.body.appendChild(t);
+    t.addEventListener('click', function(e){ if (e.target.closest('button')) hideToast(); }); }
+  t.className = 'rmtoast ' + kind; t.innerHTML = '<span>' + esc(text) + '</span><button type="button" aria-label="Close">×</button><i class="rmbar"></i>';
+  void t.offsetWidth; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(hideToast, 4000);
+}
+function hideToast(){ clearTimeout(toastT); var t = el('rmToast'); if (t) t.classList.remove('on'); }
+// a wrong or missing measurement shakes side to side, like a head saying no
+function shake(n){ if (!n) return; n.classList.remove('rmshake'); void n.offsetWidth; n.classList.add('rmshake'); }
+document.addEventListener('focusout', function(e){ var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-frac')) return; var h = t.parentNode && t.parentNode.querySelector('.hint'); if (h && h.classList.contains('bad')){ t.classList.add('rmbad'); shake(t); } else t.classList.remove('rmbad'); });
 function sendCard(kind, title, files, note, where){
   sendPill(kind, kind === 'sent' ? '✓ Sent to the office · ' + nowTime() : kind === 'wait' ? 'Not sent yet · waiting for signal' : kind === 'fail' ? '✕ Not saved' : 'Downloaded · ' + nowTime());
   if (!BIGSAVE) return;
