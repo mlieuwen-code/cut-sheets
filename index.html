@@ -816,6 +816,11 @@ html.glass[data-theme="light"] .toolbtn .ic,html.glass[data-theme="light"] .bigb
       <span><strong>Post Spacing Calculator</strong><span class="s">Mark out post centres for backing, without starting a job.</span></span>
       <span class="chev">›</span>
     </button>
+    <button type="button" class="toolbtn" id="demoOpen" hidden>
+      <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5l8-3 8 3v16"/><path d="M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1"/></svg></span>
+      <span><strong>Demo building (preview)</strong><span class="s">Four floors, ten units each, filled in to try the tile layout and the tower checks. Not a real job.</span></span>
+      <span class="chev">›</span>
+    </button>
     <button type="button" class="toolbtn" id="practiceOpen">
       <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></span>
       <span><strong>Practice</strong><span class="s">A pretend job, the End Codes guide, quiz levels and 3D railings you build from end codes. Nothing saves or sends.</span></span>
@@ -2059,7 +2064,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.10-9abec0';
+var APP_VERSION = '2026.12.10-d556ff';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -4464,6 +4469,47 @@ document.addEventListener('click', function(e){
   if (a === 'prev' || a === 'next'){ var n = units.length, i = tileIdx(); return tileOpen(units[(i + (a === 'next' ? 1 : n - 1)) % n]); }
   if (a === 'add'){ el('addUnit').onclick(); }
 });
+// ---------- demo building (PREVIEW ONLY, with the tile layout): four floors of ten units that hit as many options as possible ----------
+// Towers are the last two digits (201 / 301 / 401 / 501). Tower 01 shows posts being added so the floors line up, tower 02 is one that
+// does NOT match, tower 03 matches cleanly. Floor 5 is left part done so every tile state shows.
+function demoBuilding(){
+  var S = function(l, r, len, x){ var q = Object.assign(blankRun(), { l: l, r: r, len: String(len), lenOk: true }, x || {}); if (q._sw) swSync(q); return q; };
+  var U = function(n, secs, x){ return Object.assign(blankUnit(String(n)), { secs: secs }, x || {}); };
+  var note = function(t){ return { hasNotes: true, notes: t }; };
+  var floor = function(f){
+    var n = function(k){ return f * 100 + k; }, top = f === 5;
+    var t01 = { 2: '96', 3: '97 1/2', 4: '99', 5: '96 1/2' }[f];          // 4th floor is just long enough for one more post: the others get +1 to match
+    var t02 = { 2: '120', 3: '120', 4: '150', 5: '120' }[f];              // 4th floor is 30" longer: over the 6" tolerance, so it is flagged, not matched
+    var us = [
+      U(n(1), [S('E', 'E', t01)], note('TOWER 01: the same balcony on every floor, measured 96 to 99. The 4th floor works out to one more post, so the app adds a post on the other floors to keep the posts in line up the building.')),
+      U(n(2), [S('E', 'E', t02)], note('TOWER 02: NOT working. The 4th floor was measured 150 and the others 120. That is more than 6" apart, so the app flags it instead of matching. Re-measure, or it really is a different deck.')),
+      U(n(3), [S('E', 'EC', '84'), S('ECO', 'E', '60 1/2')]),                                                         // clean tower, one-post corner
+      U(n(4), [S('E', 'F', '72'), S('F', 'F', '110 3/8'), S('F', 'E', '72')]),                                         // U deck, two-post corners
+      U(n(5), [S('E', 'IC', '66'), S('ICO', 'E', '48', { ns: 'Yes' })]),                                               // inside corner + a floating rail
+      U(n(6), [S('E', 'FA', '54', { ar: '135' }), S('FA', 'E', '54', { al: '135' })]),                                 // angled corner
+      U(n(7), [S('E', 'CJ', '120'), S('CJO', 'E', '90', { _step: true, st: '8', sd: 'up' })]),                         // joint with a step up
+      U(n(8), [S('E', 'EC', '96'), S('ECO', 'E', '72', { _cph: true, ph: '36', bh: '32' })], { custom: f === 3, post: f === 3 ? '48' : '', block: f === 3 ? '44' : '' }),   // section heights; whole-unit heights on the 3rd
+      U(n(9), [S('E', 'DC', '100'), S('DC', 'E', '60', { _sw: true, rise: '20 1/2', hi: 'R' })], { screen: true, screens: [{ l: 'R', r: 'W', size: '48', so: '', _done: true }] }),   // direction change + a privacy screen
+      U(n(10), [S('E', 'E', '36', { gate: true }), Object.assign(blankRun(), { l: 'E', r: 'E', _ops: true, opm: 'TP', ops: [{ v: '45' }, { v: '88' }, { v: '120' }] })], { mountDiff: true, mount: 'Top' })   // top mount: a gate, and tape readings
+    ];
+    if (f === 2) us[6].secs[0] = S('E', 'CJ', '300', { lenOk: false });      // over 255": Confirm splits it
+    if (f === 4) us[4].notReady = true;
+    if (top){                                                                 // 5th floor: half way through the day
+      us[4].secs[1] = Object.assign(blankRun(), { l: 'ICO', _carried: true, _open: false });
+      us[5] = U(n(6), [S('E', 'FA', '54', { ar: '135', lenOk: false })]);
+      for (var k = 6; k < 10; k++) us[k] = blankUnit(String(n(k + 1)));
+    }
+    us.forEach(function(u){ u.secs.forEach(function(q){ q._open = false; }); });
+    return us;
+  };
+  var ord = { 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' };
+  var H = function(f){ var h = { _name: 'Demo Tower', _floor: ord[f] + ' Floor', _kind: 'apt', B6: 'Carbon Black', B7: 'Fascia', B8: 'Glass', B11: '1 1/2', B12: '42', B13: '38', B17: 'Wood', measBy: 'Demo' }; h.B4 = joinJob(h); return h; };
+  var fl = [2, 3, 4, 5].map(function(f){ return { header: H(f), units: floor(f), saved: f < 5 }; });
+  PRACTICE = false; tilesWanted = true; tileRef = null;
+  startNew({ header: fl[3].header, units: fl[3].units, floors: fl, cur: 3, quiet: true, tab: 'units' });
+  setTimeout(function(){ msg('Demo Tower loaded: 4 floors, 10 units each. Nothing here is a real job. Towers to look at: 01 (posts added to match), 02 (does not match), 03 (clean). Floor tabs are along the bottom.', true); }, 700);
+}
+(function(){ var d = el('demoOpen'); if (!d) return; d.hidden = !TILES_ON; d.onclick = demoBuilding; })();
 // ---------- what's next: one ring on the next box to fill or button to tap (railing units) ----------
 function addSecHint(u){ var last = u.secs[u.secs.length - 1], nx = last && !isGateSec(u, last) ? NEXT_END[last.r] : ''; return nx ? ' <span class="sameends">· starts ' + esc(nx) + '</span>' : ''; }
 // the shared post or corner can belong to the next unit instead (101 ends CJ, 102 starts CJO): one tap starts that unit with the matching code
