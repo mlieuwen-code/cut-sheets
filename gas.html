@@ -2039,7 +2039,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.10-f447e0';
+var APP_VERSION = '2026.12.10-1b34cc';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7165,7 +7165,9 @@ function openSetupRadius(s){
 }
 function renderSetups(){
   var box = el('setups'), list = el('setupList'); if (!box || !list) return;
-  var shown = SETUPS.filter(function(s){ return !s.done || /[?&]showdone\b/.test(location.search); });   // ?showdone: tests (and the office) can still reach a finished setup   // done: true takes a finished job off the start page (its setup stays, so its saved work still opens)
+  // Matt, Dec 10: "Set up from drawings" is off the start page. The setups and their code stay, so drafts already started from one still open;
+  // ?setups (active ones) or ?showdone (all) on the address brings the list back for tests or the office
+  var shown = SETUPS.filter(function(s){ return /[?&]showdone\b/.test(location.search) || (!s.done && /[?&]setups\b/.test(location.search)); });   // ?showdone: tests (and the office) can still reach a finished setup   // done: true takes a finished job off the start page (its setup stays, so its saved work still opens)
   box.hidden = !shown.length;
   list.innerHTML = shown.map(function(s){
     return '<button type="button" class="toolbtn setupbtn" data-setup="' + esc(s.id) + '">' +
