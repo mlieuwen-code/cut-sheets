@@ -65,6 +65,7 @@ body[data-mount="Top"]{--accent:#1B78B6;--tint:#E6F3FB;--tint2:#D3E9F7;--deep:#0
 .slrow{border-top:1px solid var(--line,#e2ddd3);padding:10px 0 4px;margin-top:8px}
 .tmnote{margin:6px 0 0;padding:6px 10px;border-radius:10px;background:#e8f3ea;color:#1d5b2c;font-size:13px;font-weight:600}
 .tmnote.warn{background:#fdecea;color:#8a1f11}
+.tmnote.ok{background:var(--chip);color:var(--sub)}.tmbtn{min-height:40px;padding:4px 12px;font-size:14px;font-weight:800;margin-left:6px;vertical-align:middle}
 .radhd{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .radtot{font-size:20px;font-weight:700;padding:8px 0;color:var(--accent)}
 .unit[data-mount="Top"]{--accent:#1B78B6;--tint:#E6F3FB;--tint2:#D3E9F7;--deep:#0B4C78;--aline:#A8D2EE}
@@ -648,6 +649,9 @@ html[data-theme="dark"] .mdot{filter:brightness(1.7) saturate(1.1)}
 .twme,.twrow{display:flex;justify-content:space-between;gap:8px}
 .twme b{font-weight:900}.twme span{font-weight:900;color:var(--ink)}
 .twrow{color:var(--sub);font-weight:600}.twrow span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+button.twrow{width:100%;font:inherit;font-size:inherit;background:transparent;border:0;border-radius:8px;padding:4px 6px;margin:0 -6px;text-align:left;cursor:pointer;min-height:36px;align-items:center}
+.twgo.inl{font:inherit;font-weight:900;color:inherit;background:transparent;border:0;border-bottom:2px solid currentColor;padding:0 1px;cursor:pointer}
+.twgo.armed{background:var(--accent)!important;color:#fff!important;border-radius:8px;border-bottom-color:transparent}.twgo.armed::after{content:" · tap again to go";font-weight:800;white-space:nowrap}button.twrow.armed span:last-child{display:none}
 .twrow.far{color:var(--bad);font-weight:900}.twrow.nr{opacity:.55}
 .twkey{font-size:12px;color:var(--muted)}
 @media (min-width:760px){.unit.tw{display:grid;grid-template-columns:minmax(0,1fr) 210px;column-gap:16px;align-items:start}.unit.tw .twr{margin-top:0;position:sticky;top:12px}}
@@ -2064,7 +2068,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.10-d556ff';
+var APP_VERSION = '2026.12.10-68e3a1';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2884,7 +2888,7 @@ function towerMatch(){
       u.secs.forEach(function(r, j){
         if (r._sp){ if (!seen[r._sp.id]){ seen[r._sp.id] = 1; li++; } delete r._tm; delete r._tmFrom; delete r._tmFlag; return; }
         li++;
-        if (isGateSec(u, r) || r._ops){ delete r._tm; delete r._tmFrom; delete r._tmFlag; return; }
+        if (isGateSec(u, r) || r._ops || r._tmOk){ delete r._tm; delete r._tmFrom; delete r._tmFlag; return; }   // _tmOk: confirmed on site as a different deck, so it isn't compared and nothing is compared to it
         var L = parseLen(String(r.len == null ? '' : r.len)), V = L > 0 ? natMids(u, r) : null;
         var g = groups[key + '|' + li] = groups[key + '|' + li] || [];
         g.push({ fi: fi, u: u, j: j, r: r, L: L, V: V });
@@ -2909,14 +2913,44 @@ function towerMatch(){
   });
   return touched;
 }
+// ---------- tower checks you can follow: tap a unit named in a tower check twice (so a stray tap does nothing) to go to it ----------
+function twLink(label){ return '<button type="button" class="twgo inl" data-twgo="' + esc(label) + '">' + esc(label) + '</button>'; }
+function twFind(label){
+  var m = String(label).trim().match(/^(.*)\.(\d+)$/), un = m ? m[1] : String(label).trim(), j = m ? +m[2] - 1 : 0, hit = null;
+  (floors || [{ units: units }]).forEach(function(f, fi){ (fi === curFloor && floors ? units : f.units || []).forEach(function(u){ if (String(u.unit).trim() === un && (!hit || fi !== curFloor)) hit = { fi: fi, u: u, j: j }; }); });
+  return hit;
+}
+function twGo(label, back){
+  var from = '', cu = tilesActive() && tileRef ? tileRef : null; if (!cu && twGo.at) cu = twGo.at;
+  if (cu && !back) from = String(cu.unit || '').trim();
+  var h = twFind(label); if (!h) return msg('Couldn’t find ' + label + ' on this job.');
+  if (floors && h.fi !== curFloor) switchFloor(h.fi);
+  var u = units.filter(function(x){ return String(x.unit).trim() === String(h.u.unit).trim(); })[0]; if (!u) return;
+  units.forEach(function(x){ x.secs.forEach(function(q){ q._open = false; }); }); u._fold = false; if (u.secs[h.j]) u.secs[h.j]._open = true;
+  if (tilesActive()) tileRef = u;
+  renderRuns();
+  if (from && from !== String(u.unit).trim()){ msg('Now on ' + label + (floors ? ' (' + floorName(floors[curFloor], curFloor) + ')' : '') + '. ', true); var bb = document.createElement('button'); bb.type = 'button'; bb.className = 'btn'; bb.textContent = '‹ Back to ' + from; bb.onclick = function(){ twGo(from, true); }; el('msg').appendChild(bb); }
+  else clearMsg();
+  var box = document.querySelector('.unit[data-u="' + units.indexOf(u) + '"]'); if (box && !tilesActive()) box.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+}
+var twArmed = null, twTimer = null;
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('[data-twgo]') : null;
+  if (!b){ if (twArmed){ twArmed.classList.remove('armed'); twArmed = null; } return; }
+  e.preventDefault(); e.stopPropagation();
+  if (twArmed === b){ clearTimeout(twTimer); twArmed = null; var ub = b.closest('.unit[data-u]'); twGo.at = ub ? units[+ub.getAttribute('data-u')] : null; return twGo(b.getAttribute('data-twgo')); }
+  if (twArmed) twArmed.classList.remove('armed');
+  twArmed = b; b.classList.add('armed'); clearTimeout(twTimer); twTimer = setTimeout(function(){ if (twArmed === b){ b.classList.remove('armed'); twArmed = null; } }, 3500);
+}, true);
 function towerNote(u, run){
   if (!run) return '';
   var out = '';
-  if (run._tm > 0) out += '<div class="tmnote">+' + run._tm + ' post' + (run._tm > 1 ? 's' : '') + ' to match ' + esc(run._tmFrom || 'the tower') + ' (same tower, within ' + TOWER_TOL + '")</div>';
-  if (run._tmFlag && run._tmFlag.length) out += '<div class="tmnote warn">Tower doesn’t match: ' + esc(run._tmFlag.join(', ')) + ' is more than ' + TOWER_TOL + '" different, so it was left alone. Check it.</div>';
+  if (run._tm > 0) out += '<div class="tmnote">+' + run._tm + ' post' + (run._tm > 1 ? 's' : '') + ' to match ' + (run._tmFrom ? twLink(run._tmFrom) : 'the tower') + ' (same tower, within ' + TOWER_TOL + '")</div>';
+  if (run._tmOk) out += '<div class="tmnote ok">Different deck from the rest of its tower: confirmed, so it isn’t checked against the other floors. <button type="button" class="btn tmbtn" data-act="tmundo">Undo</button></div>';
+  if (run._tmFlag && run._tmFlag.length) out += '<div class="tmnote warn">Tower doesn’t match: ' + run._tmFlag.map(function(t){ var m = String(t).match(/^(\S+)(.*)$/); return m ? twLink(m[1]) + esc(m[2]) : esc(t); }).join(', ') + ' is more than ' + TOWER_TOL + '" different, so it was left alone. Check it. <button type="button" class="btn tmbtn" data-act="tmok">Yes, it’s a different deck</button></div>';
   return out;
 }
-function towerNotes(u){ return u.secs.map(function(r, j){ return r._tm > 0 ? secLabel(u, j) + ': +' + r._tm + ' mid post' + (r._tm > 1 ? 's' : '') + ' to match ' + (r._tmFrom || 'the tower') : ''; }).filter(Boolean).join('\n'); }
+function towerNotes(u){ return u.secs.map(function(r, j){ return r._tmOk ? secLabel(u, j) + ': a different deck from the same unit on the other floors (confirmed on site), so its posts were not matched to the tower' : r._tm > 0 ? secLabel(u, j) + ': +' + r._tm + ' mid post' + (r._tm > 1 ? 's' : '') + ' to match ' + (r._tmFrom || 'the tower') : ''; }).filter(Boolean).join('\n'); }
 // refresh the tower margins in place as numbers are typed (no re-render, so typing isn't interrupted)
 function updTwr(){
   if (!floors || floors.length < 2) return;
@@ -3580,7 +3614,7 @@ function towerAside(u){
   var mine = towerLens(u), others = [];
   floors.forEach(function(f, fi){
     if (fi === curFloor) return;
-    (f.units || []).forEach(function(o){ if (o !== u && towerKey(o) === key) others.push({ name: floorName(f, fi) + ' · ' + String(o.unit).trim(), lens: towerLens(o), nr: !!o.notReady }); });
+    (f.units || []).forEach(function(o){ if (o !== u && towerKey(o) === key) others.push({ name: floorName(f, fi) + ' · ' + String(o.unit).trim(), unit: String(o.unit).trim(), lens: towerLens(o), nr: !!o.notReady }); });
   });
   if (!others.length) return '';
   var n = Math.max(mine.length, Math.max.apply(null, others.map(function(o){ return o.lens.length; })));
@@ -3590,10 +3624,10 @@ function towerAside(u){
     var me = mine[li], lab = me ? secLabel(u, me.j) : '.' + (li + 1);
     rows += '<div class="twsec"><div class="twme"><b>' + esc(lab) + '</b><span>' + esc(val(me)) + '</span></div>' +
       others.map(function(o){ var x = o.lens[li], far = me && me.L > 0 && x && x.L > 0 && Math.abs(x.L - me.L) > TOWER_TOL + 1e-9;
-        return '<div class="twrow' + (far ? ' far' : '') + (o.nr ? ' nr' : '') + '"><span>' + esc(o.name) + '</span><span>' + esc(val(x)) + (far ? ' !' : '') + '</span></div>'; }).join('') + '</div>';
+        return '<button type="button" class="twrow twgo' + (far ? ' far' : '') + (o.nr ? ' nr' : '') + '" data-twgo="' + esc(o.unit + '.' + ((x && x.j != null ? x.j : li) + 1)) + '"><span>' + esc(o.name) + '</span><span>' + esc(val(x)) + (far ? ' !' : '') + '</span></button>'; }).join('') + '</div>';
   }
   return '<aside class="twr" aria-label="Same unit on other floors"><div class="twhd">Tower check</div>' + rows +
-    '<div class="twkey">Red = more than ' + TOWER_TOL + '" off this floor</div></aside>';
+    '<div class="twkey">Red = more than ' + TOWER_TOL + '" off this floor. Tap a line twice to go to that unit.</div></aside>';
 }
 function foldBar(){
   var all = units.every(function(u){ return u._fold; });
@@ -4266,6 +4300,7 @@ el('units').addEventListener('input', function(e){
   else if (t.hasAttribute('data-calc')){ if (t.hasAttribute('data-frac')) showHint(t); if (p.sec) updCalc(p.sec); return; }
   else if (key && p.j >= 0 && t.tagName === 'INPUT'){
     var run = p.u.secs[p.j]; run[key] = t.value; if (t.hasAttribute('data-frac')) showHint(t); if (key === 'len') updLenHint(p.sec, run);
+    if (key === 'len' && run._tmOk) delete run._tmOk;
     if (key === 'len'){ if (run._sp){ unlinkSplit(p.u, run._sp.id); var sn = p.box.querySelector('.splitnote'); if (sn) sn.remove(); } run.lenOk = false; el('u' + p.i + '_sum').textContent = unitSum(p.u); updConf(p); updLayout(p.i); }
     if ((key === 'np' || key === 'mid') && p.sec){ var nw = p.sec.querySelector('[data-npw]'); if (nw) nw.innerHTML = npWarnHtml(p.u, p.j); }
     if (key === 'len' && isGateSec(p.u, run)){ var gcb = p.sec && p.sec.querySelector('[data-gatecalc]'); if (gcb) gcb.outerHTML = gateSecHtml(p.u, p.j, 'u' + p.i + 's' + p.j + '_').split('</div>')[0] + '</div>'; }
@@ -4426,8 +4461,9 @@ function tileInfo(u){
   var n = u.secs.length, need = u.secs.filter(secNeeds).length, started = u.secs.some(function(r){ return String(r.len == null ? '' : r.len).trim() !== ''; });
   var flag = u.secs.some(function(r){ return r._tmFlag && r._tmFlag.length; }), added = u.secs.some(function(r){ return r._tm > 0; }), key = towerKey(u), peer = false;
   if (key && floors) floors.forEach(function(f, fi){ if (fi !== curFloor) (f.units || []).forEach(function(x){ if (towerKey(x) === key && x.secs.some(function(r){ return String(r.len == null ? '' : r.len).trim() !== ''; })) peer = true; }); });
+  var diffOk = u.secs.some(function(r){ return r._tmOk; });
   return { state: u.notReady ? 'nr' : !started ? 'new' : need ? 'part' : 'done', label: u.notReady ? 'Not ready' : !started ? 'Not started' : need ? (n - need) + ' of ' + n : '✓ Done',
-    sum: started ? unitSum(u) : 'Tap to start', tower: flag ? 'Tower: doesn’t match' : !peer || !started ? '' : added ? 'Tower ✓ post added to match' : 'Tower ✓', towerBad: flag };
+    sum: started ? unitSum(u) : 'Tap to start', tower: flag ? 'Tower: doesn’t match' : diffOk ? 'Different deck (confirmed)' : !peer || !started ? '' : added ? 'Tower ✓ post added to match' : 'Tower ✓', towerBad: flag };
 }
 function tileOpen(u){
   tileRef = u; units.forEach(function(x){ x.secs.forEach(function(q){ q._open = false; }); });
@@ -4482,7 +4518,7 @@ function demoBuilding(){
     var t02 = { 2: '120', 3: '120', 4: '150', 5: '120' }[f];              // 4th floor is 30" longer: over the 6" tolerance, so it is flagged, not matched
     var us = [
       U(n(1), [S('E', 'E', t01)], note('TOWER 01: the same balcony on every floor, measured 96 to 99. The 4th floor works out to one more post, so the app adds a post on the other floors to keep the posts in line up the building.')),
-      U(n(2), [S('E', 'E', t02)], note('TOWER 02: NOT working. The 4th floor was measured 150 and the others 120. That is more than 6" apart, so the app flags it instead of matching. Re-measure, or it really is a different deck.')),
+      U(n(2), [S('E', 'E', t02)], note('TOWER 02: NOT working. The 4th floor was measured 150 and the others 120. That is more than 6" apart, so the app flags it instead of matching. Re-measure it, or open 402.1 and tap Yes, it’s a different deck to clear the warning on every floor.')),
       U(n(3), [S('E', 'EC', '84'), S('ECO', 'E', '60 1/2')]),                                                         // clean tower, one-post corner
       U(n(4), [S('E', 'F', '72'), S('F', 'F', '110 3/8'), S('F', 'E', '72')]),                                         // U deck, two-post corners
       U(n(5), [S('E', 'IC', '66'), S('ICO', 'E', '48', { ns: 'Yes' })]),                                               // inside corner + a floating rail
@@ -4636,6 +4672,8 @@ el('units').addEventListener('click', function(e){
   else if (act === 'scrdone'){ var dk = +b.getAttribute('data-k'), dv = parseLen(u.screens[dk].size); if (dv === null || isNaN(dv) || dv <= 0){ var sf2 = el('u' + p.i + 'k' + dk + '_size'); if (sf2) sf2.focus(); return msg('Enter the screen size first.'); } u.screens[dk]._done = true; }
   else if (act === 'scropen'){ var ok = +b.getAttribute('data-k'); u.screens[ok]._done = false; focus = 'u' + p.i + 'k' + ok + '_size'; }
   else if (act === 'scrdel'){ if (!confirmDel(b, 'scr' + p.i + '.' + b.getAttribute('data-k'))) return; u.screens.splice(+b.getAttribute('data-k'), 1); if (!u.screens.length){ u.screen = false; } }
+  else if (act === 'tmok'){ u.secs[j]._tmOk = true; }
+  else if (act === 'tmundo'){ delete u.secs[j]._tmOk; }
   else if (act === 'opadd'){ opsRows(u.secs[j]).push({ v: '' }); focus = 'u' + p.i + 's' + j + '_op' + (u.secs[j].ops.length - 1); }
   else if (act === 'opdel'){ opsRows(u.secs[j]).splice(+b.getAttribute('data-k'), 1); opsSync(u, u.secs[j]); }
   else if (act === 'opm'){ u.secs[j].opm = b.getAttribute('data-v'); opsSync(u, u.secs[j]); }
