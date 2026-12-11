@@ -356,6 +356,8 @@ textarea.notes{width:100%;min-height:96px;border-radius:16px;border:2px solid va
 .fracbar .keys{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
 @media (max-width:560px){.fracbar .keys{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .fracbar button{min-height:50px;border-radius:12px;border:0;background:var(--card);color:var(--deep);font-size:17px;font-weight:900;padding:0}
+.fracbar .keys button:nth-child(even):not(.alt){background:var(--chip2)}
+.tilefoot{display:flex;gap:10px;flex-wrap:wrap;border-top:2px solid var(--line);padding-top:14px}.tilefoot .btn{flex:1 1 200px;min-height:60px;font-size:19px;font-weight:900}
 .fracbar button.alt{background:transparent;border:2px solid var(--aline);font-size:15px;font-weight:800}
 
 /* bottom bar */
@@ -2049,7 +2051,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.10-a1cada';
+var APP_VERSION = '2026.12.10-9abec0';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2500,8 +2502,18 @@ function typesHtml(){
           numField('ty' + k + '_block', 'Block height (in)', t.block, { need: !same, ph: same ? 'Blank = same as the job' : 'This type', attrs: ' data-tt="' + k + '" data-tk="block"' }) + '</div></div>';
     }).join('') + '</div>';
 }
+// ---------- Matt's Job Info defaults (Dec 10): the usual answer is filled in, and can be changed for the odd job ----------
+function jobDefaults(){
+  if (isFence() || isScrOnly()) return;
+  // glass rail: 6mm clear tempered 99% of the time
+  if (anyGlassRail() && !hasVal(header.B14)){ var g6 = (lists.glass || []).filter(function(x){ return /6\s*mm\s*clear\s*temp/i.test(String(x)); })[0]; if (g6) header.B14 = g6; }
+  // privacy screen: 72" high with the double channel 28" down
+  if (!hasVal(header.scrH)) header.scrH = '72'; if (!hasVal(header.scrD)) header.scrD = '28';
+  // privacy screen top rail matches the railing until someone picks otherwise
+  if (!hasVal(header.scrT) || header._scrTAuto){ header.scrT = /flat/i.test(String(header.B8 || '')) ? 'Flat Glass' : 'Glass'; header._scrTAuto = true; }
+}
 function renderHeader(){
-  ensureJobParts(header);
+  ensureJobParts(header); try { jobDefaults(); } catch (e) {}
   parkFrac();
   var col = String(header.B6 == null ? '' : header.B6), cl = lists.colours || (col ? [col] : []), isOther = col !== '' && cl.indexOf(col) < 0;   // a fence file opened first thing renders before the template's colour list loads
   var colourOpts = '<option value=""></option>' + cl.map(function(o){ return '<option value="' + esc(o) + '"' + (o === col ? ' selected' : '') + '>' + esc(colourLabel(o)) + '</option>'; }).join('') +
@@ -2604,7 +2616,9 @@ el('tab-job').addEventListener('change', function(e){
     else { o.hidden = true; header.B6 = t.value; }
     return changed();
   }
-  var c = t.getAttribute('data-cell'); if (c && t.tagName === 'SELECT'){ header[c] = t.value; changed(); if ((c === 'fMeas' || c === 'fGateMeas') && el('fPostHint')){ el('fPostHint').textContent = fPostHintTxt(); var gd6 = el('h_fH6'); if (gd6) gd6.placeholder = fStdDef('fH6'); } if (c === 'B8' && el('glassCard')) el('glassCard').hidden = !anyGlassRail(); if (/^D[789]$/.test(c) && el('chanSum')){ var nc = [7,8,9].filter(function(r){ return String(header['D' + r] || '') !== ''; }).length; el('chanSum').textContent = nc ? nc + ' added' : 'None'; } if (/^D[789]$/.test(c) && el('glassBot')) el('glassBot').hidden = ![7,8,9].some(function(r){ return String(header['D' + r] || '') !== ''; }); }
+  var c = t.getAttribute('data-cell'); if (c && t.tagName === 'SELECT'){ header[c] = t.value;
+    if (c === 'B8'){ try { jobDefaults(); } catch (e) {} var g14 = el('h_B14'); if (g14) g14.value = header.B14 || ''; Array.prototype.forEach.call(document.querySelectorAll('[data-chip="scrT"]'), function(x){ x.setAttribute('aria-pressed', String(header.scrT) === x.getAttribute('data-val') ? 'true' : 'false'); }); }
+    changed(); if ((c === 'fMeas' || c === 'fGateMeas') && el('fPostHint')){ el('fPostHint').textContent = fPostHintTxt(); var gd6 = el('h_fH6'); if (gd6) gd6.placeholder = fStdDef('fH6'); } if (c === 'B8' && el('glassCard')) el('glassCard').hidden = !anyGlassRail(); if (/^D[789]$/.test(c) && el('chanSum')){ var nc = [7,8,9].filter(function(r){ return String(header['D' + r] || '') !== ''; }).length; el('chanSum').textContent = nc ? nc + ' added' : 'None'; } if (/^D[789]$/.test(c) && el('glassBot')) el('glassBot').hidden = ![7,8,9].some(function(r){ return String(header['D' + r] || '') !== ''; }); }
 });
 el('tab-job').addEventListener('click', function(e){
   if (e.target.closest('[data-act="std"]')){
@@ -2617,7 +2631,7 @@ el('tab-job').addEventListener('click', function(e){
   var b = e.target.closest('[data-chip]'); if (!b) return;
   var c = b.getAttribute('data-chip'), v = b.getAttribute('data-val');
   if (c === 'scrMount'){ header.scrMount = v; if (MOUNTS.indexOf(v) >= 0){ header.B7 = v; applyMount(); } renderHeader(); renderRuns(); changed(); return; }
-  header[c] = String(header[c]) === v ? '' : v;
+  header[c] = String(header[c]) === v ? '' : v; if (c === 'scrT') delete header._scrTAuto;
   Array.prototype.forEach.call(b.parentNode.children, function(x){ x.setAttribute('aria-pressed', String(header[c]) === x.getAttribute('data-val') ? 'true' : 'false'); });
   if (c === 'B7'){ applyMount(); renderRuns(); updStd(); updTopDim(); }
   if (c === 'B9') updStd();
@@ -4366,6 +4380,7 @@ el('units').addEventListener('change', function(e){
     rs[key] = t.value; if (key === 'l') rs._carried = false;
     var nxs = key === 'r' && !rs._sp ? p.u.secs[p.j + 1] : null, nxMoved = false;
     if (nxs && !nxs._sp && !isGateSec(p.u, nxs) && (nxs._carried || !nxs.l)){ var nl = NEXT_END[rs.r] || ''; if (String(nxs.l || '') !== nl){ nxs.l = nl; nxs._carried = !!nl; nxMoved = true; } }
+    if (key === 'r' && p.j === p.u.secs.length - 1) nxMoved = true;   // last section: redraw so the Add section / Carry into unit buttons match the new end
     var goLen = (key === 'l' || key === 'r') && rs.l && rs.r && !String(rs.len == null ? '' : rs.len).trim() && !isGateSec(p.u, rs);
     updLayout(p.i); syncQuick(t); updConf(p); if (key === 'l' || key === 'r'){ var sb = t.closest('[data-s]'); if (sb) updLenHint(sb, rs); }
     if ((key === 'l' || key === 'r') && (wasAng !== isAngled(rs[key]) || angBefore !== (isAngled(rs.l) || isAngled(rs.r)))){
@@ -4413,6 +4428,10 @@ function renderTiles(){
   bar.hidden = !can; grid.hidden = !(on && idx < 0); list.hidden = on && idx < 0; if (can) el('addUnit').hidden = on;
   Array.prototype.forEach.call(list.querySelectorAll('.unit[data-u]'), function(b){ b.hidden = on && +b.getAttribute('data-u') !== idx; });
   var fb = list.querySelector('.foldbar'); if (fb) fb.hidden = on;
+  if (on && idx >= 0){ var ub = list.querySelector('.unit[data-u="' + idx + '"]'), nu2 = units[idx + 1];
+    if (ub && !ub.querySelector('.tilefoot')){ var tf = document.createElement('div'); tf.className = 'tilefoot';
+      tf.innerHTML = '<button type="button" class="btn" data-tile="grid">‹ All units</button>' + (nu2 ? '<button type="button" class="btn pri" data-tile="next">Next unit ' + esc(String(nu2.unit || '').trim()) + ' ›</button>' : '<button type="button" class="btn pri" data-tile="add">+ New unit</button>');
+      ub.appendChild(tf); } }
   if (!can) return;
   var sw = '<button type="button" class="btn tilesw" data-tile="switch">' + (on ? 'Back to the list layout' : 'Try the tile layout (preview)') + '</button>';
   if (!on){ bar.innerHTML = '<div class="tilesbar">' + sw + '</div>'; return; }
@@ -4440,8 +4459,14 @@ document.addEventListener('click', function(e){
 // ---------- what's next: one ring on the next box to fill or button to tap (railing units) ----------
 function addSecHint(u){ var last = u.secs[u.secs.length - 1], nx = last && !isGateSec(u, last) ? NEXT_END[last.r] : ''; return nx ? ' <span class="sameends">· starts ' + esc(nx) + '</span>' : ''; }
 // the shared post or corner can belong to the next unit instead (101 ends CJ, 102 starts CJO): one tap starts that unit with the matching code
-function nextUnitBtn(u){ var last = u.secs[u.secs.length - 1], nx = last && !isGateSec(u, last) ? NEXT_END[last.r] : ''; if (!nx || units[units.length - 1] !== u) return ''; var n = nextUnitNum(); return '<button type="button" class="addsec" data-act="nextunit">→ Carry into unit' + (n ? ' ' + esc(n) : ' (new)') + ' <span class="sameends">· starts ' + esc(nx) + '</span></button>'; }
-var nextUnit = -1, nextTimer = null;
+function carryTarget(u){ var i = units.indexOf(u); return i >= 0 && i < units.length - 1 ? units[i + 1] : null; }
+function nextUnitBtn(u){
+  var last = u.secs[u.secs.length - 1], nx = last && !isGateSec(u, last) ? NEXT_END[last.r] : ''; if (!nx) return '';
+  var t = carryTarget(u), n = t ? String(t.unit || '').trim() : nextUnitNum(), f = t ? t.secs[0] : null;
+  if (t && f && f.l && !f._carried && f.l !== nx) return '';   // the next unit already starts with a code of its own
+  return '<button type="button" class="addsec" data-act="nextunit">→ Carry into unit' + (n ? ' ' + esc(n) : ' (new)') + ' <span class="sameends">· starts ' + esc(nx) + '</span></button>';
+}
+var nextUnit = -1, nextTimer = null, carryIdx = -1;
 function unitNext(u, i, box, cur){
   var num = el('u' + i + '_num'); if (num && !String(u.unit == null ? '' : u.unit).trim()) return num;
   for (var j = 0; j < u.secs.length; j++){
@@ -4476,7 +4501,8 @@ function markNext(){
 }
 function queueNext(e){
   var ub = e && e.target && e.target.closest ? e.target.closest('.unit[data-u]') : null; if (ub && e.type !== 'input') nextUnit = +ub.getAttribute('data-u');
-  if (e && e.target && (e.target.id === 'addUnit' || (e.target.closest && e.target.closest('[data-act="nextunit"]')))) nextUnit = -1;
+  if (e && e.target && e.target.id === 'addUnit') nextUnit = -1;
+  if (e && e.target && e.target.closest && e.target.closest('[data-act="nextunit"]')) nextUnit = carryIdx;   // the unit the pair was carried into (set by the click handler)
   clearTimeout(nextTimer); nextTimer = setTimeout(markNext, e && e.type === 'click' ? 320 : 40);
 }
 ['input', 'change', 'click', 'focusin'].forEach(function(ev){ document.addEventListener(ev, queueNext); });
@@ -4608,8 +4634,10 @@ el('units').addEventListener('click', function(e){
     var lr = u.secs[u.secs.length - 1], nlc = lr ? NEXT_END[lr.r] : ''; if (!nlc) return;
     var fromLab = secLabel(u, u.secs.length - 1);
     units.forEach(function(x){ x.secs.forEach(function(q){ q._open = false; }); (x.screens || []).forEach(function(sc){ sc._done = true; }); });
-    var nun = blankUnit(nextUnitNum()); nun.secs[0].l = nlc; nun.secs[0]._carried = true; nun.secs[0]._from = fromLab;
-    sortUnits(); units.push(nun); if (tilesActive()) tileRef = nun; focus = 'u' + units.indexOf(nun) + (nun.unit ? 's0_r' : '_num');
+    var nun = carryTarget(u), isNewU = !nun;
+    if (isNewU){ nun = blankUnit(nextUnitNum()); sortUnits(); units.push(nun); } else if (!nun.secs.length) nun.secs.push(blankRun());
+    nun.secs[0].l = nlc; nun.secs[0]._carried = true; nun.secs[0]._from = fromLab; nun._fold = false; if (secNeeds(nun.secs[0])) nun.secs[0]._open = true;
+    if (tilesActive()) tileRef = nun; nextUnit = carryIdx = units.indexOf(nun); focus = 'u' + units.indexOf(nun) + (nun.unit ? 's0_r' : '_num');
   }
   else if (act === 'addsec'){
     var last = u.secs[u.secs.length - 1], r = blankRun();
