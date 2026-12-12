@@ -2081,7 +2081,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.11-8f2034';
+var APP_VERSION = '2026.12.11-579638';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -8285,12 +8285,26 @@ function v3dBuild(){
   var CURB_H = 6, CURB_W = 8, isCurb = dk.job.mount === 'Top', floorZ = isCurb ? deckZ - CURB_H : deckZ;
   var PONY_T = 6, isPony = dk.job.mount === 'Inside', ponyIn = (job.standoff || 1.5) + 1;
   var chanZ = -dk.job.blockHeight - 0.75, PONY_H = Math.max(1, Math.min(12, chanZ - 0.25 - 0.12 - deckZ));   // the wall and its cap always stop just under the bottom glass channel   // inside mount: posts bracket onto the inside face of a pony wall. Sizes are placeholders until Matt gives real ones.   // top mount sits on a curb on the ground, never on a deck (Matt, 30 Nov)
+  // a unit that steps or slopes DOWN: the level deck stays at the lowest point and everything else is built up from it
+  var up0 = 0; lay.placed.forEach(function(p){ if (p.sec.scr) return; up0 = Math.max(up0, -((p.sec.h0 || 0) + Math.min(0, (p.sec.rake || 0) * p.sec.M))); });
   (showRail ? lay : deckLay).placed.forEach(function(p, pi){
     var grp = new THREE.Group(), c = Math.cos(p.th), s = Math.sin(p.th), m = new THREE.Matrix4();
-    m.set(c, -s, 0, p.x, s, c, 0, p.y, p.sec.rake || 0, 0, 1, p.sec.lift || 0, 0, 0, 0, 1); grp.matrixAutoUpdate = false; grp.matrix.copy(m);   // rake: a sloping section climbs along its length (posts stay plumb, glass rakes with the rail)
-    if (showRail && job.mount === 'Top' && !p.sec.scr && (p.sec.h0 > 0.01 || p.sec.rake)){   // top mount: what the posts stand on where the unit steps or slopes up off the curb
-      var bz = -(p.sec.postH || job.postHeight) - 0.375, bh = Math.max(p.sec.h0 || 0, 0) + Math.abs((p.sec.rake || 0) * p.sec.M) + 0.5;
-      var blk = new THREE.Mesh(new THREE.BoxGeometry(p.sec.M, 8, bh), new THREE.MeshStandardMaterial({ color: 0xcfccc4, roughness: 0.95 })); blk.position.set(p.sec.M / 2, 0, bz - bh / 2); grp.add(blk); }   // a screen section stands taller than the rail beside it
+    var hUp = (p.sec.scr ? 0 : (p.sec.h0 || 0)) + up0;   /* how far this section's start sits above the level deck */
+    m.set(c, -s, 0, p.x, s, c, 0, p.y, p.sec.rake || 0, 0, 1, (p.sec.lift || 0) + up0, 0, 0, 0, 1); grp.matrixAutoUpdate = false; grp.matrix.copy(m);   // rake: a sloping section climbs along its length (posts stay plumb, glass rakes with the rail)
+    // what a stepped or sloping section is mounted on: the wall (fascia), pony wall (inside) or curb (top) is built up under it and follows the slope,
+    // flat on the bottom where it meets the level deck. The group's rake shears anything inside it, so only the bottom needs flattening.
+    if (!p.sec.scr && (hUp > 0.01 || p.sec.rake)){
+      var Ms = p.sec.M, rk = p.sec.rake || 0, wallM = new THREE.MeshStandardMaterial({ color: dk.job.mount === 'Inside' ? 0xa9a59b : 0xcfccc4, roughness: 0.95 });
+      var wedge = function(ya, yb, zTop, worldBot, mat){ var g = new THREE.BoxGeometry(Ms, yb - ya, 1), pa = g.attributes.position;
+        for (var vi = 0; vi < pa.count; vi++){ var vx = pa.getX(vi) + Ms / 2; pa.setXYZ(vi, vx, pa.getY(vi) + (ya + yb) / 2, pa.getZ(vi) > 0 ? zTop : Math.min(zTop, worldBot - hUp - rk * vx)); }
+        g.computeVertexNormals(); var w2 = new THREE.Mesh(g, mat); w2.userData = { slopewall: true, kind: 'wall', tag: 'Wall', label: 'built up under ' + p.sec.tag + (rk ? ' · follows the slope' : ' · at the step') }; grp.add(w2);
+        var we = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: 0x6d6a63 })); grp.add(we); return w2; };
+      if (isCurb) wedge(-CURB_W / 2, CURB_W / 2, deckZ, deckZ - 0.2, wallM);
+      else if (isPony){ wedge(ponyIn, ponyIn + PONY_T, deckZ + PONY_H - 0.1, deckZ + PONY_H - 2, wallM);
+        var cp = new THREE.Mesh(new THREE.BoxGeometry(Ms, PONY_T + 0.5, 2.12), new THREE.MeshStandardMaterial({ color: 0xb9c0c6, metalness: 0.6, roughness: 0.4 })); cp.position.set(Ms / 2, ponyIn + PONY_T / 2, deckZ + PONY_H - 2 + 1.06); cp.userData = { slopewall: true, ponycap: true }; grp.add(cp); }
+      else { var WALL_T = 8, eF = -((job.standoff || 0) + 1); wedge(eF - WALL_T, eF, deckZ, deckZ, wallM); }
+      p.sec._wall = true;
+    }
     if (!showRail){   // before building: just a line where each section runs
       var gl = new THREE.Mesh(new THREE.BoxGeometry(p.sec.M, 1.2, 1.2), ghostM); gl.position.set(p.sec.M / 2, 0, deckZ + 43 - railH); grp.add(gl);
     }
@@ -8486,7 +8500,7 @@ function v3dBuild(){
   S.cur = { b: (showRail ? lay : deckLay).bounds, deckZ: deckZ, legs: legs, post: job.postHeight };
   v3dWorker();
   world.updateMatrixWorld(true);
-  if (!G) window.__v3dScr = function(){ return { wscr: S.wscr.map(function(w){ return { kind: w.kind, size: w.size, posts: w.posts, bays: w.bays, chan: w.chan }; }), secs: lay.placed.map(function(q){ return { tag: q.sec.tag, scr: !!q.sec.scr, lift: q.sec.lift || 0, rake: q.sec.rake || 0, endL: q.sec.endL, endR: q.sec.endR, posts: q.built.parts.filter(function(z){ return z.kind === 'post'; }).map(function(z){ return Math.round((z.z1 - z.z0) * 1000) / 1000; }), chanZ: (q.built.parts.filter(function(z){ return z.kind === 'channel'; })[0] || {}).z0, frost: q.built.parts.filter(function(z){ return z.frost; }).length }; }), deckZ: deckZ }; };
+  if (!G) window.__v3dScr = function(){ return { wscr: S.wscr.map(function(w){ return { kind: w.kind, size: w.size, posts: w.posts, bays: w.bays, chan: w.chan }; }), secs: lay.placed.map(function(q){ return { tag: q.sec.tag, scr: !!q.sec.scr, lift: q.sec.lift || 0, rake: q.sec.rake || 0, wall: !!q.sec._wall, endL: q.sec.endL, endR: q.sec.endR, posts: q.built.parts.filter(function(z){ return z.kind === 'post'; }).map(function(z){ return Math.round((z.z1 - z.z0) * 1000) / 1000; }), chanZ: (q.built.parts.filter(function(z){ return z.kind === 'channel'; })[0] || {}).z0, frost: q.built.parts.filter(function(z){ return z.frost; }).length }; }), deckZ: deckZ }; };
   if (G && G.sandbox){ v3dSbPanel(lay, d); v3dShowPick(null); return; }
   if (G){ v3dGamePanel(); v3dShowPick(null); return; }
   // what was built, in words: the check that it matches what the measurer meant
