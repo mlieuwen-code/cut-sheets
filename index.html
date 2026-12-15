@@ -2081,7 +2081,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.11-579638';
+var APP_VERSION = '2026.12.15-7dafcb';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3050,7 +3050,7 @@ function renumNotes(u, fn){
 function splitRun(u, j){
   var run = u.secs[j], total = parseLen(String(run.len)); if (!(total > 0)) return false;
   var N = 2, pcs, res;
-  while (true){ pcs = piecesFor(run, N); res = splitLens(pcs, total, u); if (N >= 6 || Math.max.apply(null, res.lens) <= MAX_RAIL) break; N++; }
+  while (true){ pcs = piecesFor(run, N); res = splitLens(pcs, total, u); if (N >= 40 || Math.max.apply(null, res.lens) <= MAX_RAIL) break; N++; }   // was capped at 6 pieces, so a 1994" rail kept pieces over 255" (Matt, Dec 15)
   if (totalSecs() + N - 1 > MAX_RUNS){ msg('The cut sheet holds ' + MAX_RUNS + ' sections. No room to split ' + secLabel(u, j) + '.'); return false; }
   var id = 'sp' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
   pcs.forEach(function(c, k){ c._sp = { id: id, n: N, k: k, total: total }; delete c._spLoad; });
@@ -9011,7 +9011,7 @@ function v3dGameJob(G, picks, only){
   runs.forEach(function(run, k){
     var total = v3dNum(run.len), N = 1, lens = [total], pcs = [run];
     if (total > MAX_RAIL){
-      for (N = 2; N <= 6; N++){
+      for (N = 2; N <= 40; N++){
         pcs = []; for (var q = 0; q < N; q++) pcs.push({ l: q ? 'CJO' : run.l, r: q < N - 1 ? 'CJ' : run.r, len: '', scr: run.scr, al: q ? '' : run.al, ar: q < N - 1 ? '' : run.ar });
         var adj = pcs.map(function(pc){ return pieceAdj(pc, m, so).v; }), sum = adj.reduce(function(t, x){ return t + x; }, 0), W = (total + sum) / N;
         lens = adj.map(function(x){ return W - x; }); if (Math.max.apply(null, lens) <= MAX_RAIL) break;
