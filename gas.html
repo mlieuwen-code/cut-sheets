@@ -2073,7 +2073,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.15-7dafcb';
+var APP_VERSION = '2026.12.15-f74f5c';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -3113,7 +3113,8 @@ function stepLine(u, j){
   var su = unitSetup(u), dP = parseLen(String(su.post)), dB = parseLen(String(su.block)), h = transHt(s, dP, dB);
   var tp = transPost(u.secs[j - 1], u.secs[j], su.mount, su.standoff), at = tp && tp.k === 0 ? 'the start of ' + secLabel(u, j) : 'the end of ' + secLabel(u, j - 1);
   var nums = dP > 0 && dB >= 0 ? ': ' + fmtFrac(h.P) + ' post, blocks ' + fmtFrac(h.BL) + ' (' + secLabel(u, j - 1) + ' side) and ' + fmtFrac(h.BR) + ' (' + secLabel(u, j) + ' side)' : ' (set the job’s post and block heights to see its numbers)';
-  return stepTxt(s) + ' · transition post at ' + at + nums;
+  var hi = s > 0 ? secLabel(u, j) : secLabel(u, j - 1);
+  return stepTxt(s) + ' · transition post at ' + at + nums + (u.secs[j].s2 ? (dB >= 0 && dP > 0 ? ' · 2nd block ' + fmtFrac(dB + Math.abs(s)) + ' on the ' + hi + ' side too' : ' · 2 blocks on the ' + hi + ' (high) side') : '');
 }
 function stepDelta(u, j){
   if (j <= 0 || !u.secs[j] || !u.secs[j - 1]) return null;
@@ -3280,7 +3281,10 @@ function stepPlan(rows, hdr){
   rows.forEach(function(r, k){
     var s = stepSigned(r), pv = rows[k - 1]; if (!s || !pv || pv._u !== r._u || pv._j !== r._j - 1) return;
     var tp = transPost(pv, r, mount, so); if (!tp) return;
-    var kk = k + tp.k; (tr[kk] = tr[kk] || {})[tp.t] = transHt(s, dP, dB);
+    var kk = k + tp.k, T0 = transHt(s, dP, dB);
+    // 2 blocks on the high side (Matt, Dec 15): it keeps its regular block and also gets the step block, at the low side's height
+    if (r.s2 && Math.abs(s) > 0){ T0.X = dB + Math.abs(s); T0.XS = s > 0 ? 'R' : 'L'; }
+    (tr[kk] = tr[kk] || {})[tp.t] = T0;
   });
   var flag = rows.map(function(r, k){ return !!tr[k] || own[k] || (linkR[k] && linkR[k].step && linkR[k].owner === k) || (k > 0 && linkR[k - 1] && linkR[k - 1].step && linkR[k - 1].owner === k); });
   var cust = rows.map(function(r, k){ return flag[k] || String(r.cust || '') === 'Yes'; });
@@ -3292,7 +3296,7 @@ function stepPlan(rows, hdr){
     var rp = railPosts(rows[k], mount, so); if (!rp) continue;
     for (var t = 1; t <= rp.n; t++, at++){
       if (at > CP_LAST) return { err: 'Too many custom posts on one sheet (the tab holds ' + (CP_LAST - CP_FIRST + 1) + ')' };
-      if (tr[k] && tr[k][t]){ var T = tr[k][t]; cells.push({ scr: rows[k].scr === 'Yes', dP: dP, dB: dB, row: at, F: f(T.P, dP), G: f(T.BL, dB), H: f(T.BR, dB) }); continue; }
+      if (tr[k] && tr[k][t]){ var T = tr[k][t]; cells.push({ scr: rows[k].scr === 'Yes', dP: dP, dB: dB, row: at, F: f(T.P, dP), G: f(T.BL, dB), H: f(T.BR, dB), X: T.X || '', XS: T.XS || '' }); continue; }
       if (rows[k]._lv){ var LP = rows[k]._lv[t - 1]; cells.push({ scr: rows[k].scr === 'Yes', dP: dP, dB: dB, row: at, F: typeof LP === 'number' ? f(LP, dP) : '', G: '', H: '' }); continue; }
       var h = hts[k], P = h.p, BL = h.b, BR = h.b;
       if (t === 1 && rp.lo && k > 0 && linkR[k - 1] && linkR[k - 1].owner === k){ var ph = hts[k - 1]; P = Math.max(P, ph.p); BL = ph.b; }
@@ -3312,14 +3316,14 @@ function readSteps(runs, cpx){
     if (String(r.cust || '') !== 'Yes') return;
     var rp = railPosts(r, mount, so); if (!rp) return;
     var vals = [];
-    for (var t = 1; t <= rp.n; t++, at++) vals.push({ t: t, F: readCell(cpx, 'F' + at), G: readCell(cpx, 'G' + at), H: readCell(cpx, 'H' + at), x: ['E', 'I', 'J', 'K'].some(function(c){ return readCell(cpx, c + at) !== ''; }) });
+    for (var t = 1; t <= rp.n; t++, at++) vals.push({ t: t, F: readCell(cpx, 'F' + at), G: readCell(cpx, 'G' + at), H: readCell(cpx, 'H' + at), X: readCell(cpx, 'AI' + at), x: ['E', 'I', 'J', 'K'].some(function(c){ return readCell(cpx, c + at) !== ''; }) });
     // a transition post (an end post with a block at two heights, taller by the difference): the step it came from
     vals = vals.filter(function(v){
       var end = (v.t === rp.n && rp.ro) ? 1 : (v.t === 1 && rp.lo) ? 0 : -1; if (end < 0) return true;
       var G = v.G === '' ? dB : v.G, H = v.H === '' ? dB : v.H, F = v.F === '' ? dP : v.F;
       if (typeof G !== 'number' || typeof H !== 'number' || typeof F !== 'number' || Math.abs(G - H) < 1e-6 || Math.abs(F - dP - Math.abs(H - G)) > 1e-6 || Math.abs(Math.min(G, H) - dB) > 1e-6) return true;
       var tg = end === 1 ? runs[idx + 1] : (idx > 0 ? r : null); if (!tg) return true;
-      tg.st = numVal(Math.abs(H - G)); tg.sd = G > H ? 'up' : 'down'; tg._step = true; v.tp = true; return true;
+      tg.st = numVal(Math.abs(H - G)); tg.sd = G > H ? 'up' : 'down'; tg._step = true; if (typeof v.X === 'number' && v.X > 0) tg.s2 = true; v.tp = true; return true;
     });
     if (mount === 'Top') r._lvP = vals.map(function(v){ return !v.tp && typeof v.F === 'number' ? v.F : ''; });
     vals = vals.map(function(v){ return v.tp ? { t: v.t, F: '', G: '', H: '', x: v.x } : v; });
@@ -3539,6 +3543,7 @@ function secOpts(u, j, run, id, showFloats){
     // a section that sits higher or lower than the one before: the post where the two meet becomes a transition post on the Custom Posts tab
     (st ? '<div class="stepdir">' + ['up', 'down'].map(function(d){ var on = (run.sd || 'up') === d; return '<button type="button" class="btn' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="stepdir" data-v="' + d + '">' + (d === 'up' ? '▲ Up' : '▼ Down') + '</button>'; }).join('') + '</div>' +
       '<div class="g2" data-fracslot>' + numField(id + 'st', 'Step height', run.st, { ph: 'e.g. 8', attrs: ' data-key="st"' }) + '</div>' +
+      '<div class="chkrow"><label class="chk" for="' + id + 's2"><input type="checkbox" id="' + id + 's2" data-sfield="s2"' + (run.s2 ? ' checked' : '') + '>2 blocks on the high side (keep the regular block, add the step block)</label></div>' +
       '<div class="stepbox ' + ((stepDelta(u, j) || 1) > 0 ? 'up' : 'down') + '" data-stepline>' + esc(stepLine(u, j)) + '</div>' +
       '<div class="stephint">Both sections keep the job’s post and block heights. Only the transition post where they meet changes, and it goes on the Custom Posts tab. Use CJ → CJO at the step.</div>' : '');
 }
@@ -4147,7 +4152,7 @@ function applyDrawing(u, i){
   var go = function(){
     if (totalSecs() - u.secs.length + d.runs.length > MAX_RUNS) return msg('The cut sheet holds ' + MAX_RUNS + ' sections in total.');
     var rot = ((d.parts[0].r.h0 - 270) % 360 + 360) % 360, old = u.secs;
-    if (u._editing){ d.runs.forEach(function(run, k){ var o = old[k]; if (!o) return; ['_id', 'len', 'fl', 'fr', '_floats', 'ph', 'bh', 'st', 'sd', '_step'].concat(RUN_MORE.map(function(c){ return c.key; })).forEach(function(key){ if (o[key] !== undefined && o[key] !== '') run[key] = o[key]; }); if (o.lenOk && String(o.len || '').trim()){ run.lenOk = true; run._open = false; } }); }
+    if (u._editing){ d.runs.forEach(function(run, k){ var o = old[k]; if (!o) return; ['_id', 'len', 'fl', 'fr', '_floats', 'ph', 'bh', 'st', 'sd', 's2', '_step'].concat(RUN_MORE.map(function(c){ return c.key; })).forEach(function(key){ if (o[key] !== undefined && o[key] !== '') run[key] = o[key]; }); if (o.lenOk && String(o.len || '').trim()){ run.lenOk = true; run._open = false; } }); }
     u._drawn = { W: u._dr.W, H: u._dr.H, done: drawStrokes(u).map(function(st){ return { pts: st.pts, s: st.s, e: st.e, ov: JSON.parse(JSON.stringify(st.ov || {})) }; }) };
     u.secs = d.runs; u._rot = rot; u._feet = (360 - rot) % 360; u._layout = true; u._full = !!u._drFull; u._dr = null; u._drFull = false; u._editing = false;
     renderRuns(); changed();
@@ -4402,6 +4407,10 @@ el('units').addEventListener('change', function(e){
   if (t.getAttribute('data-ufield') === 'mountdiff'){
     p.u.mountDiff = t.checked; if (!t.checked){ p.u.mount = ''; p.u.standoff = ''; }
     renderRuns(); changed(); return;
+  }
+  if (t.getAttribute('data-sfield') === 's2' && p.j >= 0){   // step: 2 blocks on the high side of the transition post
+    var s2r = p.u.secs[p.j]; if (t.checked) s2r.s2 = true; else delete s2r.s2;
+    var s2l = p.sec && p.sec.querySelector('[data-stepline]'); if (s2l) s2l.textContent = stepLine(p.u, p.j); changed(); return;
   }
   if (t.getAttribute('data-sfield') === 'gate' && p.j >= 0){
     var gr = p.u.secs[p.j]; gr.gate = t.checked; if (t.checked){ gr.l = 'E'; gr.r = 'E'; gr.ns = 'Yes'; } else { gr.ns = ''; gr.gposts = false; }
@@ -4728,7 +4737,7 @@ el('units').addEventListener('click', function(e){
     me.l = CARRY[s1.r] || s1.r || ''; me.r = s1.l || '';
     me.len = s1.len == null ? '' : s1.len; me.lenOk = String(me.len || '').trim() !== '';
     [['fl', 'fr'], ['ol', 'or'], ['pl', 'pr'], ['al', 'ar']].forEach(function(k){ me[k[0]] = s1[k[1]] == null ? '' : s1[k[1]]; me[k[1]] = s1[k[0]] == null ? '' : s1[k[0]]; });
-    ['ns', 'scr', 'mid', 'slope', 'cust', 'ph', 'bh', 'st', 'sd', '_step', '_floatRail'].forEach(function(k){ me[k] = s1[k] == null ? '' : s1[k]; });
+    ['ns', 'scr', 'mid', 'slope', 'cust', 'ph', 'bh', 'st', 'sd', 's2', '_step', '_floatRail'].forEach(function(k){ me[k] = s1[k] == null ? '' : s1[k]; });
     me.hi = s1.hi === 'L' ? 'R' : (s1.hi === 'R' ? 'L' : (s1.hi || ''));
     me._floats = !!(String(me.fl || '').trim() || String(me.fr || '').trim()); me._floatsOk = s1._floatsOk;
     delete me._sp; delete me._spInfo; delete me._spOff; me._carried = false; me._open = false;
@@ -4745,7 +4754,7 @@ el('units').addEventListener('click', function(e){
     src._open = false;
     // the last section already ends the way .1 starts (E → F … F → E, say): fill it in instead of adding another
     var mt = mirrorTarget(u);
-    if (mt >= 0){ var tg = u.secs[mt]; ['len', 'lenOk', 'fl', 'fr', 'ol', 'or', 'pl', 'pr', 'al', 'ar', 'ns', 'scr', 'mid', 'slope', 'hi', 'cust', 'ph', 'bh', 'st', 'sd', '_step', '_floats', '_floatsOk'].forEach(function(k){ if (mr[k] !== undefined) tg[k] = mr[k]; }); tg._open = false; delete tg._sp; flashSec = { u: u, j: mt }; }
+    if (mt >= 0){ var tg = u.secs[mt]; ['len', 'lenOk', 'fl', 'fr', 'ol', 'or', 'pl', 'pr', 'al', 'ar', 'ns', 'scr', 'mid', 'slope', 'hi', 'cust', 'ph', 'bh', 'st', 'sd', 's2', '_step', '_floats', '_floatsOk'].forEach(function(k){ if (mr[k] !== undefined) tg[k] = mr[k]; }); tg._open = false; delete tg._sp; flashSec = { u: u, j: mt }; }
     else { u.secs.push(mr); flashSec = { u: u, j: u.secs.length - 1 }; }
   }
   else if (act === 'dup'){ var c = JSON.parse(JSON.stringify(u.secs[j])); delete c._id; c.len = ''; c.lenOk = false; c._open = true; delete c._sp; delete c._spInfo; delete c._spOff; u.secs.splice(j + 1, 0, c); focus = 'u' + p.i + 's' + (j + 1) + '_len'; }
@@ -5004,6 +5013,11 @@ function makeBlob(xml, steps, chan){
         if (!scrT) { cx = writeCell(cx, k + c.row, v); return; }
         if (c.scr){ var dl = Math.round((c[k] - (k === 'F' ? c.dP : c.dB)) * 1e6) / 1e6; cx = cpCell(cx, k + c.row, null, 'SCREENS!$B$' + (k === 'F' ? 10 : 13) + (dl < 0 ? '' : '+') + dl); }
         else cx = cpCell(cx, k + c.row, null, null, v); }); });
+      // 2nd block (high side of a step): AI = height, AJ = side. Older templates have no 2ND BLOCK column: leave them alone
+      if (/2ND BLOCK/.test(cx) || /<c r="AI9"/.test(cx)){
+        for (var r2 = CP_FIRST; r2 <= CP_LAST; r2++) ['AI', 'AJ'].forEach(function(c){ if (readCell(cx, c + r2) !== '') cx = writeCell(cx, c + r2, ''); });
+        (steps || []).forEach(function(c){ if (c.X === '' || c.X == null) return; cx = writeCell(cx, 'AI' + c.row, Math.round(c.X * 1e6) / 1e6); cx = writeCell(cx, 'AJ' + c.row, c.XS); });
+      }
       z.file(customPath, cx, { createFolders: false });
     }) : Promise.resolve();
     return cp.then(function(){ return putChanSheet(z, chan || []); }).then(function(){ return z.file('xl/workbook.xml').async('string'); }).then(function(wb){
