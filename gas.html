@@ -2073,7 +2073,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.15-f74f5c';
+var APP_VERSION = '2026.12.16-db821c';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2386,7 +2386,7 @@ function parseSpecs(L, RT, ET, inputXml){
     endDesc = {}; endCh = {}; railMax = {};
     for (var q = 4; q <= 110; q++){ var ek = readCell(ET, 'A' + q), eb = readCell(ET, 'E' + q), ec = readCell(ET, 'F' + q); if (ek !== '' && typeof eb === 'number') endCh[String(ek)] = [eb, typeof ec === 'number' ? ec : 0]; }
     var gnum = function(ref, d){ var v = readCell(ET, ref); return typeof v === 'number' ? v : d; };
-    geo = { p: gnum('S7', 2), ang: gnum('S10', 90), gap: gnum('S11', 1.25), top: gnum('W15', 0), tg: gnum('S6', 0.35355339), rw: gnum('S8', 2.5), rwf: gnum('S9', 3), dir: {} };
+    geo = { p: gnum('S7', 2), ang: gnum('S10', 90), gap: gnum('S11', 1.25), top: gnum('W15', 0), tg: gnum('S6', 0.35355339), rw: gnum('S8', 2.5), rwf: gnum('S9', 3), dcg: gnum('S18', 0), dir: {} };
     for (var q2 = 11; q2 <= 14; q2++){ var gc = readCell(ET, 'V' + q2), gd = readCell(ET, 'W' + q2); if (gc !== '' && typeof gd === 'number') geo.dir[String(gc)] = gd; }
     if (!Object.keys(geo.dir).length) geo.dir = { FA: 1, IA: -1, '6EPA': -1 };
     for (var q3 = 4; q3 <= 21; q3++){ var rn = readCell(RT, 'A' + q3), rm = readCell(RT, 'E' + q3); if (rn !== '' && typeof rm === 'number') railMax[String(rn)] = rm; }
@@ -2760,8 +2760,11 @@ function swNotes(u){ return u.secs.map(function(r, j){ var c = swOn(r) ? swCalc(
 // ---------- long-rail splitter: over 255" splits into pieces joined by CJ / CJO, every piece gets the same channels ----------
 var MAX_RAIL = 255, endCh = {}, railMax = {}, railFam = {}, geo = { p: 2, ang: 90, gap: 1.25, top: 0, tg: 0.35355339, rw: 2.5, rwf: 3, dir: { FA: 1, IA: -1, '6EPA': -1 } };
 // channel deduction for one end, the same way the ENGINE tab works it out (base + coeff x standoff; angled double corners by geometry)
-function chDed(code, mount, g, ang){
+function chDed(code, mount, g, ang, sl){
   var d = geo.dir[code] || 0;
+  // DC on a template with a DC post gap (SPEC_EndTypes S18, Matt's Dec 16 template): each post face sits gap/2 from the break, measured
+  // level, and the deduction is taken along this rail's own slope (posts plumb): -(gap/2 + post) / cos(slope)
+  if (d === 2 && geo.dcg > 0){ var cs = Math.cos((fNum(sl) || 0) * Math.PI / 180); return -(geo.dcg / 2 + geo.p) / cs; }
   if (d){
     var bc = g + (mount === 'Top' ? geo.top : 0), bg = d === 2 ? 0 : d === 1 ? bc : -(bc + geo.p), a = parseLen(String(ang == null ? '' : ang)), A = ((a > 0 ? a : geo.ang) / 2) * Math.PI / 180;
     return -((geo.gap / 2 - bg * Math.cos(A)) / Math.sin(A) + geo.p);
@@ -2780,7 +2783,7 @@ function trDed(code, mount, g, ang, flat){
 function pieceAdj(run, mount, so){
   var m = run.ns === 'Yes' ? 'Top' : mount, g = m === 'Top' ? 0 : (parseLen(String(so == null ? '' : so)) || 0);
   var fl = parseLen(String(run.fl == null ? '' : run.fl)), fr = parseLen(String(run.fr == null ? '' : run.fr));
-  var a = fl > 0 ? -fl - 2 : chDed(run.l, m, g, run.al), b = fr > 0 ? -fr - 2 : chDed(run.r, m, g, run.ar);
+  var a = fl > 0 ? -fl - 2 : chDed(run.l, m, g, run.al, run.slope), b = fr > 0 ? -fr - 2 : chDed(run.r, m, g, run.ar, run.slope);
   return { v: (a === null ? 0 : a) + (b === null ? 0 : b), guess: a === null || b === null };
 }
 function chanInfo(W, run, rail){
@@ -2800,7 +2803,7 @@ var OPS_NAME = { CC: 'C-C', OO: 'O-O', TP: 'Tape' };
 function opsEnds(u, run){
   var st = unitSetup(u), m = run.ns === 'Yes' ? 'Top' : st.mount, g = m === 'Top' ? 0 : (parseLen(String(st.standoff == null ? '' : st.standoff)) || 0);
   var fl = parseLen(String(run.fl == null ? '' : run.fl)), fr = parseLen(String(run.fr == null ? '' : run.fr));
-  var a = fl > 0 ? -fl - 2 : chDed(run.l, m, g, run.al), b = fr > 0 ? -fr - 2 : chDed(run.r, m, g, run.ar);
+  var a = fl > 0 ? -fl - 2 : chDed(run.l, m, g, run.al, run.slope), b = fr > 0 ? -fr - 2 : chDed(run.r, m, g, run.ar, run.slope);
   return { a: a === null ? 0 : a, b: b === null ? 0 : b };
 }
 // rows[k] lines up with run.ops[k]: null = blank, NaN = needs checking, else that row's channel length
@@ -3067,6 +3070,20 @@ function splitRun(u, j){
 function groupAt(u, id){ var out = []; u.secs.forEach(function(r, j){ if (r._sp && r._sp.id === id) out.push(j); }); return out; }
 function unlinkSplit(u, id){ groupAt(u, id).forEach(function(j){ delete u.secs[j]._sp; delete u.secs[j]._spInfo; }); }
 // keep split pieces matched when their codes, floats, angles or the standoff change; drop links that no longer make sense
+// "Even out the channels": move the joints so each piece's channels land on a whole 1/16 (some pieces 1/16 longer than others) and the
+// channels + posts add up to the run within 1/16. Returns the joints (from the left end) or null.
+function fitJoints(u, id){
+  var js = groupAt(u, id); if (js.length < 2) return null;
+  var pcs = js.map(function(j){ return u.secs[j]; }), sp = pcs[0]._sp, st = unitSetup(u), eq = splitLens(pcs, sp.total, u);
+  var adj = pcs.map(function(p){ return pieceAdj(p, st.mount, st.standoff).v; }), ch = pcs.map(function(p, k){ return chanInfo(eq.lens[k] + adj[k], p, st.rail); });
+  var need = 0, built = 0, lens = [];
+  for (var k = 0; k < pcs.length - 1; k++){
+    var n = ch[k].n; need += eq.lens[k] + adj[k] - 2 * (n - 1);
+    var e = Math.round((need - built) / n * 16) / 16; built += n * e; lens.push(n * e + 2 * (n - 1) - adj[k]);
+  }
+  var cum = 0, cj = lens.map(function(L){ cum += L; return Math.round(cum * 1e4) / 1e4; });
+  return cj[cj.length - 1] < sp.total - 1 ? cj : null;
+}
 function resplitUnit(u){
   var seen = {};
   u.secs.forEach(function(r){
@@ -3079,7 +3096,10 @@ function resplitUnit(u){
     var zsp = parseZones(pcs[0]._sp.np), at0 = 0;
     if (zsp.length) pcs.forEach(function(p, k){ var a0 = at0, a1 = at0 + res.lens[k]; at0 = a1;
       delete p.npz; p.np = fmtZones(zsp.filter(function(z){ return z.b > a0 && z.a < a1; }).map(function(z){ return { a: Math.round((Math.max(z.a, a0) - a0) * 16) / 16, b: Math.round((Math.min(z.b, a1) - a0) * 16) / 16 }; })); p._npSplit = true; });
-    pcs.forEach(function(p, k){ p.len = String(Math.round(res.lens[k] * 1e4) / 1e4); p.lenOk = true; p._spOff = Math.round(res.offs[k] * 1e4) / 1e4; p._spInfo = { guess: res.guess, ch: ch[0], chs: ch, match: match, longest: Math.max.apply(null, res.lens), custom: !!cj }; });
+    // channels are cut to the nearest 1/16 and equal on a piece, so over a long run the pieces can come out short or long (Matt, Dec 16):
+    // fit = what the cut channels + posts add up to, less what the run needs (− = short)
+    var fit = 0; pcs.forEach(function(p, k){ var c = ch[k]; fit += c.n * c.each + 2 * (c.n - 1) - (res.W != null ? res.W : res.lens[k] + pieceAdj(p, st.mount, st.standoff).v); });
+    pcs.forEach(function(p, k){ p.len = String(Math.round(res.lens[k] * 1e4) / 1e4); p.lenOk = true; p._spOff = Math.round(res.offs[k] * 1e4) / 1e4; p._spInfo = { guess: res.guess, ch: ch[0], chs: ch, match: match, longest: Math.max.apply(null, res.lens), custom: !!cj, fit: Math.round(fit * 1e4) / 1e4 }; });
   });
 }
 function relinkSplits(u){
@@ -3113,8 +3133,8 @@ function stepLine(u, j){
   var su = unitSetup(u), dP = parseLen(String(su.post)), dB = parseLen(String(su.block)), h = transHt(s, dP, dB);
   var tp = transPost(u.secs[j - 1], u.secs[j], su.mount, su.standoff), at = tp && tp.k === 0 ? 'the start of ' + secLabel(u, j) : 'the end of ' + secLabel(u, j - 1);
   var nums = dP > 0 && dB >= 0 ? ': ' + fmtFrac(h.P) + ' post, blocks ' + fmtFrac(h.BL) + ' (' + secLabel(u, j - 1) + ' side) and ' + fmtFrac(h.BR) + ' (' + secLabel(u, j) + ' side)' : ' (set the job’s post and block heights to see its numbers)';
-  var hi = s > 0 ? secLabel(u, j) : secLabel(u, j - 1);
-  return stepTxt(s) + ' · transition post at ' + at + nums + (u.secs[j].s2 ? (dB >= 0 && dP > 0 ? ' · 2nd block ' + fmtFrac(dB + Math.abs(s)) + ' on the ' + hi + ' side too' : ' · 2 blocks on the ' + hi + ' (high) side') : '');
+  var lo = s > 0 ? secLabel(u, j - 1) : secLabel(u, j);
+  return stepTxt(s) + ' · transition post at ' + at + nums + (u.secs[j].s2 ? (dB >= 0 && dP > 0 ? ' · 2nd block ' + fmtFrac(dB) + ' (regular) on the ' + lo + ' side too' : ' · 2 blocks on the ' + lo + ' (low) side') : '');
 }
 function stepDelta(u, j){
   if (j <= 0 || !u.secs[j] || !u.secs[j - 1]) return null;
@@ -3198,7 +3218,7 @@ function laserPosts(u){
     // exact post centres, same maths as the sheet's ENGINE: the channel starts past the left end's deduction (or a float post),
     // is cut into equal pieces, and each mid post (2") sits between two pieces
     var m = run.ns === 'Yes' ? 'Top' : st.mount, g = m === 'Top' ? 0 : (parseLen(String(st.standoff == null ? '' : st.standoff)) || 0);
-    var dl = fl > 0 ? -fl - 2 : chDed(run.l, m, g, run.al), ch = chanInfo(L + pieceAdj(run, st.mount, st.standoff).v, run), s0 = dl === null ? null : -dl;
+    var dl = fl > 0 ? -fl - 2 : chDed(run.l, m, g, run.al, run.slope), ch = chanInfo(L + pieceAdj(run, st.mount, st.standoff).v, run), s0 = dl === null ? null : -dl;
     var at = function(x){ return fmtFrac(Math.round(x * 16) / 16).replace(/^≈ /, '') + ' from left end of ' + secLabel(u, j) + ' (post centre)'; };
     for (var t = 1; t <= rp.n; t++){
       var lab, hint = '', pos = null, kind = 'mid';
@@ -3282,8 +3302,8 @@ function stepPlan(rows, hdr){
     var s = stepSigned(r), pv = rows[k - 1]; if (!s || !pv || pv._u !== r._u || pv._j !== r._j - 1) return;
     var tp = transPost(pv, r, mount, so); if (!tp) return;
     var kk = k + tp.k, T0 = transHt(s, dP, dB);
-    // 2 blocks on the high side (Matt, Dec 15): it keeps its regular block and also gets the step block, at the low side's height
-    if (r.s2 && Math.abs(s) > 0){ T0.X = dB + Math.abs(s); T0.XS = s > 0 ? 'R' : 'L'; }
+    // top rail runs through (Matt, Dec 16): the LOW side keeps the regular (job) block as well as its step block
+    if (r.s2 && Math.abs(s) > 0){ T0.X = dB; T0.XS = s > 0 ? 'L' : 'R'; }
     (tr[kk] = tr[kk] || {})[tp.t] = T0;
   });
   var flag = rows.map(function(r, k){ return !!tr[k] || own[k] || (linkR[k] && linkR[k].step && linkR[k].owner === k) || (k > 0 && linkR[k - 1] && linkR[k - 1].step && linkR[k - 1].owner === k); });
@@ -3311,12 +3331,12 @@ function stepPlan(rows, hdr){
 function readSteps(runs, cpx){
   if (!cpx || !runs.length) return;
   var mount = String(header.B7 || ''), so = header.B11, at = CP_FIRST;
-  var dP = parseLen(String(header.B12)), dB = parseLen(String(header.B13));
+  var dP = parseLen(String(header.B12)), dB = parseLen(String(header.B13)), lr = cp2LR(cpx);
   runs.forEach(function(r, idx){
     if (String(r.cust || '') !== 'Yes') return;
     var rp = railPosts(r, mount, so); if (!rp) return;
     var vals = [];
-    for (var t = 1; t <= rp.n; t++, at++) vals.push({ t: t, F: readCell(cpx, 'F' + at), G: readCell(cpx, 'G' + at), H: readCell(cpx, 'H' + at), X: readCell(cpx, 'AI' + at), x: ['E', 'I', 'J', 'K'].some(function(c){ return readCell(cpx, c + at) !== ''; }) });
+    for (var t = 1; t <= rp.n; t++, at++) vals.push({ t: t, F: readCell(cpx, 'F' + at), G: readCell(cpx, 'G' + at), H: readCell(cpx, 'H' + at), X: lr ? (readCell(cpx, 'I' + at) || readCell(cpx, 'J' + at)) : readCell(cpx, 'AI' + at), x: (lr ? ['E', 'K', 'L', 'M'] : ['E', 'I', 'J', 'K']).some(function(c){ return readCell(cpx, c + at) !== ''; }) });
     // a transition post (an end post with a block at two heights, taller by the difference): the step it came from
     vals = vals.filter(function(v){
       var end = (v.t === rp.n && rp.ro) ? 1 : (v.t === 1 && rp.lo) ? 0 : -1; if (end < 0) return true;
@@ -3367,6 +3387,8 @@ function splitNote(u, j){
   var first = u.secs[i0], sp = first._sp, cum = 0, joints = [];
   for (var k = i0; k < j; k++){ cum += parseLen(String(u.secs[k].len)) || 0; joints.push(cum); }
   if (inf.custom) line = inf.chs.map(function(c, k){ return names[k] + ': ' + c.n + ' @ ' + fmtFrac(c.each).replace(/"$/, ''); }).join(' · ') + '. Custom joints, so the channels differ between pieces.' + (inf.longest > MAX_RAIL ? ' A piece is still over ' + MAX_RAIL + '.' : '');
+  var fit = inf.guess || inf.fit == null ? null : inf.fit, off = fit !== null && Math.abs(fit) >= 1 / 32;
+  if (fit !== null) line += ' Cut to the 1/16, the channels and posts add up to ' + (off ? fmtFrac(Math.round(Math.abs(fit) * 16) / 16).replace(/^≈ /, '').replace(/^0 /, '') + (fit < 0 ? ' short' : ' long') + ' over the whole run.' : 'the run (within 1/32").');
   var editing = !!(first._spEdit || inf.custom), bad = sp.cj && !inf.custom;
   var ed = editing ? '<div class="spjoints" data-fracslot>' + joints.map(function(x, k){
       var v = sp.cj && sp.cj[k] != null ? sp.cj[k] : '';
@@ -3375,7 +3397,7 @@ function splitNote(u, j){
     }).join('') + (bad ? '<div class="lvmiss">Each joint has to be past the one before it and short of the end of the rail.</div>' : '') + '</div>' : '';
   return '<div class="splitnote' + (inf.guess || (!inf.match && !inf.custom) || bad || inf.longest > MAX_RAIL ? ' warn' : '') + '" data-s="' + i0 + '"><div><b>' + esc(names.join(' + ')) + '</b> split from ' + esc(fmtFrac(r._sp.total)) + '. ' + esc(line) +
     ' Joined with CJ → CJO' + (joints.length ? ', joint' + (joints.length === 1 ? '' : 's') + ' at ' + joints.map(function(x){ return fmtFrac(Math.round(x * 16) / 16).replace(/^≈ /, ''); }).join(', ') + ' from the left end' : '') + '.</div>' + ed +
-    '<div class="spbtns">' + (editing ? '<button type="button" class="btn ghost" data-act="spequal">Equal pieces</button>' : '<button type="button" class="btn ghost" data-act="spcustom">Custom joint</button>') +
+    '<div class="spbtns">' + (Math.abs(fit) > 1 / 16 + 1e-6 && !(inf.longest > MAX_RAIL) ? '<button type="button" class="btn ghost" data-act="spfit">Even out the channels</button>' : '') + (editing ? '<button type="button" class="btn ghost" data-act="spequal">Equal pieces</button>' : '<button type="button" class="btn ghost" data-act="spcustom">Custom joint</button>') +
     '<button type="button" class="btn ghost" data-act="unsplit">Undo split</button></div></div>';
 }
 function unitSum(u){
@@ -3543,7 +3565,7 @@ function secOpts(u, j, run, id, showFloats){
     // a section that sits higher or lower than the one before: the post where the two meet becomes a transition post on the Custom Posts tab
     (st ? '<div class="stepdir">' + ['up', 'down'].map(function(d){ var on = (run.sd || 'up') === d; return '<button type="button" class="btn' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="stepdir" data-v="' + d + '">' + (d === 'up' ? '▲ Up' : '▼ Down') + '</button>'; }).join('') + '</div>' +
       '<div class="g2" data-fracslot>' + numField(id + 'st', 'Step height', run.st, { ph: 'e.g. 8', attrs: ' data-key="st"' }) + '</div>' +
-      '<div class="chkrow"><label class="chk" for="' + id + 's2"><input type="checkbox" id="' + id + 's2" data-sfield="s2"' + (run.s2 ? ' checked' : '') + '>2 blocks on the high side (keep the regular block, add the step block)</label></div>' +
+      '<div class="chkrow"><label class="chk" for="' + id + 's2"><input type="checkbox" id="' + id + 's2" data-sfield="s2"' + (run.s2 ? ' checked' : '') + '>Top rail runs through: 2 blocks on the low side (step block + regular block)</label></div>' +
       '<div class="stepbox ' + ((stepDelta(u, j) || 1) > 0 ? 'up' : 'down') + '" data-stepline>' + esc(stepLine(u, j)) + '</div>' +
       '<div class="stephint">Both sections keep the job’s post and block heights. Only the transition post where they meet changes, and it goes on the Custom Posts tab. Use CJ → CJO at the step.</div>' : '');
 }
@@ -4408,7 +4430,7 @@ el('units').addEventListener('change', function(e){
     p.u.mountDiff = t.checked; if (!t.checked){ p.u.mount = ''; p.u.standoff = ''; }
     renderRuns(); changed(); return;
   }
-  if (t.getAttribute('data-sfield') === 's2' && p.j >= 0){   // step: 2 blocks on the high side of the transition post
+  if (t.getAttribute('data-sfield') === 's2' && p.j >= 0){   // step: top rail runs through, 2 blocks on the low side of the transition post
     var s2r = p.u.secs[p.j]; if (t.checked) s2r.s2 = true; else delete s2r.s2;
     var s2l = p.sec && p.sec.querySelector('[data-stepline]'); if (s2l) s2l.textContent = stepLine(p.u, p.j); changed(); return;
   }
@@ -4676,6 +4698,7 @@ el('units').addEventListener('click', function(e){
   else if (act === 'split'){ if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); var spr = u.secs[j]; spr.lenOk = true; delete spr._noSplit; if (!splitRun(u, j)) return; }
   else if (act === 'unsplit'){ unsplit(u, j); }
   else if (act === 'spcustom'){ u.secs[j]._spEdit = true; u._splitOpen = true; focus = 'sj' + j + '_0'; }
+  else if (act === 'spfit'){ var fsp = u.secs[j]._sp, fcj = fsp && fitJoints(u, fsp.id); if (fcj){ fsp.cj = fcj.map(function(x){ return numVal(x); }); u.secs[j]._spEdit = true; u._splitOpen = true; resplitUnit(u); } }
   else if (act === 'spequal'){ delete u.secs[j]._spEdit; if (u.secs[j]._sp) delete u.secs[j]._sp.cj; resplitUnit(u); }
   else if (act === 'open'){ u.secs[j]._open = true; focus = 'u' + p.i + 's' + j + '_len'; }
   else if (act === 'close'){ u.secs[j]._open = false; }
@@ -4989,6 +5012,8 @@ function buildNotesBlob(list){
   return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: XLSX_TYPE });
 }
 // CUSTOM POSTS F/G/H on the screens template: the template's own formula for that cell
+// CUSTOM POSTS with 2nd Block L / R input columns (I / J, cut in Q / R; Matt's template, Dec 16): Standoff etc. sit in K–M
+function cp2LR(cx){ return /\$J10=""/.test(cx || ''); }
 function cpScrF(c, r){ return 'IF(AND($A' + r + '<>"",COUNTIFS(INPUT!$A$20:$A$119,$A' + r + ',INPUT!$X$20:$X$119,"Yes")>0),SCREENS!$B$' + (c === 'F' ? 10 : 13) + ',"")'; }
 // set one existing cell to a formula (f, or g) or a number (v), keeping its style; formulas are XML-escaped here
 function cpCell(x, ref, f, g, v){
@@ -5013,8 +5038,13 @@ function makeBlob(xml, steps, chan){
         if (!scrT) { cx = writeCell(cx, k + c.row, v); return; }
         if (c.scr){ var dl = Math.round((c[k] - (k === 'F' ? c.dP : c.dB)) * 1e6) / 1e6; cx = cpCell(cx, k + c.row, null, 'SCREENS!$B$' + (k === 'F' ? 10 : 13) + (dl < 0 ? '' : '+') + dl); }
         else cx = cpCell(cx, k + c.row, null, null, v); }); });
-      // 2nd block (high side of a step): AI = height, AJ = side. Older templates have no 2ND BLOCK column: leave them alone
-      if (/2ND BLOCK/.test(cx) || /<c r="AI9"/.test(cx)){
+      // 2nd block (low side of a step, top rail runs through): I = 2nd Block L, J = 2nd Block R
+      if (cp2LR(cx)){
+        for (var r3 = CP_FIRST; r3 <= CP_LAST; r3++) ['I', 'J'].forEach(function(c){ if (readCell(cx, c + r3) !== '') cx = writeCell(cx, c + r3, ''); });
+        (steps || []).forEach(function(c){ if (c.X === '' || c.X == null) return; cx = writeCell(cx, (c.XS === 'R' ? 'J' : 'I') + c.row, Math.round(c.X * 1e6) / 1e6); });
+      }
+      // Dec 15 sheets: AI = height, AJ = side. Older templates have no 2ND BLOCK column: leave them alone
+      else if (/2ND BLOCK/.test(cx) || /<c r="AI9"/.test(cx)){
         for (var r2 = CP_FIRST; r2 <= CP_LAST; r2++) ['AI', 'AJ'].forEach(function(c){ if (readCell(cx, c + r2) !== '') cx = writeCell(cx, c + r2, ''); });
         (steps || []).forEach(function(c){ if (c.X === '' || c.X == null) return; cx = writeCell(cx, 'AI' + c.row, Math.round(c.X * 1e6) / 1e6); cx = writeCell(cx, 'AJ' + c.row, c.XS); });
       }
@@ -8290,7 +8320,10 @@ function v3dBuild(){
   var railH = job.flat ? 1 : 2, deckZ = job.mount === 'Top' ? -job.postHeight - 0.375 : railH - (job.scrDeck || 43), legs = [];
   var CURB_H = 6, CURB_W = 8, isCurb = dk.job.mount === 'Top', floorZ = isCurb ? deckZ - CURB_H : deckZ;
   var PONY_T = 6, isPony = dk.job.mount === 'Inside', ponyIn = (job.standoff || 1.5) + 1;
-  var chanZ = -dk.job.blockHeight - 0.75, PONY_H = Math.max(1, Math.min(12, chanZ - 0.25 - 0.12 - deckZ));   // the wall and its cap always stop just under the bottom glass channel   // inside mount: posts bracket onto the inside face of a pony wall. Sizes are placeholders until Matt gives real ones.   // top mount sits on a curb on the ground, never on a deck (Matt, 30 Nov)
+  // inside mount (Matt, 15 Dec): the rail stays about 43 off the deck and the posts' brackets mount on the pony wall right under the cap flashing,
+  // so the wall comes up to meet the posts: a shorter post means a taller pony wall. Post bottom = -post (z 0 is the post top); bracket top = -post + bracket;
+  // the flashing laps 2 down the face, so the wall top sits 2 above the bracket top.
+  var chanZ = -dk.job.blockHeight - 0.75, PONY_BH = dk.job.bracketHeight || 5, PONY_H = Math.max(1, Math.min(40, -(dk.job.postHeight || 39) + PONY_BH + 2 - deckZ));   // the wall and its cap always stop just under the bottom glass channel   // inside mount: posts bracket onto the inside face of a pony wall. Sizes are placeholders until Matt gives real ones.   // top mount sits on a curb on the ground, never on a deck (Matt, 30 Nov)
   // a unit that steps or slopes DOWN: the level deck stays at the lowest point and everything else is built up from it
   var up0 = 0; lay.placed.forEach(function(p){ if (p.sec.scr) return; up0 = Math.max(up0, -((p.sec.h0 || 0) + Math.min(0, (p.sec.rake || 0) * p.sec.M))); });
   (showRail ? lay : deckLay).placed.forEach(function(p, pi){
@@ -9010,7 +9043,7 @@ function v3dGameJob(G, picks, only){
   // channels and top rails are worked out with the angle formula, the same as the cut sheet
   if (G.sandbox && v3dSb){ var isAng = function(c){ return /^(FA|IA|6EPA)$/.test(String(c || '')); }, angAt = function(j){ var a = v3dNum((v3dSb.ang || {})[j]); return String(a > 91 && a < 179 ? a : 135); };
     runs.forEach(function(run, k){ var j = ix[k]; if (isAng(run.l) && j > 0) run.al = angAt(j - 1); if (isAng(run.r) && j < v3dSb.rows.length - 1) run.ar = angAt(j); }); }
-  var st = { mount: m, rail: G.sandbox ? (v3dSb.rail || 'Glass') : v3dRail === 'Picket' ? V3D_PICKET : 'Glass', standoff: m === 'Top' ? '' : '1 1/2', post: m === 'Top' ? '40 1/2' : m === 'Inside' ? '39' : '49 1/2', block: m === 'Inside' ? '27 7/8' : '38 5/16',   // inside mount: block set so the bottom channel sits 1/4 in above the cap flashing on a 12 in pony wall (Matt, 30 Nov)
+  var st = { mount: m, rail: G.sandbox ? (v3dSb.rail || 'Glass') : v3dRail === 'Picket' ? V3D_PICKET : 'Glass', standoff: m === 'Top' ? '' : '1 1/2', post: m === 'Top' ? '40 1/2' : m === 'Inside' ? '36' : '49 1/2', block: m === 'Inside' ? '27 7/8' : '38 5/16',   // inside mount: a 36 post puts its brackets right under the flashing of a 12 in pony wall, and the block keeps the bottom channel 1/4 in above the flashing (Matt, 30 Nov / 15 Dec)
     colour: 'Carbon Black' };
   // A rail over MAX_RAIL is split the way the app splits it on Confirm: N matching pieces joined CJ → CJO, every piece with the same channel run.
   var so = m === 'Top' ? '' : '1 1/2', R2 = [], tags = [], src = [], splits = {};
@@ -9450,7 +9483,7 @@ document.addEventListener('click', function(e){
     else go();
   }, 400);
 })();
-window.__test = { chDed: chDed, trDed: trDed, parseLen: parseLen, fmtFrac: fmtFrac, writeCell: writeCell, readCell: readCell, CARRY: CARRY, natMids: function(len, l, r){ return natMids({ secs: [] }, { len: String(len), l: l || 'E', r: r || 'E' }); }, towerKey: towerKey };
+window.__test = { chDed: chDed, trDed: trDed, parseLen: parseLen, fmtFrac: fmtFrac, writeCell: writeCell, readCell: readCell, CARRY: CARRY, natMids: function(len, l, r){ return natMids({ secs: [] }, { len: String(len), l: l || 'E', r: r || 'E' }); }, towerKey: towerKey, units: function(){ return units; }, W: function(u, s){ var st = unitSetup(u); return parseLen(String(s.len)) + pieceAdj(s, st.mount, st.standoff).v; } };
 
 // Google-hosted copy: the template and the saving both go through the Apps Script (runs as the owner).
 function startNew(restore){
