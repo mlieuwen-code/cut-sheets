@@ -733,6 +733,15 @@ input.rmbad{border-color:var(--bad)!important;background:var(--badbg)!important}
 .rmtoast.on .rmbar{animation:rmbar 4s linear forwards}
 @keyframes rmbar{to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.rmshake,.rmtoast.on .rmbar{animation:none}.rmtoast,.rmtoast.on{transition:none}}
+/* voice input (preview) */
+.vmic{position:fixed;left:14px;bottom:86px;z-index:60;border:0;border-radius:999px;padding:12px 18px;font-family:inherit;font-weight:700;font-size:17px;line-height:1;background:var(--chip2,#1d3b53);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.vmic.on{background:#c62828;animation:vpulse 1.6s infinite}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 0 rgba(198,40,40,.45)}50%{box-shadow:0 0 0 10px rgba(198,40,40,0)}}
+.vstrip{position:fixed;left:10px;right:10px;top:8px;z-index:61;background:#102a3d;color:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:15px}
+.vstrip .vhead{display:flex;gap:8px;align-items:center}.vstrip #vHeard{flex:1;opacity:.85;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vstrip .vx{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;min-width:36px;height:32px;font-size:16px}
+.vstrip .vdid{margin-top:6px;font-weight:700;font-size:17px}.vstrip .vdid.warn{color:#ffcc80}
+.vstrip .vhelp{margin-top:8px;font-size:14px;line-height:1.5;opacity:.95}
 </style>
 </head><body>
 <!-- opening animation: first thing in the body so it covers the screen before the app draws -->
@@ -2073,7 +2082,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.16-b9323f';
+var APP_VERSION = '2026.12.18-742272';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7534,6 +7543,281 @@ function renderSetups(){
 }
 el('setupList').addEventListener('click', function(e){ var b = e.target.closest('[data-setup]'); if (b) openSetup(setupById(b.getAttribute('data-setup'))); });
 renderSetups();
+
+// ---------- Voice input (preview only: VOICE_ON) ----------
+// Matt (Dec 18 2026): wear headphones and talk through each unit; the app follows along and fills in what he says.
+// Speech → text is the browser's own SpeechRecognition (Chrome on the tablets); this file turns the text into the same taps and
+// typing the crew would do (so the ring, carry, tower checks and confirms all behave as usual) and reads back what it did.
+// Pieces: vParse (text → commands, no app state: unit-tested in node), vRun (commands → the units screen), the mic button,
+// the "Heard / Did" strip, spoken read-back and an undo stack.
+var VOICE_ON = false;   // build.py turns this off in the live app until voice input is approved
+var VOICE_DEFAULT = true;   // false in the offline build the tests use (its Voice button would sit over other tests' taps): localStorage rm-voice = '1' turns it on
+
+// ---- words → numbers ----
+var V_ONES = { zero: 0, oh: 0, one: 1, won: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5, six: 6, seven: 7, eight: 8, ate: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+var V_TENS = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+var V_DENOM = { half: 2, halves: 2, quarter: 4, quarters: 4, fourth: 4, fourths: 4, eighth: 8, eighths: 8, sixteenth: 16, sixteenths: 16, third: 3 };
+// end codes the parser knows (the app's drop-downs decide what's allowed on each section)
+var V_CODES = ['CJO-1', 'CJO', 'CJ', 'ECO', 'EC', 'ICO', 'IC', 'FCO', 'FC', 'FA', 'IA', 'DC', 'TO', 'E', 'F', 'I', 'T', 'W'];
+// spoken letters → letters ("see jay oh" → C J O); only used where a code is expected
+var V_LETTER = { e: 'E', ee: 'E', eee: 'E', c: 'C', see: 'C', sea: 'C', cee: 'C', j: 'J', jay: 'J', o: 'O', oh: 'O', i: 'I', eye: 'I', aye: 'I', f: 'F', ef: 'F', eff: 'F',
+  a: 'A', ay: 'A', t: 'T', tee: 'T', tea: 'T', d: 'D', dee: 'D', w: 'W', w_: 'W' };
+
+function vNorm(text){
+  return String(text || '').toLowerCase()
+    .replace(/(\d)\s*\/\s*(\d)/g, '$1/$2')                 // "1 / 2" → "1/2"
+    .replace(/\bdouble\s*(?:u|you)\b/g, 'w')
+    .replace(/(\d)(?=[a-z])/g, '$1 ').replace(/([a-z])(?=\d)/g, '$1 ')   // "e2cj" → "e 2 cj", "305e" → "305 e"
+    .replace(/[,;:!?]+/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/-/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+// read a number starting at tokens[i]: digits, words, "and a half", "3/8", "point 5", "one twenty" … → { v, n (tokens used) } or null
+function vNumAt(tk, i){
+  var j = i, whole = null, t = tk[j];
+  var isWordNum = function(w){ return w in V_ONES && w !== 'to' && w !== 'too' && w !== 'for' && w !== 'oh' && w !== 'won' && w !== 'ate' || w in V_TENS || w === 'hundred' || w === 'a'; };
+  if (t == null) return null;
+  if (/^\d+(\.\d+)?$/.test(t)){ whole = parseFloat(t); j++;
+    // "1 20" said as "one twenty" (a hundred and twenty) comes through as digits apart: leave it, too risky to join
+  } else if (/^\d+\/\d+$/.test(t)){ var p = t.split('/'); return { v: +p[0] / +p[1], n: 1 }; }
+  else if (isWordNum(t)){
+    var acc = 0, cur = 0, used = 0;
+    while (j < tk.length){
+      var w = tk[j];
+      if (w === 'a' && tk[j + 1] === 'hundred'){ cur = 1; j++; used++; continue; }
+      if (w in V_ONES && (used === 0 || w !== 'to' && w !== 'too' && w !== 'for' && w !== 'oh') && !(w === 'to' || w === 'too' || w === 'for' || w === 'won' || w === 'ate' || w === 'oh')){
+        if (cur % 10 !== 0 && cur > 0 && cur < 100 && !(cur >= 20 && V_ONES[w] < 10)) break;
+        // "one twenty" → 120: a single digit then tens
+        cur += V_ONES[w]; j++; used++; continue; }
+      if (w in V_TENS){ if (cur > 0 && cur < 10 && used === 1){ cur = cur * 100 + V_TENS[w]; } else if (cur % 100 === 0) cur += V_TENS[w]; else break; j++; used++; continue; }
+      if (w === 'hundred'){ cur = (cur || 1) * 100; j++; used++; continue; }
+      if (w === 'and' && tk[j + 1] && (tk[j + 1] in V_ONES || tk[j + 1] in V_TENS) && cur >= 100 && !(tk[j + 2] in V_DENOM)){ j++; continue; }
+      break;
+    }
+    if (!used) return null; whole = acc + cur;
+  } else if (t === 'half' || t === 'a' && tk[i + 1] === 'half'){ return { v: 0.5, n: t === 'a' ? 2 : 1 }; }
+  else return null;
+  // a fraction after the whole number: "and a half", "and 3/8", "3 eighths", "and three sixteenths", "point 5"
+  var k = j, frac = 0, fn = 0;
+  if (tk[k] === 'point' && /^\d+$/.test(tk[k + 1] || '')){ frac = parseFloat('0.' + tk[k + 1]); fn = 2; }
+  else {
+    var k0 = k; if (tk[k] === 'and') k++;
+    if (/^\d+\/\d+$/.test(tk[k] || '')){ var q = tk[k].split('/'); frac = +q[0] / +q[1]; fn = k - k0 + 1; }
+    else {
+      var num = null, nk = k;
+      if (tk[nk] === 'a' || tk[nk] === 'an' || tk[nk] === 'one'){ num = 1; nk++; }
+      else if (/^\d+$/.test(tk[nk] || '') && +tk[nk] < 16){ num = +tk[nk]; nk++; }
+      else if (tk[nk] in V_ONES && V_ONES[tk[nk]] > 0 && V_ONES[tk[nk]] < 16 && ['to', 'too', 'for', 'won', 'ate', 'oh'].indexOf(tk[nk]) < 0){ num = V_ONES[tk[nk]]; nk++; }
+      else if (tk[nk] === 'to' || tk[nk] === 'too' || tk[nk] === 'for'){ if (tk[nk + 1] in V_DENOM){ num = V_ONES[tk[nk]]; nk++; } }
+      if (num !== null && tk[nk] in V_DENOM){ frac = num / V_DENOM[tk[nk]]; fn = nk - k0 + 1; }
+    }
+  }
+  if (frac >= 1) frac = 0, fn = 0;
+  return { v: whole + frac, n: (j - i) + fn };
+}
+// an end code at tokens[i] ("cj", "c j o", "see jay", "e", "end") → { c, n } or null
+function vCodeAt(tk, i){
+  var t = tk[i]; if (t == null) return null;
+  if (t === 'end' && tk[i + 1] !== 'post') return { c: 'E', n: 1 };
+  if (t === 'to' && /^(to|too|2|two)$/.test(tk[i + 1] || '') && vCodeAt(tk, i + 2)) return { c: 'TO', n: 1 };   // "TO to E"
+  if (t === 'cjo1' || t === 'cjo' && tk[i + 1] === 'minus' && (tk[i + 2] === '1' || tk[i + 2] === 'one')) return { c: 'CJO-1', n: t === 'cjo1' ? 1 : 3 };
+  // a code said whole ("cj", "eco") or letter by letter ("c j o", "see jay oh", "f a"): the longest code over up to 3 words wins
+  var letters = '', best = null;
+  for (var k = 0; k < 3 && tk[i + k] != null; k++){
+    var w = tk[i + k], L = V_LETTER[w] || (/^[a-z]{1,3}$/.test(w) && w !== 'to' && w !== 'too' ? w.toUpperCase() : null);
+    if (!L) break; letters += L;
+    if (V_CODES.indexOf(letters) >= 0) best = { c: letters, n: k + 1 };
+    else if (letters.length >= 3) break;
+  }
+  if (best && best.n === 1 && (t === 'a' || t === 'i' || t === 'ay' || t === 'aye' || t === 'oh' || t === 'o')) return null;   // a lone "a" / "I" is just a word
+  return best;
+}
+var V_SAY = { yes: ['yes', 'yeah', 'yep', 'correct', 'affirmative'], no: ['no', 'nope', 'cancel'] };
+// text → commands: [{ k: 'unit', v: '305' }, { k: 'ends', l: 'E', r: 'CJ' }, { k: 'len', v: 96.5 }, { k: 'confirm' } …]
+function vParse(text){
+  var tk = vNorm(text).split(' ').filter(Boolean), out = [], i = 0;
+  var is = function(){ for (var a = 0; a < arguments.length; a++){ var ws = arguments[a].split(' '); var ok = true; for (var b = 0; b < ws.length; b++) if (tk[i + b] !== ws[b]){ ok = false; break; } if (ok) return ws.length; } return 0; };
+  while (i < tk.length){
+    var n, c, num;
+    if ((n = is('scratch that', 'undo', 'undo that', 'go back'))){ out.push({ k: 'undo' }); i += n; continue; }
+    if ((n = is('stop listening', 'stop', 'pause listening', 'pause'))){ out.push({ k: 'stop' }); i += n; continue; }
+    if ((n = is('read back', 'read it back', 'repeat', 'repeat that', 'what have i got', 'what do i have', 'where am i'))){ out.push({ k: 'read' }); i += n; continue; }
+    if ((n = is('help', 'what can i say'))){ out.push({ k: 'help' }); i += n; continue; }
+    if ((n = is('note', 'notes', 'add note', 'add a note'))){ var rest = tk.slice(i + n).join(' '); out.push({ k: 'note', v: rest }); i = tk.length; continue; }
+    if ((n = is('next unit', 'new unit', 'carry over', 'carry into next unit', 'carry it over'))){
+      var un = /^(\d{1,5}[a-z]?)$/.test(tk[i + n] || '') ? tk[i + n] : null;
+      out.push({ k: 'nextunit', v: un }); i += n + (un ? 1 : 0); continue; }
+    if ((n = is('unit', 'units', 'unit number', 'suite'))){
+      // unit numbers are said digit by digit or as a number: "3 0 5", "305", "three oh five", "three o five"
+      var j = i + n, ds = '';
+      while (j < tk.length && ds.length < 5){ var w = tk[j];
+        if (/^\d+$/.test(w)) ds += w; else if (w in V_ONES && w !== 'to' && w !== 'for' && w !== 'too' && w !== 'won' && w !== 'ate') ds += V_ONES[w]; else if (w === 'oh' || w === 'o') ds += '0';
+        else if (w in V_TENS && ds.length){ ds += String(V_TENS[w]).charAt(0); if (tk[j + 1] in V_ONES && V_ONES[tk[j + 1]] < 10 && V_ONES[tk[j + 1]] > 0){ ds += V_ONES[tk[j + 1]]; j++; } else ds += '0'; }
+        else if (w === 'hundred' && ds.length === 1){ if (tk[j + 1] in V_ONES || /^\d$/.test(tk[j + 1] || '')) ds += '0'; else ds += '00'; }
+        else break; j++; }
+      if (ds){ out.push({ k: 'unit', v: ds }); i = j; continue; }
+      i += n; continue; }
+    if ((n = is('next section', 'add section', 'add a section', 'new section', 'next rail', 'another section'))){ out.push({ k: 'addsec' }); i += n; continue; }
+    if ((n = is('section', 'go to section', 'rail'))){ var sn = vNumAt(tk, i + n); if (sn && sn.v >= 1 && sn.v < 30 && sn.v % 1 === 0){ out.push({ k: 'gosec', v: sn.v }); i += n + sn.n; continue; } i += n; continue; }
+    if ((n = is('confirm', 'confirmed', 'okay', 'ok', 'done', 'good', 'next', 'looks good', 'that\'s it', 'thats it'))){ out.push({ k: 'confirm' }); i += n; continue; }
+    if ((n = is('yes', 'yeah', 'yep', 'correct'))){ out.push({ k: 'yes' }); i += n; continue; }
+    if ((n = is('no', 'nope', 'cancel'))){ out.push({ k: 'no' }); i += n; continue; }
+    if ((n = is('step up', 'steps up', 'step down', 'steps down', 'drop', 'drops', 'drop down'))){ var dir = /up/.test(tk.slice(i, i + n).join(' ')) ? 'up' : 'down'; i += n; if (tk[i] === 'by') i++;
+      num = vNumAt(tk, i); out.push({ k: 'step', dir: dir, v: num ? num.v : null }); if (num) i += num.n; continue; }
+    if ((n = is('no step', 'remove step', 'take off the step'))){ out.push({ k: 'nostep' }); i += n; continue; }
+    if ((n = is('floating', 'it\'s floating', 'its floating', 'float it', 'floating rail'))){ out.push({ k: 'tick', f: 'floatrail', on: true }); i += n; continue; }
+    if ((n = is('not floating'))){ out.push({ k: 'tick', f: 'floatrail', on: false }); i += n; continue; }
+    if ((n = is('screen', 'it\'s a screen', 'its a screen', 'privacy screen'))){ out.push({ k: 'tick', f: 'scr', on: true }); i += n; continue; }
+    if ((n = is('left', 'left end', 'left side'))){ if (tk[i + n] === 'is') n++; c = vCodeAt(tk, i + n); if (c){ out.push({ k: 'ends', l: c.c }); i += n + c.n; continue; } i += n; continue; }
+    if ((n = is('right', 'right end', 'right side'))){ if (tk[i + n] === 'is') n++; c = vCodeAt(tk, i + n); if (c){ out.push({ k: 'ends', r: c.c }); i += n + c.n; continue; } i += n; continue; }
+    if ((n = is('length', 'measurement', 'measure', 'it\'s', 'its', 'at'))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'len', v: num.v }); i += n + num.n; continue; } i += n; continue; }
+    if (tk[i] === 'from'){ i++; continue; }
+    // "E to CJ" (also "E 2 CJ", "E too CJ", "E CJ")
+    c = vCodeAt(tk, i);
+    if (c){
+      var j2 = i + c.n, sep = tk[j2] === 'to' || tk[j2] === 'too' || tk[j2] === '2' || tk[j2] === 'two' || tk[j2] === 'through' ? 1 : 0, c2 = vCodeAt(tk, j2 + sep);
+      if (c2){ out.push({ k: 'ends', l: c.c, r: c2.c }); i = j2 + sep + c2.n; continue; }
+      if (sep && !c2){ out.push({ k: 'ends', l: c.c }); i = j2 + sep; continue; }
+    }
+    num = vNumAt(tk, i);
+    if (num && num.v > 0){ out.push({ k: 'len', v: num.v }); i += num.n; continue; }
+    i++;   // a word we don't use ("uh", "the", "and")
+  }
+  return out;
+}
+// 96.5 → "96 and a half", 52.6875 → "52 and 11 sixteenths" (for the read-back)
+function vSayLen(v){
+  if (!(v > 0)) return 'no length';
+  var w = Math.floor(v + 1e-9), s = Math.round((v - w) * 16); if (s === 16){ w++; s = 0; }
+  if (!s) return String(w);
+  var d = 16; while (s % 2 === 0 && d > 2){ s /= 2; d /= 2; }
+  var name = { 2: 'half', 4: 'quarter', 8: 'eighth', 16: 'sixteenth' }[d];
+  return w + ' and ' + (s === 1 ? (d === 2 ? 'a half' : 'one ' + name) : s + ' ' + name + 's');
+}
+function vSayCode(c){ return String(c || '').split('').join(' ').replace('- 1', 'minus 1'); }
+
+// ---------- running commands on the units screen ----------
+var vState = { on: false, rec: null, speaking: false, cur: null, sec: 0, undo: [], log: [], read: true };
+function vUnitIdx(){ var i = vState.cur ? units.indexOf(vState.cur) : -1; if (i < 0 && units.length){ vState.cur = units[units.length - 1]; i = units.length - 1; } return i; }
+function vSecEl(i, j){ return document.querySelector('.unit[data-u="' + i + '"] [data-s="' + j + '"]'); }
+function vFire(elm, val){ if (!elm) return false; elm.value = val; elm.dispatchEvent(new Event('input', { bubbles: true })); elm.dispatchEvent(new Event('change', { bubbles: true })); return true; }
+function vClick(elm){ if (!elm) return false; elm.click(); return true; }
+function vSnap(){ try { vState.undo.push({ units: JSON.stringify(units), cur: units.indexOf(vState.cur), sec: vState.sec }); if (vState.undo.length > 30) vState.undo.shift(); } catch (e){} }
+function vOpenSec(i, j){ var s = vSecEl(i, j); if (!s || el('u' + i + 's' + j + '_len')) return; vClick(s.matches('[data-act="open"]') ? s : s.querySelector('[data-act="open"]')); }   // a confirmed section is a one-line row: open it to change it
+function vRun(cmds){
+  var did = [], warn = [];
+  // "305.2, C J O to E." + "305.2, 120 and 3 eighths." → "305.2, C J O to E, 120 and 3 eighths."
+  var say = function(t){ var m = t.match(/^([^,]+), (.*)$/), last = did[did.length - 1]; if (m && last && last.indexOf(m[1] + ', ') === 0){ did[did.length - 1] = last.replace(/\.$/, '') + ', ' + m[2]; return; } did.push(t); };
+  (cmds || []).forEach(function(cm){
+    var i = vUnitIdx(), u = units[i], j = vState.sec, sid = 'u' + i + 's' + j + '_';
+    if (typeof isFence === 'function' && isFence()){ if (!warn.length) warn.push('Voice works on railing units for now, not fence.'); return; }
+    if (cm.k === 'help'){ say('Say a unit, then ends and length: "unit 3 0 5, E to C J, 96 and a half, next section". Say confirm, undo, read back or stop.'); return; }
+    if (cm.k === 'read'){ say(vReadUnit()); return; }
+    if (cm.k === 'stop'){ vStop(); say('Stopped listening.'); return; }
+    if (cm.k === 'undo'){ var sn = vState.undo.pop(); if (!sn){ say('Nothing to undo.'); return; }
+      var back = JSON.parse(sn.units); units.splice.apply(units, [0, units.length].concat(back)); vState.cur = units[sn.cur] || null; vState.sec = sn.sec; renderRuns(); changed(); say('Undone.'); return; }
+    if (cm.k === 'yes' || cm.k === 'no'){ var md = el('modal'); if (md && !md.hidden){ vClick(el(cm.k === 'yes' ? 'modalYes' : 'modalNo')); say(cm.k === 'yes' ? 'OK.' : 'Cancelled.'); } return; }
+    vSnap();
+    if (cm.k === 'unit'){
+      var hit = units.filter(function(x){ return String(x.unit).trim() === cm.v; })[0];
+      if (hit){ vState.cur = hit; vState.sec = Math.max(0, hit.secs.length - 1); say('Unit ' + vSayCode(cm.v) + ', ' + hit.secs.length + ' section' + (hit.secs.length === 1 ? '' : 's') + '.'); return; }
+      if (u && !String(u.unit).trim()){ vFire(el('u' + i + '_num'), cm.v); }
+      else { vClick(el('addUnit')); i = units.length - 1; vState.cur = units[i]; vFire(el('u' + i + '_num'), cm.v); }
+      vState.cur = units[i]; vState.sec = 0; i = vUnitIdx(); say('Unit ' + vSayCode(cm.v) + '.'); return;
+    }
+    if (!u){ warn.push('Say the unit number first.'); return; }
+    if (cm.k === 'nextunit'){
+      var nb = document.querySelector('.unit[data-u="' + i + '"] [data-act="nextunit"]'), before = units.length;
+      if (nb){ vClick(nb); var ni = carryIdx != null && carryIdx >= 0 ? carryIdx : units.length - 1; vState.cur = units[ni]; vState.sec = 0;
+        var nu = units[ni]; if (cm.v && !String(nu.unit).trim()) vFire(el('u' + ni + '_num'), cm.v);
+        say('Carried into ' + (String(nu.unit).trim() ? 'unit ' + vSayCode(nu.unit) : 'a new unit') + ', starts ' + vSayCode(nu.secs[0] && nu.secs[0].l) + '.'); return; }
+      vClick(el('addUnit')); vState.cur = units[units.length - 1]; vState.sec = 0; if (cm.v) vFire(el('u' + (units.length - 1) + '_num'), cm.v);
+      say(cm.v ? 'Unit ' + vSayCode(cm.v) + '.' : 'New unit. Say its number.'); return;
+    }
+    if (cm.k === 'addsec'){ vClick(document.querySelector('.unit[data-u="' + i + '"] [data-act="addsec"]')); vState.sec = units[i].secs.length - 1;
+      var ns = units[i].secs[vState.sec]; say(secLabel(units[i], vState.sec) + (ns && ns.l ? ', starts ' + vSayCode(ns.l) : '') + '.'); return; }
+    if (cm.k === 'gosec'){ if (cm.v - 1 < u.secs.length){ vState.sec = cm.v - 1; vOpenSec(i, vState.sec); say(secLabel(u, vState.sec) + '.'); } else warn.push('Unit ' + vSayCode(u.unit) + ' has ' + u.secs.length + ' sections.'); return; }
+    if (!u.secs[j]){ if (!u.secs.length) vClick(document.querySelector('.unit[data-u="' + i + '"] [data-act="addsec"]')); vState.sec = j = Math.max(0, Math.min(j, units[i].secs.length - 1)); sid = 'u' + i + 's' + j + '_'; }
+    vOpenSec(i, j);
+    if (cm.k === 'ends'){
+      var okL = true, okR = true;
+      [['l', cm.l], ['r', cm.r]].forEach(function(p){ if (!p[1]) return; var s = el(sid + p[0]); if (!s){ if (p[0] === 'l') okL = false; else okR = false; return; }
+        var has = [].some.call(s.options, function(o){ return o.value === p[1]; });
+        if (!has){ warn.push(vSayCode(p[1]) + ' isn\'t an end on this ' + (p[0] === 'l' ? 'left' : 'right') + ' side.'); if (p[0] === 'l') okL = false; else okR = false; return; }
+        vFire(s, p[1]); });
+      var r = units[i].secs[j]; if (r) say(secLabel(units[i], j) + ', ' + vSayCode(r.l || '?') + ' to ' + vSayCode(r.r || '?') + '.'); return;
+    }
+    if (cm.k === 'len'){ var lf = el(sid + 'len'); if (!lf){ warn.push('No length box on ' + secLabel(u, j) + '.'); return; }
+      vFire(lf, fmtFrac(cm.v).replace(/"$/, '')); lf.dispatchEvent(new Event('blur')); say(secLabel(units[i], j) + ', ' + vSayLen(cm.v) + '.'); return; }
+    if (cm.k === 'confirm'){ var se = vSecEl(i, j), ok = se && se.querySelector('[data-act="ok"]'); if (ok){ vClick(ok); say(secLabel(units[i], j) + ' confirmed.'); } else say(secLabel(units[i], j) + ' is already confirmed.'); return; }
+    if (cm.k === 'tick'){ var tb = el(sid + cm.f); if (tb && tb.checked !== cm.on) vClick(tb); say(secLabel(units[i], j) + (cm.f === 'scr' ? ' is a screen.' : cm.on ? ' floating.' : ' not floating.')); return; }
+    if (cm.k === 'step' || cm.k === 'nostep'){
+      if (j === 0){ warn.push('A step goes on the section after it. Say next section first.'); return; }
+      var sb = el(sid + 'step'); if (!sb){ warn.push('No step on this section.'); return; }
+      if (cm.k === 'nostep'){ if (sb.checked) vClick(sb); say('Step off.'); return; }
+      if (!sb.checked) vClick(sb);
+      var db = vSecEl(i, j) && vSecEl(i, j).querySelector('[data-act="stepdir"][data-v="' + cm.dir + '"]'); if (db) vClick(db);
+      if (cm.v) vFire(el(sid + 'st'), fmtFrac(cm.v).replace(/"$/, ''));
+      say('Steps ' + cm.dir + (cm.v ? ' ' + vSayLen(cm.v) : '') + '.'); return;
+    }
+    if (cm.k === 'note'){ var nt = el('u' + i + '_nt'); if (nt && !nt.checked) vClick(nt); var ta = el('u' + i + '_notes'); if (ta){ vFire(ta, (ta.value ? ta.value + '\n' : '') + cm.v); say('Noted.'); } return; }
+  });
+  // a popup (a warning on confirm, say) is read out so it can be answered "yes" / "no"
+  var md = el('modal'); if (md && !md.hidden){ var mt = (md.querySelector('.msg, p, h3') || md).textContent.replace(/\s+/g, ' ').trim(); if (mt) warn.push(mt.slice(0, 220) + ' Say yes or no.'); }
+  return { did: did, warn: warn };
+}
+function vReadUnit(){
+  var i = vUnitIdx(), u = units[i]; if (!u) return 'No unit yet.';
+  return 'Unit ' + vSayCode(u.unit || 'no number') + '. ' + u.secs.map(function(r, j){ var L = parseLen(String(r.len || '')); return 'Point ' + (j + 1) + ', ' + vSayCode(r.l || '?') + ' to ' + vSayCode(r.r || '?') + ', ' + (L > 0 ? vSayLen(L) : 'no length') + (r._step && r.st ? ', steps ' + (r.sd || 'up') + ' ' + r.st : '') + (needsConf(r) ? ', not confirmed' : '') + '.'; }).join(' ');
+}
+// ---------- the microphone, the strip and the read-back ----------
+function vSpeak(t){
+  if (!vState.read || !t || !window.speechSynthesis) return;
+  try { var m = new SpeechSynthesisUtterance(t); m.rate = 1.1; vState.speaking = true; m.onend = m.onerror = function(){ vState.speaking = false; };
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(m); } catch (e){ vState.speaking = false; }
+}
+function vShow(heard, res){
+  var s = el('vStrip'); if (!s) return; s.hidden = false;
+  el('vHeard').textContent = heard ? '“' + heard + '”' : (vState.on ? 'Listening…' : 'Voice off');
+  var dt = res ? res.did.concat(res.warn).join(' ') : '';
+  el('vDid').textContent = dt; el('vDid').className = res && res.warn.length ? 'vdid warn' : 'vdid';
+  if (res) vState.log.unshift({ h: heard, d: dt }); if (vState.log.length > 40) vState.log.pop();
+}
+function vHandle(text){ var cmds = vParse(text), res = vRun(cmds); if (!cmds.length) res.warn.push('Didn\'t catch a measurement or command.'); vShow(text, res); vSpeak(res.did.concat(res.warn).join(' ')); return { cmds: cmds, res: res }; }
+function vStart(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR){ vShow('', { did: [], warn: ['Voice input needs Chrome on the tablet (this browser has no speech recognition).'] }); return; }
+  var r = new SR(); r.lang = 'en-CA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onresult = function(ev){ for (var k = ev.resultIndex; k < ev.results.length; k++){ var res = ev.results[k], t = res[0].transcript;
+    if (res.isFinal){ if (vState.speaking) continue; vHandle(t); } else { var h = el('vHeard'); if (h) h.textContent = '“' + t + '…”'; } } };
+  r.onerror = function(ev){ if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){ vState.on = false; vMicBtn(); vShow('', { did: [], warn: ['The microphone is blocked. Allow it for this app in Chrome\'s site settings.'] }); } };
+  r.onend = function(){ if (vState.on) try { r.start(); } catch (e){} };   // Chrome stops after a pause: keep going until "stop"
+  vState.rec = r; vState.on = true; try { r.start(); } catch (e){}
+  if (vState.cur === null || units.indexOf(vState.cur) < 0){ vState.cur = units[units.length - 1] || null; vState.sec = vState.cur ? Math.max(0, vState.cur.secs.length - 1) : 0; }
+  vMicBtn(); vShow('', { did: ['Listening. Say a unit number to start, or "help".'], warn: [] });
+}
+function vStop(){ vState.on = false; if (vState.rec) try { vState.rec.stop(); } catch (e){} vMicBtn(); }
+function vMicBtn(){ var b = el('vMic'); if (!b) return; b.classList.toggle('on', vState.on); b.setAttribute('aria-pressed', String(vState.on)); b.textContent = vState.on ? '● Listening' : '🎙 Voice'; }
+function vInit(){
+  var want = VOICE_DEFAULT; try { var lv = localStorage.getItem('rm-voice'); if (lv !== null) want = lv === '1'; } catch (e){}
+  if (!VOICE_ON || !want || el('vMic')) return;
+  var b = document.createElement('button'); b.type = 'button'; b.id = 'vMic'; b.className = 'vmic'; b.setAttribute('aria-pressed', 'false'); document.body.appendChild(b);
+  var s = document.createElement('div'); s.id = 'vStrip'; s.className = 'vstrip'; s.hidden = true;
+  s.innerHTML = '<div class="vhead"><span id="vHeard"></span><button type="button" class="vx" id="vRead" title="Read back on or off">🔊</button><button type="button" class="vx" id="vHelp">?</button><button type="button" class="vx" id="vClose">✕</button></div><div class="vdid" id="vDid"></div>' +
+    '<div class="vhelp" id="vHelpBox" hidden><b>Say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
+    '“step up 8” · “floating” · “screen” · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“read back” · “undo” · “yes” / “no” on a popup · “stop”</div>';
+  document.body.appendChild(s);
+  b.addEventListener('click', function(){ if (vState.on) vStop(); else vStart(); });
+  el('vClose').addEventListener('click', function(){ vStop(); s.hidden = true; });
+  el('vHelp').addEventListener('click', function(){ var h = el('vHelpBox'); h.hidden = !h.hidden; });
+  el('vRead').addEventListener('click', function(){ vState.read = !vState.read; el('vRead').textContent = vState.read ? '🔊' : '🔇'; if (!vState.read && window.speechSynthesis) window.speechSynthesis.cancel(); });
+  vMicBtn();
+  // the cursor follows the unit / section last tapped by hand, so voice and fingers can be mixed
+  document.addEventListener('focusin', function(e){ var t = e.target; if (!t || !t.id) return; var m = t.id.match(/^u(\d+)(?:s(\d+)_)?/); if (!m || !units[+m[1]]) return; vState.cur = units[+m[1]]; if (m[2] != null) vState.sec = +m[2]; });
+}
+if (VOICE_ON && typeof document !== 'undefined'){ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vInit); else setTimeout(vInit, 0); }
+if (typeof window !== 'undefined') window.__voice = { parse: vParse, handle: vHandle, sayLen: vSayLen, state: vState };
+if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { vParse: vParse, vSayLen: vSayLen, vNumAt: vNumAt, vNorm: vNorm };
 
 // ---------- 3D railing engine: sections -> posts, rails, channels, glass, pickets, brackets, sleeves (pure functions, no DOM) ----------
 // Checked against real cut sheets' own totals (posts, brackets, pickets, sleeves). Shared with the Railing 3D Viewer artifact.
