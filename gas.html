@@ -742,6 +742,9 @@ input.rmbad{border-color:var(--bad)!important;background:var(--badbg)!important}
 .vstrip .vx{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;min-width:36px;height:32px;font-size:16px}
 .vstrip .vdid{margin-top:6px;font-weight:700;font-size:17px}.vstrip .vdid.warn{color:#ffcc80}
 .vstrip .vhelp{margin-top:8px;font-size:14px;line-height:1.5;opacity:.95}
+.vpocket{position:fixed;inset:0;z-index:100;background:#000;color:#6b7c88;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.vpocket[hidden]{display:none}.vpk{text-align:center;font-size:20px;font-weight:700}.vpksub{font-size:14px;font-weight:400;margin-top:6px;opacity:.7}
+.vpkdot{width:14px;height:14px;border-radius:50%;background:#c62828;margin:0 auto 14px;animation:vpulse 1.6s infinite}
 </style>
 </head><body>
 <!-- opening animation: first thing in the body so it covers the screen before the app draws -->
@@ -2082,7 +2085,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.18-742272';
+var APP_VERSION = '2026.12.19-99d9e4';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7550,8 +7553,10 @@ renderSetups();
 // typing the crew would do (so the ring, carry, tower checks and confirms all behave as usual) and reads back what it did.
 // Pieces: vParse (text → commands, no app state: unit-tested in node), vRun (commands → the units screen), the mic button,
 // the "Heard / Did" strip, spoken read-back and an undo stack.
-var VOICE_ON = false;   // build.py turns this off in the live app until voice input is approved
-var VOICE_DEFAULT = true;   // false in the offline build the tests use (its Voice button would sit over other tests' taps): localStorage rm-voice = '1' turns it on
+var VOICE_ON = true;
+// The Voice button shows by default only in the preview. In the crew's app (and the offline build the tests use) it's hidden unless
+// this device has been switched on with the link ?voice=1 (?voice=0 switches it off again); that's stored in localStorage rm-voice.
+var VOICE_DEFAULT = false;
 
 // ---- words → numbers ----
 var V_ONES = { zero: 0, oh: 0, one: 1, won: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5, six: 6, seven: 7, eight: 8, ate: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
@@ -7643,6 +7648,7 @@ function vParse(text){
     if ((n = is('stop listening', 'stop', 'pause listening', 'pause'))){ out.push({ k: 'stop' }); i += n; continue; }
     if ((n = is('read back', 'read it back', 'repeat', 'repeat that', 'what have i got', 'what do i have', 'where am i'))){ out.push({ k: 'read' }); i += n; continue; }
     if ((n = is('help', 'what can i say'))){ out.push({ k: 'help' }); i += n; continue; }
+    if ((n = is('pocket mode', 'pocket', 'lock screen', 'lock the screen'))){ out.push({ k: 'pocket' }); i += n; continue; }
     if ((n = is('note', 'notes', 'add note', 'add a note'))){ var rest = tk.slice(i + n).join(' '); out.push({ k: 'note', v: rest }); i = tk.length; continue; }
     if ((n = is('next unit', 'new unit', 'carry over', 'carry into next unit', 'carry it over'))){
       var un = /^(\d{1,5}[a-z]?)$/.test(tk[i + n] || '') ? tk[i + n] : null;
@@ -7713,6 +7719,7 @@ function vRun(cmds){
     if (typeof isFence === 'function' && isFence()){ if (!warn.length) warn.push('Voice works on railing units for now, not fence.'); return; }
     if (cm.k === 'help'){ say('Say a unit, then ends and length: "unit 3 0 5, E to C J, 96 and a half, next section". Say confirm, undo, read back or stop.'); return; }
     if (cm.k === 'read'){ say(vReadUnit()); return; }
+    if (cm.k === 'pocket'){ vPocket(true); say('Pocket mode. Hold the screen to unlock.'); return; }
     if (cm.k === 'stop'){ vStop(); say('Stopped listening.'); return; }
     if (cm.k === 'undo'){ var sn = vState.undo.pop(); if (!sn){ say('Nothing to undo.'); return; }
       var back = JSON.parse(sn.units); units.splice.apply(units, [0, units.length].concat(back)); vState.cur = units[sn.cur] || null; vState.sec = sn.sec; renderRuns(); changed(); say('Undone.'); return; }
@@ -7792,21 +7799,40 @@ function vStart(){
     if (res.isFinal){ if (vState.speaking) continue; vHandle(t); } else { var h = el('vHeard'); if (h) h.textContent = '“' + t + '…”'; } } };
   r.onerror = function(ev){ if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){ vState.on = false; vMicBtn(); vShow('', { did: [], warn: ['The microphone is blocked. Allow it for this app in Chrome\'s site settings.'] }); } };
   r.onend = function(){ if (vState.on) try { r.start(); } catch (e){} };   // Chrome stops after a pause: keep going until "stop"
-  vState.rec = r; vState.on = true; try { r.start(); } catch (e){}
+  vState.rec = r; vState.on = true; try { r.start(); } catch (e){} vWake(true);
   if (vState.cur === null || units.indexOf(vState.cur) < 0){ vState.cur = units[units.length - 1] || null; vState.sec = vState.cur ? Math.max(0, vState.cur.secs.length - 1) : 0; }
   vMicBtn(); vShow('', { did: ['Listening. Say a unit number to start, or "help".'], warn: [] });
 }
-function vStop(){ vState.on = false; if (vState.rec) try { vState.rec.stop(); } catch (e){} vMicBtn(); }
+function vStop(){ vState.on = false; if (vState.rec) try { vState.rec.stop(); } catch (e){} vMicBtn(); vWake(false); vPocket(false); }
+// phone in the pocket: Chrome only listens while the page is on screen, so keep the screen awake while listening, and pocket mode
+// covers it with a black screen that ignores touches (hold 2 seconds to get back)
+function vWake(on){
+  try { if (on && navigator.wakeLock && !vState.lock){ navigator.wakeLock.request('screen').then(function(l){ vState.lock = l; l.addEventListener('release', function(){ vState.lock = null; }); }).catch(function(){}); }
+    if (!on && vState.lock){ vState.lock.release(); vState.lock = null; } } catch (e){}
+}
+function vPocket(on){
+  var o = el('vPocket'); if (!o) return; o.hidden = !on; vState.pocket = on;
+  if (on){ vWake(true); if (!vState.on) vStart(); }
+}
 function vMicBtn(){ var b = el('vMic'); if (!b) return; b.classList.toggle('on', vState.on); b.setAttribute('aria-pressed', String(vState.on)); b.textContent = vState.on ? '● Listening' : '🎙 Voice'; }
 function vInit(){
+  try { var qv = (location.search.match(/[?&]voice=([01])/) || [])[1]; if (qv) localStorage.setItem('rm-voice', qv); } catch (e){}
   var want = VOICE_DEFAULT; try { var lv = localStorage.getItem('rm-voice'); if (lv !== null) want = lv === '1'; } catch (e){}
   if (!VOICE_ON || !want || el('vMic')) return;
   var b = document.createElement('button'); b.type = 'button'; b.id = 'vMic'; b.className = 'vmic'; b.setAttribute('aria-pressed', 'false'); document.body.appendChild(b);
   var s = document.createElement('div'); s.id = 'vStrip'; s.className = 'vstrip'; s.hidden = true;
-  s.innerHTML = '<div class="vhead"><span id="vHeard"></span><button type="button" class="vx" id="vRead" title="Read back on or off">🔊</button><button type="button" class="vx" id="vHelp">?</button><button type="button" class="vx" id="vClose">✕</button></div><div class="vdid" id="vDid"></div>' +
+  s.innerHTML = '<div class="vhead"><span id="vHeard"></span><button type="button" class="vx" id="vPocketBtn" title="Pocket mode">📱</button><button type="button" class="vx" id="vRead" title="Read back on or off">🔊</button><button type="button" class="vx" id="vHelp">?</button><button type="button" class="vx" id="vClose">✕</button></div><div class="vdid" id="vDid"></div>' +
     '<div class="vhelp" id="vHelpBox" hidden><b>Say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
-    '“step up 8” · “floating” · “screen” · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“read back” · “undo” · “yes” / “no” on a popup · “stop”</div>';
+    '“step up 8” · “floating” · “screen” · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“read back” · “undo” · “yes” / “no” on a popup · “pocket mode” · “stop”<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.</div>';
   document.body.appendChild(s);
+  var pk = document.createElement('div'); pk.id = 'vPocket'; pk.className = 'vpocket'; pk.hidden = true;
+  pk.innerHTML = '<div class="vpk"><div class="vpkdot"></div><div>Pocket mode · listening</div><div class="vpksub">Hold 2 seconds to unlock</div></div>'; document.body.appendChild(pk);
+  var hold = null, stopEv = function(e){ e.preventDefault(); e.stopPropagation(); };
+  ['click', 'touchmove', 'contextmenu'].forEach(function(t){ pk.addEventListener(t, stopEv, { passive: false }); });
+  pk.addEventListener('pointerdown', function(e){ stopEv(e); clearTimeout(hold); hold = setTimeout(function(){ vPocket(false); vSpeak('Unlocked.'); }, 2000); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(t){ pk.addEventListener(t, function(e){ stopEv(e); clearTimeout(hold); }); });
+  el('vPocketBtn').addEventListener('click', function(){ vPocket(true); vSpeak('Pocket mode. Hold the screen to unlock.'); });
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible' && vState.on){ vWake(true); try { vState.rec.start(); } catch (e){} } });
   b.addEventListener('click', function(){ if (vState.on) vStop(); else vStart(); });
   el('vClose').addEventListener('click', function(){ vStop(); s.hidden = true; });
   el('vHelp').addEventListener('click', function(){ var h = el('vHelpBox'); h.hidden = !h.hidden; });
