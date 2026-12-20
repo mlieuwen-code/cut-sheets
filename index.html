@@ -2093,7 +2093,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.19-f8669d';
+var APP_VERSION = '2026.12.19-279741';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7943,8 +7943,15 @@ function vReadUnit(){
 // ---------- the microphone, the strip and the read-back ----------
 function vSpeak(t){
   if (!vState.read || !t || !window.speechSynthesis) return;
-  try { var m = new SpeechSynthesisUtterance(t); m.rate = 1.1; vState.speaking = true; m.onend = m.onerror = function(){ vState.speaking = false; };
-    window.speechSynthesis.cancel(); window.speechSynthesis.speak(m); } catch (e){ vState.speaking = false; }
+  try { var m = new SpeechSynthesisUtterance(t); m.rate = 1.1; vState.said = vNorm(t); vState.saidUntil = Date.now() + 1500 + t.length * 90;   // roughly how long it takes to say, plus a tail
+    m.onend = m.onerror = function(){ vState.saidUntil = Math.min(vState.saidUntil, Date.now() + 1200); };
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(m); } catch (e){}
+}
+// is this the app's own read-back picked up by the mic? (most of its words are words the app just said)
+function vEcho(t){
+  if (!vState.said || Date.now() > (vState.saidUntil || 0)) return false;
+  var ws = vNorm(t).split(' ').filter(Boolean), said = ' ' + vState.said + ' ', hit = ws.filter(function(w){ return said.indexOf(' ' + w + ' ') >= 0; }).length;
+  return ws.length > 0 && hit / ws.length >= 0.7 && !/^(yes|no|undo|stop|confirm)$/.test(ws.join(' '));
 }
 function vShow(heard, res){
   var s = el('vStrip'); if (!s) return; s.hidden = false;
@@ -7969,11 +7976,23 @@ function vStart(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR){ vShow('', { did: [], warn: ['This browser has no speech recognition. On an iPhone open the app in Safari (with Siri and Dictation turned on in Settings); on Android use Chrome.'] }); return; }
   var r = new SR(); r.lang = vState.lang || 'en-CA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  // A phrase is acted on when the browser marks it final, or (some browsers, iPhone especially, are slow to) once the words have
+  // stopped changing for a moment. Only the app's own voice coming back through the mic is ignored, never you talking over it.
+  var take = function(k, t){
+    t = String(t || '').trim(); var lp = vState.lastProc;
+    if (lp && lp.k === k && lp.sess === vState.sess){ if (t.toLowerCase().indexOf(lp.t.toLowerCase()) === 0) t = t.slice(lp.t.length).trim(); else if (t.toLowerCase() === lp.t.toLowerCase()) t = ''; }
+    if (!t) return;
+    vState.lastProc = { k: k, sess: vState.sess, t: ((lp && lp.k === k && lp.sess === vState.sess ? lp.t + ' ' : '') + t).trim() };
+    if (vEcho(t)) return;
+    vHandle(t);
+  };
   r.onresult = function(ev){ for (var k = ev.resultIndex; k < ev.results.length; k++){ var res = ev.results[k], t = res[0].transcript;
-    if (res.isFinal){ if (vState.speaking) continue; vHandle(t); } else { var h = el('vHeard'); if (h) h.textContent = '“' + t + '…”'; } } };
+    clearTimeout(vState.settle);
+    if (res.isFinal) take(k, t);
+    else { var h = el('vHeard'); if (h) h.textContent = '“' + t + '…”'; (function(k2, t2){ vState.settle = setTimeout(function(){ take(k2, t2); }, 1800); })(k, t); } } };
   // say plainly what the microphone is doing, so a silent failure can be told apart from "didn't understand"
   var stat = function(t, bad){ var d = el('vDid'); if (d){ d.textContent = t; d.className = bad ? 'vdid warn' : 'vdid'; } var sx = el('vStrip'); if (sx) sx.hidden = false; };
-  r.onstart = function(){ vState.started = Date.now(); vState.heardAny = false; if (!vState.everHeard) stat('Mic on. Waiting to hear you…'); };
+  r.onstart = function(){ vState.sess = (vState.sess || 0) + 1; vState.started = Date.now(); vState.heardAny = false; if (!vState.everHeard) stat('Mic on. Waiting to hear you…'); };
   r.onspeechstart = function(){ vState.heardAny = true; if (!vState.everHeard) stat('Hearing you…'); };
   var onres = r.onresult; r.onresult = function(ev){ vState.heardAny = true; vState.everHeard = true; onres(ev); };
   r.onerror = function(ev){ var e = ev.error, why = {
