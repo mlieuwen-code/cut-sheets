@@ -2085,7 +2085,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.19-735c53';
+var APP_VERSION = '2026.12.19-66f946';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7686,8 +7686,9 @@ function vParse(text){
         out.push(sc); got++; j3 = q3;
       }
       if (got){ i = j3; continue; }
-      out.push({ k: 'tick', f: 'scr', on: true }); i += n; continue; }
-    if ((n = is('it\'s a screen', 'its a screen', 'this is a screen', 'rail is a screen'))){ out.push({ k: 'tick', f: 'scr', on: true }); i += n; continue; }
+      out.push({ k: 'scrhow' }); i += n; continue; }
+    // a mounted screen section (set up like railing) is a different thing: only on these words
+    if ((n = is('this rail is a screen', 'rail is a screen', 'this section is a screen', 'mounted screen'))){ out.push({ k: 'tick', f: 'scr', on: true }); i += n; continue; }
     if ((n = is('right float', 'left float', 'float right', 'float left'))){ var sd0 = /right/.test(tk.slice(i, i + n).join(' ')) ? 'r' : 'l'; i += n; if (tk[i] === 'of' || tk[i] === 'is') i++; num = vNumAt(tk, i); if (num){ out.push({ k: 'float', side: sd0, v: num.v }); i += num.n; } continue; }
     if ((n = is('left', 'left end', 'left side'))){ if (tk[i + n] === 'is') n++; c = vCodeAt(tk, i + n); if (c){ out.push({ k: 'ends', l: c.c }); i += n + c.n; continue; } i += n; continue; }
     if ((n = is('right', 'right end', 'right side'))){ if (tk[i + n] === 'is') n++; c = vCodeAt(tk, i + n); if (c){ out.push({ k: 'ends', r: c.c }); i += n + c.n; continue; } i += n; continue; }
@@ -7817,6 +7818,7 @@ function vRun(cmds){
       if (cm.v) vFire(el(sid + 'st'), fmtFrac(cm.v).replace(/"$/, ''));
       say('Steps ' + cm.dir + (cm.v ? ' ' + vSayLen(cm.v) : '') + '.'); return;
     }
+    if (cm.k === 'scrhow'){ warn.push('Say the screen\'s ends and size, like screen R to W 95.'); return; }
     if (cm.k === 'screen'){
       var sbox = el('u' + i + '_scr'); if (sbox && !sbox.checked) vClick(sbox);
       var list = units[i].screens || [], k2 = list.findIndex(function(x){ return String(x.size == null ? '' : x.size).trim() === ''; });
@@ -7884,7 +7886,7 @@ function vInit(){
   var s = document.createElement('div'); s.id = 'vStrip'; s.className = 'vstrip'; s.hidden = true;
   s.innerHTML = '<div class="vhead"><span id="vHeard"></span><button type="button" class="vx" id="vPocketBtn" title="Pocket mode">📱</button><button type="button" class="vx" id="vRead" title="Read back on or off">🔊</button><button type="button" class="vx" id="vHelp">?</button><button type="button" class="vx" id="vClose">✕</button></div><div class="vdid" id="vDid"></div>' +
     '<div class="vhelp" id="vHelpBox" hidden><b>Say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
-    '“step up 8” · “floating” · “screen” · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“screen R to W 95, W to W 15” (privacy screens on the unit; “standoff 2” after a size)<br>“read back” · “undo” · “yes” / “no” on a popup · “pocket mode” · “stop”<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.</div>';
+    '“step up 8” · “floating” · “this rail is a screen” (a mounted screen section) · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“screen R to W 95, W to W 15” (privacy screens on the unit; “standoff 2” after a size)<br>“read back” · “undo” · “yes” / “no” on a popup · “pocket mode” · “stop”<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.</div>';
   document.body.appendChild(s);
   var pk = document.createElement('div'); pk.id = 'vPocket'; pk.className = 'vpocket'; pk.hidden = true;
   pk.innerHTML = '<div class="vpk"><div class="vpkdot"></div><div>Pocket mode · listening</div><div class="vpksub">Hold 2 seconds to unlock</div></div>'; document.body.appendChild(pk);
