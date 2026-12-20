@@ -2093,7 +2093,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.19-66f946';
+var APP_VERSION = '2026.12.19-653ea0';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7623,6 +7623,8 @@ function vNumAt(tk, i){
       else if (tk[nk] in V_ONES && V_ONES[tk[nk]] > 0 && V_ONES[tk[nk]] < 16 && ['to', 'too', 'for', 'won', 'ate', 'oh'].indexOf(tk[nk]) < 0){ num = V_ONES[tk[nk]]; nk++; }
       else if (tk[nk] === 'to' || tk[nk] === 'too' || tk[nk] === 'for'){ if (tk[nk + 1] in V_DENOM){ num = V_ONES[tk[nk]]; nk++; } }
       if (num !== null && tk[nk] in V_DENOM){ frac = num / V_DENOM[tk[nk]]; fn = nk - k0 + 1; }
+      // Matt's shorthand: "41 and 5" is 41 5/16 (a number after "and" with no eighths / quarters word is sixteenths)
+      else if (num !== null && tk[k0] === 'and' && (tk[k] !== 'a' && tk[k] !== 'an') && num >= 1 && num <= 15){ frac = num / 16; fn = nk - k0; }
     }
   }
   if (frac >= 1) frac = 0, fn = 0;
@@ -7657,6 +7659,19 @@ function vParse(text){
     if ((n = is('read back', 'read it back', 'repeat', 'repeat that', 'what have i got', 'what do i have', 'where am i'))){ out.push({ k: 'read' }); i += n; continue; }
     if ((n = is('help', 'what can i say'))){ out.push({ k: 'help' }); i += n; continue; }
     if ((n = is('pocket mode', 'pocket', 'lock screen', 'lock the screen'))){ out.push({ k: 'pocket' }); i += n; continue; }
+    // "this unit custom post height 51, blocks at 41 and 5" (the unit) or "this section custom post height 48 blocks 38" (one section)
+    if ((n = is('this unit', 'unit custom', 'this section', 'section custom', 'custom post height', 'custom post', 'custom height', 'post height', 'block height', 'blocks at', 'blocks', 'block'))){
+      var scope = /section/.test(tk.slice(i, i + n).join(' ')) ? 'sec' : 'unit', q4 = i, hc = { k: 'heights', scope: scope, post: null, block: null }, any = false;
+      if (tk[q4] === 'this') q4 += 2; else if (tk[q4] === 'unit' || tk[q4] === 'section') q4++;
+      for (var guard = 0; guard < 4 && q4 < tk.length; guard++){
+        var w4 = tk.slice(q4, q4 + 3).join(' '), m4 = w4.match(/^(custom post height|custom post|custom height|post height|post|custom)\b/), b4 = w4.match(/^(block height|blocks at|blocks|block)\b/);
+        if (m4){ q4 += m4[1].split(' ').length; if (/^(is|at|of)$/.test(tk[q4] || '')) q4++; if (tk[q4] === 'height') q4++; var pv = vNumAt(tk, q4); if (pv){ hc.post = pv.v; q4 += pv.n; any = true; } continue; }
+        if (b4){ q4 += b4[1].split(' ').length; if (/^(is|at|of)$/.test(tk[q4] || '')) q4++; var bv = vNumAt(tk, q4); if (bv){ hc.block = bv.v; q4 += bv.n; any = true; } continue; }
+        if (tk[q4] === 'and' || tk[q4] === 'with' || tk[q4] === 'inch' || tk[q4] === 'inches') { q4++; continue; }
+        break;
+      }
+      if (any){ out.push(hc); i = q4; continue; }
+    }
     if ((n = is('note', 'notes', 'add note', 'add a note'))){ var rest = tk.slice(i + n).join(' '); out.push({ k: 'note', v: rest }); i = tk.length; continue; }
     if ((n = is('next unit', 'new unit', 'carry over', 'carry into next unit', 'carry it over'))){
       var un = /^(\d{1,5}[a-z]?)$/.test(tk[i + n] || '') ? tk[i + n] : null;
@@ -7826,6 +7841,13 @@ function vRun(cmds){
       if (cm.v) vFire(el(sid + 'st'), fmtFrac(cm.v).replace(/"$/, ''));
       say('Steps ' + cm.dir + (cm.v ? ' ' + vSayLen(cm.v) : '') + '.'); return;
     }
+    if (cm.k === 'heights'){
+      if (cm.scope === 'unit'){ var cu = el('u' + i + '_cust'); if (cu && !cu.checked) vClick(cu);
+        if (cm.post != null) vFire(el('u' + i + '_post'), fmtFrac(cm.post).replace(/"$/, '')); if (cm.block != null) vFire(el('u' + i + '_block'), fmtFrac(cm.block).replace(/"$/, ''));
+        say('Unit ' + vSayCode(units[i].unit || '') + ' custom' + (cm.post != null ? ', post ' + vSayLen(cm.post) : '') + (cm.block != null ? ', blocks ' + vSayLen(cm.block) : '') + '.'); return; }
+      var ch = el(sid + 'cph'); if (ch && !ch.checked) vClick(ch); vOpenSec(i, j);
+      if (cm.post != null) vFire(el(sid + 'ph'), fmtFrac(cm.post).replace(/"$/, '')); if (cm.block != null) vFire(el(sid + 'bh'), fmtFrac(cm.block).replace(/"$/, ''));
+      say(secLabel(units[i], j) + ' custom' + (cm.post != null ? ', post ' + vSayLen(cm.post) : '') + (cm.block != null ? ', blocks ' + vSayLen(cm.block) : '') + '.'); return; }
     if (cm.k === 'scrhow'){ warn.push('Say the screen\'s ends and size, like screen R to W 95.'); return; }
     if (cm.k === 'screen'){
       var sbox = el('u' + i + '_scr'); if (sbox && !sbox.checked) vClick(sbox);
@@ -7894,7 +7916,7 @@ function vInit(){
   var s = document.createElement('div'); s.id = 'vStrip'; s.className = 'vstrip'; s.hidden = true;
   s.innerHTML = '<div class="vhead"><span id="vHeard"></span><button type="button" class="vx" id="vPocketBtn" title="Pocket mode">📱</button><button type="button" class="vx" id="vRead" title="Read back on or off">🔊</button><button type="button" class="vx" id="vHelp">?</button><button type="button" class="vx" id="vClose">✕</button></div><div class="vdid" id="vDid"></div>' +
     '<div class="vhelp" id="vHelpBox" hidden><b>Say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
-    '“step up 8” · “floating” · “this rail is a screen” (a mounted screen section) · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“screen R to W 95, W to W 15” (privacy screens on the unit; “standoff 2” after a size)<br>“read back” · “undo” · “yes” / “no” on a popup · “pocket mode” · “stop”<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.</div>';
+    '“step up 8” · “floating” · “this rail is a screen” (a mounted screen section) · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“this unit custom post height 51, blocks at 41 and 5” (41 and 5 = 41 5/16; “this section …” for one section)<br>“screen R to W 95, W to W 15” (privacy screens on the unit; “standoff 2” after a size)<br>“read back” · “undo” · “yes” / “no” on a popup · “pocket mode” · “stop”<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.</div>';
   document.body.appendChild(s);
   var pk = document.createElement('div'); pk.id = 'vPocket'; pk.className = 'vpocket'; pk.hidden = true;
   pk.innerHTML = '<div class="vpk"><div class="vpkdot"></div><div>Pocket mode · listening</div><div class="vpksub">Hold 2 seconds to unlock</div></div>'; document.body.appendChild(pk);
