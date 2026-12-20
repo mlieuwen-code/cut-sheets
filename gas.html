@@ -2085,7 +2085,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.19-f39caa';
+var APP_VERSION = '2026.12.19-f8669d';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7960,15 +7960,31 @@ function vHandle(text){
 function vStart(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR){ vShow('', { did: [], warn: ['This browser has no speech recognition. On an iPhone open the app in Safari (with Siri and Dictation turned on in Settings); on Android use Chrome.'] }); return; }
-  var r = new SR(); r.lang = 'en-CA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  var r = new SR(); r.lang = vState.lang || 'en-CA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
   r.onresult = function(ev){ for (var k = ev.resultIndex; k < ev.results.length; k++){ var res = ev.results[k], t = res[0].transcript;
     if (res.isFinal){ if (vState.speaking) continue; vHandle(t); } else { var h = el('vHeard'); if (h) h.textContent = '“' + t + '…”'; } } };
-  r.onerror = function(ev){ if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed'){ vState.on = false; vMicBtn(); vShow('', { did: [], warn: ['The microphone or speech recognition is blocked. Allow both for this site (iPhone: Settings, Safari, Microphone; and turn on Siri and Dictation).'] }); } };
+  // say plainly what the microphone is doing, so a silent failure can be told apart from "didn't understand"
+  var stat = function(t, bad){ var d = el('vDid'); if (d){ d.textContent = t; d.className = bad ? 'vdid warn' : 'vdid'; } var sx = el('vStrip'); if (sx) sx.hidden = false; };
+  r.onstart = function(){ vState.started = Date.now(); vState.heardAny = false; if (!vState.everHeard) stat('Mic on. Waiting to hear you…'); };
+  r.onspeechstart = function(){ vState.heardAny = true; if (!vState.everHeard) stat('Hearing you…'); };
+  var onres = r.onresult; r.onresult = function(ev){ vState.heardAny = true; vState.everHeard = true; onres(ev); };
+  r.onerror = function(ev){ var e = ev.error, why = {
+      'not-allowed': 'The microphone or speech recognition is blocked. Allow both for this site (iPhone: Settings, Safari, Microphone; and turn on Siri and Dictation).',
+      'service-not-allowed': 'Speech recognition is switched off for this browser. On an iPhone turn on Siri and Dictation in Settings, and try Safari.',
+      'audio-capture': 'No microphone found. Check the headphones are connected and are the selected mic.',
+      'network': 'No connection to the speech service. Voice needs data or wifi to listen.',
+      'language-not-supported': 'This browser can\'t recognise Canadian English. Switching to US English: tap Voice again.' }[e];
+    if (e === 'no-speech' || e === 'aborted') return;   // just a quiet moment
+    if (e === 'language-not-supported') vState.lang = 'en-US';
+    if (e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture' || e === 'language-not-supported'){ vState.on = false; vMicBtn(); }
+    stat((why || 'Speech recognition stopped') + ' (' + e + ')', true); };
   r.onend = function(){ if (vState.on) setTimeout(function(){ if (vState.on) try { r.start(); } catch (e){} }, 250); };   // Safari on iPhone ends after every pause and needs a moment before it will start again   // Chrome stops after a pause: keep going until "stop"
   vState.rec = r; vState.on = true; try { r.start(); } catch (e){} vWake(true);
   if (vState.cur === null || units.indexOf(vState.cur) < 0){ vState.cur = units[units.length - 1] || null; vState.sec = vState.cur ? Math.max(0, vState.cur.secs.length - 1) : 0; }
   vMicBtn(); vShow('', { did: ['Listening. Say a unit number to start, or "help".'], warn: [] });
-  vSpeak('Listening.');   // said straight from the tap: an iPhone only lets a page talk after it has spoken once from a tap
+  vSpeak('Listening.');
+  clearTimeout(vState.dog); vState.dog = setTimeout(function(){ if (vState.on && !vState.everHeard){ var d = el('vDid'); if (d){ d.className = 'vdid warn';
+    d.textContent = (vState.started ? 'The mic is on but nothing is coming back as words. ' : 'The browser never started the microphone. ') + 'Check: this is the real app link (not the preview inside Claude), the mic is allowed for this site, Siri and Dictation are on (iPhone), and you have data or wifi.'; } } }, 12000);   // said straight from the tap: an iPhone only lets a page talk after it has spoken once from a tap
 }
 function vStop(){ vState.on = false; if (vState.rec) try { vState.rec.stop(); } catch (e){} vMicBtn(); vWake(false); vPocket(false); }
 // phone in the pocket: Chrome only listens while the page is on screen, so keep the screen awake while listening, and pocket mode
