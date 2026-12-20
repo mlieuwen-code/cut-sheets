@@ -2085,7 +2085,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.19-99d9e4';
+var APP_VERSION = '2026.12.19-e336a9';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7674,10 +7674,19 @@ function vParse(text){
     if ((n = is('floating', 'it\'s floating', 'its floating', 'float it', 'floating rail'))){ out.push({ k: 'tick', f: 'floatrail', on: true }); i += n; continue; }
     if ((n = is('not floating'))){ out.push({ k: 'tick', f: 'floatrail', on: false }); i += n; continue; }
     if ((n = is('screen', 'it\'s a screen', 'its a screen', 'privacy screen'))){ out.push({ k: 'tick', f: 'scr', on: true }); i += n; continue; }
+    if ((n = is('right float', 'left float', 'float right', 'float left'))){ var sd0 = /right/.test(tk.slice(i, i + n).join(' ')) ? 'r' : 'l'; i += n; if (tk[i] === 'of' || tk[i] === 'is') i++; num = vNumAt(tk, i); if (num){ out.push({ k: 'float', side: sd0, v: num.v }); i += num.n; } continue; }
     if ((n = is('left', 'left end', 'left side'))){ if (tk[i + n] === 'is') n++; c = vCodeAt(tk, i + n); if (c){ out.push({ k: 'ends', l: c.c }); i += n + c.n; continue; } i += n; continue; }
     if ((n = is('right', 'right end', 'right side'))){ if (tk[i + n] === 'is') n++; c = vCodeAt(tk, i + n); if (c){ out.push({ k: 'ends', r: c.c }); i += n + c.n; continue; } i += n; continue; }
-    if ((n = is('length', 'measurement', 'measure', 'it\'s', 'its', 'at'))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'len', v: num.v }); i += n + num.n; continue; } i += n; continue; }
-    if (tk[i] === 'from'){ i++; continue; }
+    // "length 96" fixes the length of the section you're on (a bare number on a section that has one starts the next section)
+    if ((n = is('length', 'measurement', 'measure', 'change length to', 'make it', 'it\'s', 'its', 'at'))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'len', v: num.v, fix: true }); i += n + num.n; continue; } i += n; continue; }
+    if (tk[i] === 'from' || tk[i] === 'inch' || tk[i] === 'inches' || tk[i] === 'and' && !out.length){ i++; continue; }
+    // floats: "5 inch float on right", "float 5 on the left", "right float 5", "float on the right 5"
+    var side = function(at){ var q = at; if (tk[q] === 'on' || tk[q] === 'at') q++; if (tk[q] === 'the') q++; var w = tk[q]; return w === 'right' || w === 'write' ? { s: 'r', n: q - at + 1 } : w === 'left' ? { s: 'l', n: q - at + 1 } : null; };
+    if ((n = is('right float', 'left float', 'float right', 'float left'))){ var sd2 = /right/.test(tk.slice(i, i + n).join(' ')) ? 'r' : 'l'; i += n; if (tk[i] === 'of' || tk[i] === 'is') i++; num = vNumAt(tk, i); if (num){ out.push({ k: 'float', side: sd2, v: num.v }); i += num.n; } continue; }
+    if (tk[i] === 'float' || tk[i] === 'floats'){ var sA = side(i + 1); if (sA){ num = vNumAt(tk, i + 1 + sA.n); if (num){ out.push({ k: 'float', side: sA.s, v: num.v }); i += 1 + sA.n + num.n; continue; } }
+      num = vNumAt(tk, i + 1); if (num){ var sB = side(i + 1 + num.n + (/^inch/.test(tk[i + 1 + num.n] || '') ? 1 : 0)); if (sB){ out.push({ k: 'float', side: sB.s, v: num.v }); i += 1 + num.n + (/^inch/.test(tk[i + 1 + num.n] || '') ? 1 : 0) + sB.n; continue; } } }
+    // a section that belongs to the next unit: "145 CJO F on next unit" (moved in front of that section's words below)
+    if ((n = is('on next unit', 'on the next unit', 'in next unit', 'in the next unit', 'into next unit', 'into the next unit', 'for next unit', 'for the next unit', 'on next', 'next unit over'))){ out.push({ k: 'nextunit', v: null, pre: true }); i += n; continue; }
     // "E to CJ" (also "E 2 CJ", "E too CJ", "E CJ")
     c = vCodeAt(tk, i);
     if (c){
@@ -7686,9 +7695,27 @@ function vParse(text){
       if (sep && !c2){ out.push({ k: 'ends', l: c.c }); i = j2 + sep; continue; }
     }
     num = vNumAt(tk, i);
-    if (num && num.v > 0){ out.push({ k: 'len', v: num.v }); i += num.n; continue; }
+    if (num && num.v > 0){
+      var q2 = i + num.n; if (tk[q2] === 'inch' || tk[q2] === 'inches') q2++;
+      if (tk[q2] === 'float' || tk[q2] === 'floats'){ var sC = side(q2 + 1); if (sC){ out.push({ k: 'float', side: sC.s, v: num.v }); i = q2 + 1 + sC.n; continue; } }
+      out.push({ k: 'len', v: num.v }); i += num.n; continue; }
     i++;   // a word we don't use ("uh", "the", "and")
   }
+  // each section said in one breath ("145 F to CJ") is a group: its length and ends go on one section, and a new group on a section
+  // that already has a length starts the next section. A float / screen / step said after it stays with it.
+  var g = 0, hasLen = false, hasEnds = false, start = 0;
+  out.forEach(function(c, k){
+    if (c.fix){ c.grp = g; delete c.fix; return; }
+    if (c.k === 'len' || c.k === 'ends' && c.l && c.r){
+      var full = c.k === 'len' ? hasLen : hasEnds; if (full || !hasLen && !hasEnds){ g++; hasLen = false; hasEnds = false; c._start = true; start = k; }
+      if (c.k === 'len') hasLen = true; else hasEnds = true; c.grp = g; c._gstart = start;
+    } else if (c.k === 'ends' || c.k === 'float' || c.k === 'tick' || c.k === 'step'){ c.grp = g; }
+    else if (c.pre){ c._gstart = hasLen || hasEnds ? start : k; hasLen = false; hasEnds = false; }
+    else { hasLen = false; hasEnds = false; }
+  });
+  // "… on next unit": the jump to the next unit goes in front of the section it was said with
+  for (var k = 0; k < out.length; k++){ var c = out[k]; if (c.pre && c._gstart < k){ out.splice(k, 1); out.splice(c._gstart, 0, c); } }
+  out.forEach(function(c){ delete c._gstart; delete c.pre; });
   return out;
 }
 // 96.5 → "96 and a half", 52.6875 → "52 and 11 sixteenths" (for the read-back)
@@ -7734,6 +7761,7 @@ function vRun(cmds){
     }
     if (!u){ warn.push('Say the unit number first.'); return; }
     if (cm.k === 'nextunit'){
+      var cb = u.secs[j] && String(u.secs[j].len || '').trim() !== '' && vSecEl(i, j) && vSecEl(i, j).querySelector('[data-act="ok"]'); if (cb) vClick(cb);   // finish the section you were on
       var nb = document.querySelector('.unit[data-u="' + i + '"] [data-act="nextunit"]'), before = units.length;
       if (nb){ vClick(nb); var ni = carryIdx != null && carryIdx >= 0 ? carryIdx : units.length - 1; vState.cur = units[ni]; vState.sec = 0;
         var nu = units[ni]; if (cm.v && !String(nu.unit).trim()) vFire(el('u' + ni + '_num'), cm.v);
@@ -7745,7 +7773,15 @@ function vRun(cmds){
       var ns = units[i].secs[vState.sec]; say(secLabel(units[i], vState.sec) + (ns && ns.l ? ', starts ' + vSayCode(ns.l) : '') + '.'); return; }
     if (cm.k === 'gosec'){ if (cm.v - 1 < u.secs.length){ vState.sec = cm.v - 1; vOpenSec(i, vState.sec); say(secLabel(u, vState.sec) + '.'); } else warn.push('Unit ' + vSayCode(u.unit) + ' has ' + u.secs.length + ' sections.'); return; }
     if (!u.secs[j]){ if (!u.secs.length) vClick(document.querySelector('.unit[data-u="' + i + '"] [data-act="addsec"]')); vState.sec = j = Math.max(0, Math.min(j, units[i].secs.length - 1)); sid = 'u' + i + 's' + j + '_'; }
+    // a new section said on its own ("15 F to E") after one that already has its length: confirm that one, start the next
+    if (cm._start && cm.grp && cm.grp !== vState.grp && String(u.secs[j].len || '').trim() !== ''){
+      var okb = vSecEl(i, j) && vSecEl(i, j).querySelector('[data-act="ok"]'); if (okb) vClick(okb);
+      vClick(document.querySelector('.unit[data-u="' + i + '"] [data-act="addsec"]')); vState.sec = j = units[i].secs.length - 1; sid = 'u' + i + 's' + j + '_';
+    }
+    if (cm.grp) vState.grp = cm.grp;
     vOpenSec(i, j);
+    if (cm.k === 'float'){ var ft = el(sid + 'floats'); if (ft && !ft.checked) vClick(ft); var ff = el(sid + (cm.side === 'r' ? 'fr' : 'fl')); if (!ff){ warn.push('No floats on ' + secLabel(units[i], j) + '.'); return; }
+      vFire(ff, fmtFrac(cm.v).replace(/"$/, '')); say(secLabel(units[i], j) + ', ' + vSayLen(cm.v) + ' inch float on the ' + (cm.side === 'r' ? 'right' : 'left') + '.'); return; }
     if (cm.k === 'ends'){
       var okL = true, okR = true;
       [['l', cm.l], ['r', cm.r]].forEach(function(p){ if (!p[1]) return; var s = el(sid + p[0]); if (!s){ if (p[0] === 'l') okL = false; else okR = false; return; }
@@ -7790,7 +7826,7 @@ function vShow(heard, res){
   el('vDid').textContent = dt; el('vDid').className = res && res.warn.length ? 'vdid warn' : 'vdid';
   if (res) vState.log.unshift({ h: heard, d: dt }); if (vState.log.length > 40) vState.log.pop();
 }
-function vHandle(text){ var cmds = vParse(text), res = vRun(cmds); if (!cmds.length) res.warn.push('Didn\'t catch a measurement or command.'); vShow(text, res); vSpeak(res.did.concat(res.warn).join(' ')); return { cmds: cmds, res: res }; }
+function vHandle(text){ vState.grp = null; var cmds = vParse(text), res = vRun(cmds); if (!cmds.length) res.warn.push('Didn\'t catch a measurement or command.'); vShow(text, res); vSpeak(res.did.concat(res.warn).join(' ')); return { cmds: cmds, res: res }; }
 function vStart(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR){ vShow('', { did: [], warn: ['Voice input needs Chrome on the tablet (this browser has no speech recognition).'] }); return; }
