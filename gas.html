@@ -2085,7 +2085,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.19-653ea0';
+var APP_VERSION = '2026.12.19-fbdc6e';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7639,6 +7639,7 @@ function vCodeAt(tk, i){
   if (best && best.n === 1 && (t === 'a' || t === 'i' || t === 'ay' || t === 'aye' || t === 'oh' || t === 'o')) return null;   // a lone "a" / "I" is just a word
   return best;
 }
+var V_STOP = /^((fascia|facia|side|inside|top) mount|mount (is )?(fascia|facia|side|inside|top)\b|(5\/8|five eighths?|3\/4|three quarters?|1 inch|one inch|wide|tight) (inch )?pickets?|rail type|picket size|stand ?off|post height|custom post|block height|blocks? (at |is )?\d|blocks? (at |is )?[a-z]+ ?\w* and|colou?r |glass (type|bottom)|(measured|input|inputted|entered) by|apartments?\b|townhouses?\b|substrate|bracket height|distance down|go to |save |unit \d)/;
 var V_SAY = { yes: ['yes', 'yeah', 'yep', 'correct', 'affirmative'], no: ['no', 'nope', 'cancel'] };
 // text → commands: [{ k: 'unit', v: '305' }, { k: 'ends', l: 'E', r: 'CJ' }, { k: 'len', v: 96.5 }, { k: 'confirm' } …]
 function vParse(text){
@@ -7646,6 +7647,39 @@ function vParse(text){
   var is = function(){ for (var a = 0; a < arguments.length; a++){ var ws = arguments[a].split(' '); var ok = true; for (var b = 0; b < ws.length; b++) if (tk[i + b] !== ws[b]){ ok = false; break; } if (ok) return ws.length; } return 0; };
   while (i < tk.length){
     var n, c, num;
+    // ---- job setup, moving around, saving (regexes over the next few words) ----
+    var rest = tk.slice(i, i + 8).join(' '), mm;
+    var eat = function(re){ mm = rest.match(re); return mm ? mm[0].trim().split(' ').length : 0; };
+    var gather = function(at){ var ws = []; while (at < tk.length && ws.length < 8 && !V_STOP.test(tk.slice(at, at + 4).join(' '))){ ws.push(tk[at]); at++; } return { v: ws.join(' '), n: ws.length }; };   // a name runs until the next thing that sounds like a setting
+    if ((n = eat(/^(start a new job|start new job|new job|new building)\b/))){ out.push({ k: 'newjob' }); i += n; if (/^(called|named|name|is)$/.test(tk[i] || '')) i++; var g1 = gather(i); if (g1.n){ out.push({ k: 'jobname', v: g1.v }); i += g1.n; } continue; }
+    if ((n = eat(/^(job name is|job name|building name is|building name|job is called|name the job|call the job|call it)\b/))){ var g2 = gather(i + n); if (g2.n) out.push({ k: 'jobname', v: g2.v }); i += n + g2.n; continue; }
+    if ((n = eat(/^(apartments?|townhouses?|town house)\b/))){ out.push({ k: 'kind', v: /^apart/.test(mm[0]) ? 'apt' : 'th' }); i += n; continue; }
+    if ((n = eat(/^(?:mount (?:is )?)?(fascia|facia|side|inside|top) mount(?:ed)?\b/)) || (n = eat(/^mount (?:is )?(fascia|facia|side|inside|top)\b/))){ var mv = mm[1]; out.push({ k: 'mount', v: mv === 'inside' ? 'Inside' : mv === 'top' ? 'Top' : 'Fascia' }); i += n; continue; }
+    if ((n = eat(/^(?:rail type (?:is )?)?(5\/8|five eighths?|3\/4|three quarters?|1 inch|one inch|wide|tight) (?:inch )?pickets?\b/)) || (n = eat(/^(?:rail type|picket size|pickets?) (?:is |are )?(5\/8|five eighths?|3\/4|three quarters?|1 inch|one inch|1|one|wide|tight|relief|glass double|double glass|flat glass|3 by 1 glass|3 by 1 double|glass)\b/)) || (n = eat(/^(relief|glass double|double glass|flat glass|glass) rail(?:ing)?s?\b/))){
+      var rv = mm[1], rt = /^(5\/8|five)/.test(rv) ? '5/8"' : /^(3\/4|three q)/.test(rv) ? '3/4"' : /^(1|one)/.test(rv) ? '1"' : rv === 'wide' ? 'Wide' : rv === 'tight' ? 'Tight' : rv === 'relief' ? 'Relief' : /double glass|glass double/.test(rv) ? 'Glass Double' : rv === 'flat glass' ? 'Flat Glass' : rv === '3 by 1 glass' ? '3x1 Glass' : rv === '3 by 1 double' ? '3x1 Double' : 'Glass';
+      out.push({ k: 'railtype', v: rt }); i += n; continue; }
+    if ((n = eat(/^(stand off|standoff)( is| of| at)?\b/))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'jobnum', f: 'B11', v: num.v, say: 'standoff' }); i += n + num.n; continue; } }
+    if ((n = eat(/^distance down( is| of)?\b/))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'jobnum', f: 'B16', v: num.v, say: 'distance down' }); i += n + num.n; continue; } }
+    if ((n = eat(/^bracket height( is| of)?\b/))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'chip', f: 'B9', v: String(num.v), say: 'bracket height ' + num.v }); i += n + num.n; continue; } }
+    if ((n = eat(/^(?:substrate (?:is )?)?(wood|concrete)(?: substrate)?\b/))){ out.push({ k: 'chip', f: 'B17', v: mm[1] === 'wood' ? 'Wood' : 'Concrete', say: mm[1] + ' substrate' }); i += n; continue; }
+    if ((n = eat(/^(colour|color)( is)?\b/))){ var g3 = gather(i + n); if (g3.n) out.push({ k: 'pick', f: 'B6', v: g3.v, say: 'colour' }); i += n + g3.n; continue; }
+    if ((n = eat(/^glass (type|bottom)( is)?\b/))){ var gb = mm[1] === 'bottom', g4 = gather(i + n); if (g4.n) out.push({ k: 'pick', f: gb ? 'B15' : 'B14', v: g4.v, say: gb ? 'glass bottom' : 'glass' }); i += n + g4.n; continue; }
+    if ((n = eat(/^(measured|input|inputted|entered) by\b/))){ var ib = !/^meas/.test(mm[1]), g5 = gather(i + n); if (g5.n) out.push({ k: 'pick', f: ib ? 'inputBy' : 'measBy', v: g5.v, say: ib ? 'input by' : 'measured by' }); i += n + g5.n; continue; }
+    if ((n = eat(/^(?:go to |open |show )(?:the )?(job info|job|units|codes)(?: tab| page| screen)?\b/)) || (n = eat(/^(job info)\b/))){ out.push({ k: 'tab', v: /^job/.test(mm[1]) ? 'job' : mm[1] }); i += n; continue; }
+    if ((n = eat(/^(save and send|save the job|save job|save it|send it to the office|send to the office|send it to office|send to office|send it)\b/))){ out.push({ k: 'save' }); i += n; continue; }
+    if ((n = eat(/^(read back the job|read back job|read the job|what's the job|job read back)\b/))){ out.push({ k: 'readjob' }); i += n; continue; }
+    // ---- more on a section / unit ----
+    if ((n = eat(/^(?:(left|right) )?angle(?: (?:on the |on )?(left|right))?( is| of| at)?\b/))){ var asd = mm[1] || mm[2] || ''; num = vNumAt(tk, i + n); if (num){ var an = num.n; if (/^degrees?$/.test(tk[i + n + an] || '')) an++; out.push({ k: 'angle', side: asd ? asd.charAt(0) : '', v: num.v }); i += n + an; continue; } }
+    if ((n = eat(/^slopes?( is| of| at)?\b/))){ num = vNumAt(tk, i + n); if (num){ var sn2 = i + n + num.n; if (/^degrees?$/.test(tk[sn2] || '')) sn2++; var hm = tk.slice(sn2, sn2 + 5).join(' ').match(/^(?:high (?:end |side )?(?:is |on the |on )?(left|right)|(left|right) (?:is |end )?high)/), hi = hm ? (hm[1] || hm[2]) : '';
+        if (hm) sn2 += hm[0].split(' ').length; out.push({ k: 'slope', v: num.v, hi: hi ? hi.charAt(0).toUpperCase() : '' }); i = sn2; continue; } }
+    if ((n = eat(/^(?:mids?|posts?) (plus|minus) (\d|one|two|three)\b/)) || (n = eat(/^(plus|minus) (\d|one|two|three) (?:mids?|posts?)\b/))){ var mvv = /^\d$/.test(mm[2]) ? +mm[2] : V_ONES[mm[2]]; out.push({ k: 'mid', v: mm[1] === 'minus' ? -mvv : mvv }); i += n; continue; }
+    if ((n = eat(/^(add a mid|add a post|one more post|extra post|extra mid)\b/))){ out.push({ k: 'mid', v: 1 }); i += n; continue; }
+    if ((n = eat(/^(one less post|one fewer post|take out a post|remove a post)\b/))){ out.push({ k: 'mid', v: -1 }); i += n; continue; }
+    if ((n = eat(/^(not ready|unit not ready|mark not ready)\b/))){ out.push({ k: 'act', v: 'notready', say: 'marked not ready' }); i += n; continue; }
+    if ((n = eat(/^(copy unit|copy this unit|duplicate unit)\b/))){ out.push({ k: 'act', v: 'ucopy', say: 'copied' }); i += n; continue; }
+    if ((n = eat(/^(delete (this |the )?section|remove (this |the )?section)\b/))){ out.push({ k: 'delsec' }); i += n; continue; }
+    if ((n = eat(/^(delete (this |the )?unit|remove (this |the )?unit)\b/))){ out.push({ k: 'act', v: 'udel', say: 'deleted' }); i += n; continue; }
+    if ((n = eat(/^(this section is a gate|this is a gate|it's a gate|its a gate|gate section)\b/))){ out.push({ k: 'tick', f: 'gate', on: true }); i += n; continue; }
     if ((n = is('scratch that', 'undo', 'undo that', 'go back'))){ out.push({ k: 'undo' }); i += n; continue; }
     if ((n = is('stop listening', 'stop', 'pause listening', 'pause'))){ out.push({ k: 'stop' }); i += n; continue; }
     if ((n = is('read back', 'read it back', 'repeat', 'repeat that', 'what have i got', 'what do i have', 'where am i'))){ out.push({ k: 'read' }); i += n; continue; }
@@ -7662,7 +7696,7 @@ function vParse(text){
         if (tk[q4] === 'and' || tk[q4] === 'with' || tk[q4] === 'inch' || tk[q4] === 'inches') { q4++; continue; }
         break;
       }
-      if (any){ out.push(hc); i = q4; continue; }
+      if (any){ hc.explicit = /\b(this|custom|unit|section)\b/.test(tk.slice(i, q4).join(' ')); out.push(hc); i = q4; continue; }
     }
     if ((n = is('note', 'notes', 'add note', 'add a note'))){ var rest = tk.slice(i + n).join(' '); out.push({ k: 'note', v: rest }); i = tk.length; continue; }
     if ((n = is('next unit', 'new unit', 'carry over', 'carry into next unit', 'carry it over'))){
@@ -7731,6 +7765,7 @@ function vParse(text){
       out.push({ k: 'len', v: num.v }); i += num.n; continue; }
     i++;   // a word we don't use ("uh", "the", "and")
   }
+  var jobby = false; out.forEach(function(c){ if (/^(newjob|jobname|mount|railtype|jobnum|kind|pick)$/.test(c.k)) jobby = true; if (c.k === 'heights' && !c.explicit && jobby) c.scope = 'job'; });
   // each section said in one breath ("145 F to CJ") is a group: its length and ends go on one section, and a new group on a section
   // that already has a length starts the next section. A float / screen / step said after it stays with it.
   var g = 0, hasLen = false, hasEnds = false, start = 0;
@@ -7773,6 +7808,33 @@ function vRun(cmds){
   var say = function(t){ var m = t.match(/^([^,]+), (.*)$/), last = did[did.length - 1]; if (m && last && last.indexOf(m[1] + ', ') === 0){ did[did.length - 1] = last.replace(/\.$/, '') + ', ' + m[2]; return; } did.push(t); };
   (cmds || []).forEach(function(cm){
     var i = vUnitIdx(), u = units[i], j = vState.sec, sid = 'u' + i + 's' + j + '_';
+    // ---- job setup, tabs, save: work from any screen ----
+    var appOpen = el('app') && !el('app').hidden, onTab = (document.querySelector('.navtab.on') || { getAttribute: function(){ return ''; } }).getAttribute('data-t');
+    var num2 = function(v){ return fmtFrac(v).replace(/"$/, ''); };
+    if (cm.k === 'yes' && vState.pending && !(el('modal') && !el('modal').hidden)){ var pf = vState.pending; vState.pending = null; pf(); return; }
+    if (cm.k === 'no' && vState.pending){ vState.pending = null; say('Cancelled.'); return; }
+    if (cm.k === 'newjob'){ if (appOpen && String(header.B4 || '').trim()){ warn.push('A job is already open: ' + header.B4 + '. Save or close it first.'); return; } if (!appOpen) vClick(el('newJob')); say('New job.'); return; }
+    if (/^(jobname|kind|mount|railtype|jobnum|chip|pick|tab|save|readjob)$/.test(cm.k) || cm.k === 'heights' && (cm.scope === 'job' || !cm.explicit && onTab === 'job')){
+      if (!el('app') || el('app').hidden){ warn.push('Say new job first, or open a job.'); return; }
+      if (cm.k === 'tab'){ showTab(cm.v); say(cm.v === 'job' ? 'Job info.' : cm.v === 'units' ? 'Units.' : 'Codes.'); return; }
+      if (cm.k === 'readjob'){ say('Job ' + (header.B4 || 'no name') + '. ' + (header.B7 || 'no') + ' mount, rail type ' + String(header.B8 || 'not set').replace('"', ' inch') + ', standoff ' + (header.B11 || 'not set') + ', post height ' + (header.B12 || 'not set') + ', blocks ' + (header.B13 || 'not set') + (header.B6 ? ', colour ' + header.B6 : '') + '.'); return; }
+      if (cm.k === 'save'){ vState.pending = function(){ vClick(el('save')); did.push('Saving.'); }; say('Save the job and send it to the office? Say yes or no.'); return; }
+      if (onTab !== 'job') showTab('job');
+      if (cm.k === 'jobname'){ var nmv = cm.v.replace(/\b[a-z]/g, function(x){ return x.toUpperCase(); }); vFire(el('h_B4'), nmv); say('Job name ' + nmv + '.'); return; }
+      if (cm.k === 'kind'){ var kb = el(cm.v === 'apt' ? 'h_kapt' : 'h_kth'); if (kb && !kb.checked) vClick(kb); say(cm.v === 'apt' ? 'Apartment.' : 'Townhouse.'); return; }
+      if (cm.k === 'mount' || cm.k === 'chip'){ var cf = cm.k === 'mount' ? 'B7' : cm.f, cb2 = document.querySelector('[data-chip="' + cf + '"][data-val="' + cm.v + '"]'); if (!cb2){ warn.push('No ' + (cm.say || cm.v + ' mount') + ' on this job.'); return; }
+        if (cb2.getAttribute('aria-pressed') !== 'true') vClick(cb2); say(cm.k === 'mount' ? cm.v + ' mount.' : cm.say + '.'); return; }
+      if (cm.k === 'railtype'){ var rs = el('h_B8'); if (!rs || ![].some.call(rs.options, function(o){ return o.value === cm.v; })){ warn.push('No rail type ' + cm.v + '.'); return; } vFire(rs, cm.v); say('Rail type ' + cm.v.replace('"', ' inch') + '.'); return; }
+      if (cm.k === 'jobnum'){ var jf = el('h_' + cm.f); if (!jf || jf.disabled){ warn.push('No ' + cm.say + ' box on this job.'); return; } vFire(jf, num2(cm.v)); say(cm.say.charAt(0).toUpperCase() + cm.say.slice(1) + ' ' + vSayLen(cm.v) + '.'); return; }
+      if (cm.k === 'heights'){ if (cm.post != null) vFire(el('h_B12'), num2(cm.post)); if (cm.block != null) vFire(el('h_B13'), num2(cm.block)); say('Job' + (cm.post != null ? ' post height ' + vSayLen(cm.post) : '') + (cm.post != null && cm.block != null ? ',' : '') + (cm.block != null ? ' blocks ' + vSayLen(cm.block) : '') + '.'); return; }
+      if (cm.k === 'pick'){ var ps = el('h_' + cm.f); if (!ps){ warn.push('No ' + cm.say + ' box on this job.'); return; }
+        var want = cm.v.split(' '), best = null, bs = 0; [].forEach.call(ps.options, function(o){ if (!o.value || o.value === '__other') return; var t = (o.textContent + ' ' + o.value).toLowerCase(), sc = want.filter(function(w){ return t.indexOf(w) >= 0; }).length; if (sc > bs){ bs = sc; best = o; } });
+        if (best){ vFire(ps, best.value); say(cm.say.charAt(0).toUpperCase() + cm.say.slice(1) + ' ' + best.value + '.'); return; }
+        if (cm.f === 'B6'){ vFire(ps, '__other'); var oc = cm.v.replace(/\b[a-z]/g, function(x){ return x.toUpperCase(); }); vFire(el('h_B6o'), oc); say('Colour ' + oc + ', typed in as other.'); return; }
+        warn.push('Couldn\'t find ' + cm.v + ' in ' + cm.say + '.'); return; }
+    }
+    if (!appOpen){ if (!warn.length) warn.push('Say new job to start one, or open a job first.'); return; }
+    if (onTab !== 'units' && !/^(help|read|stop|undo|yes|no)$/.test(cm.k)) showTab('units');
     if (typeof isFence === 'function' && isFence()){ if (!warn.length) warn.push('Voice works on railing units for now, not fence.'); return; }
     if (cm.k === 'help'){ say('Say a unit, then ends and length: "unit 3 0 5, E to C J, 96 and a half, next section". Say confirm, undo, read back or stop.'); return; }
     if (cm.k === 'read'){ say(vReadUnit()); return; }
@@ -7823,7 +7885,7 @@ function vRun(cmds){
     if (cm.k === 'len'){ var lf = el(sid + 'len'); if (!lf){ warn.push('No length box on ' + secLabel(u, j) + '.'); return; }
       vFire(lf, fmtFrac(cm.v).replace(/"$/, '')); lf.dispatchEvent(new Event('blur')); say(secLabel(units[i], j) + ', ' + vSayLen(cm.v) + '.'); return; }
     if (cm.k === 'confirm'){ var se = vSecEl(i, j), ok = se && se.querySelector('[data-act="ok"]'); if (ok){ vClick(ok); say(secLabel(units[i], j) + ' confirmed.'); } else say(secLabel(units[i], j) + ' is already confirmed.'); return; }
-    if (cm.k === 'tick'){ var tb = el(sid + cm.f); if (tb && tb.checked !== cm.on) vClick(tb); say(secLabel(units[i], j) + (cm.f === 'scr' ? ' is a screen.' : cm.on ? ' floating.' : ' not floating.')); return; }
+    if (cm.k === 'tick'){ var tb = el(sid + cm.f); if (tb && tb.checked !== cm.on) vClick(tb); if (!tb){ warn.push('No ' + (cm.f === 'gate' ? 'gate' : cm.f === 'scr' ? 'screen' : 'floating') + ' tick on ' + secLabel(units[i], j) + '.'); return; } say(secLabel(units[i], j) + (cm.f === 'gate' ? ' is a gate.' : cm.f === 'scr' ? ' is a screen.' : cm.on ? ' floating.' : ' not floating.')); return; }
     if (cm.k === 'step' || cm.k === 'nostep'){
       if (j === 0){ warn.push('A step goes on the section after it. Say next section first.'); return; }
       var sb = el(sid + 'step'); if (!sb){ warn.push('No step on this section.'); return; }
@@ -7833,6 +7895,14 @@ function vRun(cmds){
       if (cm.v) vFire(el(sid + 'st'), fmtFrac(cm.v).replace(/"$/, ''));
       say('Steps ' + cm.dir + (cm.v ? ' ' + vSayLen(cm.v) : '') + '.'); return;
     }
+    if (cm.k === 'angle'){ vOpenSec(i, j); var rr2 = units[i].secs[j] || {}, isA = function(c2){ return /^(FA|IA|6EPA)$/.test(String(c2 || '')); }, sd3 = cm.side || (isA(rr2.r) && !isA(rr2.l) ? 'r' : isA(rr2.l) && !isA(rr2.r) ? 'l' : isA(rr2.r) ? 'r' : '');
+      if (!sd3){ warn.push('Say angle left or angle right: ' + secLabel(units[i], j) + ' has no F A or I A end.'); return; } var af = el(sid + (sd3 === 'l' ? 'al' : 'ar')); if (!af){ warn.push('No angle box on ' + secLabel(units[i], j) + '.'); return; }
+      vFire(af, String(cm.v)); say(secLabel(units[i], j) + ', ' + (sd3 === 'l' ? 'left' : 'right') + ' angle ' + cm.v + ' degrees.'); return; }
+    if (cm.k === 'slope'){ vOpenSec(i, j); var sf3 = el(sid + 'slope'); if (!sf3){ warn.push('No slope box on ' + secLabel(units[i], j) + '.'); return; } vFire(sf3, String(cm.v)); if (cm.hi && el(sid + 'hi')) vFire(el(sid + 'hi'), cm.hi);
+      say(secLabel(units[i], j) + ', slope ' + cm.v + ' degrees' + (cm.hi ? ', high end ' + (cm.hi === 'L' ? 'left' : 'right') : '') + '.'); return; }
+    if (cm.k === 'mid'){ vOpenSec(i, j); var mf = el(sid + 'mid'); if (!mf){ warn.push('No mid box on ' + secLabel(units[i], j) + '.'); return; } var cur2 = parseInt(mf.value, 10) || 0, nv = cur2 + cm.v; vFire(mf, nv ? String(nv) : ''); say(secLabel(units[i], j) + ', mids ' + (nv > 0 ? 'plus ' + nv : nv < 0 ? 'minus ' + (-nv) : 'back to normal') + '.'); return; }
+    if (cm.k === 'act'){ var ab = document.querySelector('.unit[data-u="' + i + '"] [data-act="' + cm.v + '"]'); if (!ab){ warn.push('Can\'t do that on this unit.'); return; } var un2 = vSayCode(units[i].unit || ''); vClick(ab); if (cm.v === 'udel' || cm.v === 'ucopy'){ vState.cur = null; vState.sec = 0; vUnitIdx(); } say('Unit ' + un2 + ' ' + cm.say + '.'); return; }
+    if (cm.k === 'delsec'){ var lab2 = secLabel(units[i], j); vOpenSec(i, j); var db2 = vSecEl(i, j) && vSecEl(i, j).querySelector('[data-act="del"]'); if (!db2){ warn.push('Can\'t delete ' + lab2 + '.'); return; } vClick(db2); vState.sec = Math.max(0, Math.min(j, units[i].secs.length - 1)); say(lab2 + ' deleted. Say undo to bring it back.'); return; }
     if (cm.k === 'heights'){
       if (cm.scope === 'unit'){ var cu = el('u' + i + '_cust'); if (cu && !cu.checked) vClick(cu);
         if (cm.post != null) vFire(el('u' + i + '_post'), fmtFrac(cm.post).replace(/"$/, '')); if (cm.block != null) vFire(el('u' + i + '_block'), fmtFrac(cm.block).replace(/"$/, ''));
@@ -7875,7 +7945,18 @@ function vShow(heard, res){
   el('vDid').textContent = dt; el('vDid').className = res && res.warn.length ? 'vdid warn' : 'vdid';
   if (res) vState.log.unshift({ h: heard, d: dt }); if (vState.log.length > 40) vState.log.pop();
 }
-function vHandle(text){ vState.grp = null; var cmds = vParse(text), res = vRun(cmds); if (!cmds.length) res.warn.push('Didn\'t catch a measurement or command.'); vShow(text, res); vSpeak(res.did.concat(res.warn).join(' ')); return { cmds: cmds, res: res }; }
+function vHandle(text){
+  vState.grp = null; var cmds = vParse(text), k = -1, closed = el('app') && el('app').hidden;
+  cmds.forEach(function(c, q){ if (c.k === 'newjob' && k < 0) k = q; });
+  // "new job …, fascia mount, …": the job opens a moment after the tap, so the rest of the sentence waits for it
+  if (k >= 0 && closed && k < cmds.length - 1){
+    var first = vRun(cmds.slice(0, k + 1)), rest = cmds.slice(k + 1), tries = 0;
+    vShow(text, first);
+    var go = function(){ if (el('app').hidden && tries++ < 40) return setTimeout(go, 150); var r2 = vRun(rest); r2.did = first.did.concat(r2.did); vShow(text, r2); vSpeak(r2.did.concat(r2.warn).join(' ')); };
+    setTimeout(go, 150); return { cmds: cmds, res: first };
+  }
+  var res = vRun(cmds); if (!cmds.length) res.warn.push('Didn\'t catch a measurement or command.'); vShow(text, res); vSpeak(res.did.concat(res.warn).join(' ')); return { cmds: cmds, res: res };
+}
 function vStart(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR){ vShow('', { did: [], warn: ['Voice input needs Chrome on the tablet (this browser has no speech recognition).'] }); return; }
@@ -7907,8 +7988,8 @@ function vInit(){
   var b = document.createElement('button'); b.type = 'button'; b.id = 'vMic'; b.className = 'vmic'; b.setAttribute('aria-pressed', 'false'); document.body.appendChild(b);
   var s = document.createElement('div'); s.id = 'vStrip'; s.className = 'vstrip'; s.hidden = true;
   s.innerHTML = '<div class="vhead"><span id="vHeard"></span><button type="button" class="vx" id="vPocketBtn" title="Pocket mode">📱</button><button type="button" class="vx" id="vRead" title="Read back on or off">🔊</button><button type="button" class="vx" id="vHelp">?</button><button type="button" class="vx" id="vClose">✕</button></div><div class="vdid" id="vDid"></div>' +
-    '<div class="vhelp" id="vHelpBox" hidden><b>Say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
-    '“step up 8” · “floating” · “this rail is a screen” (a mounted screen section) · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“this unit custom post height 51, blocks at 41 and 5” (41 and 5 = 41 5/16; “this section …” for one section)<br>“screen R to W 95, W to W 15” (privacy screens on the unit; “standoff 2” after a size)<br>“read back” · “undo” · “yes” / “no” on a popup · “pocket mode” · “stop”<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.</div>';
+    '<div class="vhelp" id="vHelpBox" hidden><b>Job:</b> “new job Maple Court, fascia mount, five eighths picket, standoff 1 and a half, post height 49 and a half, blocks 38 and 5” · “colour carbon black” · “measured by Matt” · “apartment” · “read back the job” · “go to units” · “save job”<br><b>Units, say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
+    '“step up 8” · “floating” · “this rail is a screen” (a mounted screen section) · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“this unit custom post height 51, blocks at 41 and 5” (41 and 5 = 41 5/16; “this section …” for one section)<br>“screen R to W 95, W to W 15” (privacy screens on the unit; “standoff 2” after a size)<br>“angle 135” · “slope 20 high end right” · “add a post” / “mids minus 1” · “not ready” · “copy unit” · “delete section”<br>“read back” · “undo” · “yes” / “no” on a popup · “pocket mode” · “stop”<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.</div>';
   document.body.appendChild(s);
   var pk = document.createElement('div'); pk.id = 'vPocket'; pk.className = 'vpocket'; pk.hidden = true;
   pk.innerHTML = '<div class="vpk"><div class="vpkdot"></div><div>Pocket mode · listening</div><div class="vpksub">Hold 2 seconds to unlock</div></div>'; document.body.appendChild(pk);
