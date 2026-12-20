@@ -2085,7 +2085,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.19-279741';
+var APP_VERSION = '2026.12.19-30dd29';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7972,7 +7972,9 @@ function vStart(){
   // stopped changing for a moment. Only the app's own voice coming back through the mic is ignored, never you talking over it.
   var take = function(k, t){
     t = String(t || '').trim(); var lp = vState.lastProc;
-    if (lp && lp.k === k && lp.sess === vState.sess){ if (t.toLowerCase().indexOf(lp.t.toLowerCase()) === 0) t = t.slice(lp.t.length).trim(); else if (t.toLowerCase() === lp.t.toLowerCase()) t = ''; }
+    // the same stretch of speech can come back longer (an iPhone keeps adding to one running line) or re-punctuated: only the new words count
+    if (lp && lp.k === k && lp.sess === vState.sess){ var a = vNorm(lp.t).split(' '), b = vNorm(t).split(' '), same = 0; while (same < a.length && same < b.length && a[same] === b[same]) same++;
+      if (same >= a.length * 0.8) t = b.slice(Math.max(same, a.length)).join(' '); }
     if (!t) return;
     vState.lastProc = { k: k, sess: vState.sess, t: ((lp && lp.k === k && lp.sess === vState.sess ? lp.t + ' ' : '') + t).trim() };
     if (vEcho(t)) return;
@@ -8000,7 +8002,7 @@ function vStart(){
   r.onend = function(){ if (vState.on) setTimeout(function(){ if (vState.on) try { r.start(); } catch (e){} }, 250); };   // Safari on iPhone ends after every pause and needs a moment before it will start again   // Chrome stops after a pause: keep going until "stop"
   vState.rec = r; vState.on = true; try { r.start(); } catch (e){} vWake(true);
   if (vState.cur === null || units.indexOf(vState.cur) < 0){ vState.cur = units[units.length - 1] || null; vState.sec = vState.cur ? Math.max(0, vState.cur.secs.length - 1) : 0; }
-  vMicBtn(); vShow('', { did: ['Listening. Say a unit number to start, or "help".'], warn: [] });
+  vMicBtn(); vShow('', { did: ['Listening. Say "new job", a unit number, or "help".' + (typeof APP_VERSION === 'string' ? '  (v ' + APP_VERSION.slice(-6) + ')' : '')], warn: [] });
   vSpeak('Listening.');
   clearTimeout(vState.dog); vState.dog = setTimeout(function(){ if (vState.on && !vState.everHeard){ var d = el('vDid'); if (d){ d.className = 'vdid warn';
     d.textContent = (vState.started ? 'The mic is on but nothing is coming back as words. ' : 'The browser never started the microphone. ') + 'Check: this is the real app link (not the preview inside Claude), the mic is allowed for this site, Siri and Dictation are on (iPhone), and you have data or wifi.'; } } }, 12000);   // said straight from the tap: an iPhone only lets a page talk after it has spoken once from a tap
