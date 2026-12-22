@@ -2085,7 +2085,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.19-30dd29';
+var APP_VERSION = '2026.12.22-7d4027';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2198,19 +2198,22 @@ var WRITE = [
   {cell:'B14', label:'Glass'}, {cell:'B15', label:'Glass bottom'}, {cell:'B16', label:'Distance down', type:'num'}, {cell:'B17', label:'Substrate'},
   {cell:'D7', label:'Extra channel 1'}, {cell:'E7', label:'Extra channel 1 block ht', type:'num'},
   {cell:'D8', label:'Extra channel 2'}, {cell:'E8', label:'Extra channel 2 block ht', type:'num'},
-  {cell:'D9', label:'Extra channel 3'}, {cell:'E9', label:'Extra channel 3 block ht', type:'num'}
+  {cell:'D9', label:'Extra channel 3'}, {cell:'E9', label:'Extra channel 3 block ht', type:'num'},
+  // Dec 22 2026 template only (INPUT F15 says "Top rail style"): top rail continuous / segmented between posts, and a note printed on the sheets
+  {cell:'G15', label:'Top rail style', has:'trStyle'}, {cell:'A3', label:'Cut sheet note', has:'trStyle'}
 ];
+var tplHas = {};
 var READ_ONLY = [];
-var POST_WALLS = ['2x2 - .095', '2x2 - .125'];
+var POST_WALLS = ['2x2 - .095', '2x2 - .125'];   // replaced by the template's own list (INPUT B10 drop-down) when it has one: Dec 22 adds 3x3 - .125
 // rail type names as the crew sees them; the sheet still gets its own value (5/8", Tight …)
 function railLabel(t){
   if (t === 'Relief') return 'Glass Relief Channel';
   if (t === 'Flat Relief') return 'Flat Glass Relief Channel';
-  var m = String(t).match(/^(Flat )?(5\/8"|3\/4"|1"|Wide|Tight)$/); if (!m) return t;
+  var m = String(t).match(/^(Flat |T-Top )?(5\/8"|3\/4"|1"|Wide|Tight)$/); if (!m) return t;
   return (m[1] || '') + (m[2] === 'Tight' ? 'Concentrated Picket' : m[2] + ' Picket' + (m[2] === '5/8"' ? ' (Standard)' : ''));
 }
 // same rule as the sheet's rail family (INPUT U3): anything whose family isn't a picket family is glass
-function isGlassRail(t){ t = String(t || ''); return t !== '' && !/picket/i.test(railFam[t] || (/^(Flat )?(5\/8"|3\/4"|1"|Wide|Tight)$/.test(t) ? 'Picket' : 'Glass')); }
+function isGlassRail(t){ t = String(t || ''); return t !== '' && !/picket/i.test(railFam[t] || (/^(Flat |T-Top )?(5\/8"|3\/4"|1"|Wide|Tight)$/.test(t) ? 'Picket' : 'Glass')); }
 // who measured / who typed it in: shown on Job Info, saved on the job's Notes file
 var MEASURERS = ['Ben Lieuwen', 'Joel Mulder', 'Jonathan Mulder', 'Josh Mulder', 'Matt Lieuwen'];   // alphabetical
 var INPUT_BY = ['Martin Delgado', 'Robyn Moore'].concat(MEASURERS).sort();
@@ -2385,24 +2388,27 @@ function parseSpecs(L, RT, ET, inputXml){
     lists.colours = colRange(L, 'A', 2, 40).filter(function(s){ return s.length < 40; });
     lists.glass = colRange(L, 'C', 2, 12);
     lists.channels = colRange(L, 'R', 3, 11);
-    lists.railTypes = colRange(RT, 'A', 4, 21);
+    lists.railTypes = colRange(RT, 'A', 4, 60);
     // the two most common first, the rest in the template's order
     var FIRST_RAILS = ['Glass', '5/8"']; lists.railTypes = FIRST_RAILS.filter(function(t){ return lists.railTypes.indexOf(t) >= 0; }).concat(lists.railTypes.filter(function(t){ return FIRST_RAILS.indexOf(t) < 0; }));
-    railFam = {}; for (var rf = 4; rf <= 21; rf++){ var rfn = readCell(RT, 'A' + rf); if (rfn !== '') railFam[String(rfn)] = String(readCell(RT, 'B' + rf) || ''); }
+    railFam = {}; for (var rf = 4; rf <= 60; rf++){ var rfn = readCell(RT, 'A' + rf); if (rfn !== '') railFam[String(rfn)] = String(readCell(RT, 'B' + rf) || ''); }
     // mount standards from LISTS (E:H): standoff, post height, block height
     for (var sr = 3; sr <= 8; sr++){ var smt = String(readCell(L, 'E' + sr) || ''); if (MOUNTS.indexOf(smt) < 0) continue; STD[smt] = { B11: readCell(L, 'F' + sr), B12: readCell(L, 'G' + sr), B13: readCell(L, 'H' + sr) }; }
+    tplHas = { trStyle: String(readCell(inputXml, 'F15')).trim() === 'Top rail style' };
+    var pwv = inputXml.match(/<dataValidation\b[^>]*sqref="B10"[^>]*>\s*<formula1>"([^"<]*)"<\/formula1>/);
+    POST_WALLS = pwv && pwv[1].split(',').length > 1 ? pwv[1].split(',') : ['2x2 - .095', '2x2 - .125'];
     var dv = inputXml.match(/<dataValidation\b[^>]*sqref="B20:C119"[^>]*>\s*<formula1>"([^"<]*)"<\/formula1>/);
     lists.ends = dv ? dv[1].split(',') : ['E','F','FA','I','IA','6EP','6EPA','W','EC','ECO','IC','ICO','FC','FCO','CJ','CJO','CJO-1','3x2E','3x2FE','3x2IE','3x2TE','T','TO'];
     // most-used codes first in the drop-downs, the rest after in their usual order
     var FIRST_ENDS = ['E','F','EC','ECO','IC','ICO','CJ','CJO','FA','DC'];
     lists.ends = FIRST_ENDS.filter(function(c){ return lists.ends.indexOf(c) >= 0; }).concat(lists.ends.filter(function(c){ return FIRST_ENDS.indexOf(c) < 0; }));
     endDesc = {}; endCh = {}; railMax = {};
-    for (var q = 4; q <= 110; q++){ var ek = readCell(ET, 'A' + q), eb = readCell(ET, 'E' + q), ec = readCell(ET, 'F' + q); if (ek !== '' && typeof eb === 'number') endCh[String(ek)] = [eb, typeof ec === 'number' ? ec : 0]; }
+    for (var q = 4; q <= 110; q++){ var ek = readCell(ET, 'A' + q), eb = etParts(ET, 'E' + q), ec = readCell(ET, 'F' + q); if (ek !== '' && eb) endCh[String(ek)] = [eb.b, typeof ec === 'number' ? ec : 0, eb.k]; }
     var gnum = function(ref, d){ var v = readCell(ET, ref); return typeof v === 'number' ? v : d; };
-    geo = { p: gnum('S7', 2), ang: gnum('S10', 90), gap: gnum('S11', 1.25), top: gnum('W15', 0), tg: gnum('S6', 0.35355339), rw: gnum('S8', 2.5), rwf: gnum('S9', 3), dcg: gnum('S18', 0), dir: {} };
+    geo = { _p: gnum('S7', 2), _pf: cellHasFormula(ET, 'S7'), get p(){ return this._pf ? (/^3x3/.test(String((header || {}).B10 || '')) ? 3 : 2) : this._p; }, ang: gnum('S10', 90), gap: gnum('S11', 1.25), top: gnum('W15', 0), tg: gnum('S6', 0.35355339), rw: gnum('S8', 2.5), rwf: gnum('S9', 3), dcg: gnum('S18', 0), dir: {} };
     for (var q2 = 11; q2 <= 14; q2++){ var gc = readCell(ET, 'V' + q2), gd = readCell(ET, 'W' + q2); if (gc !== '' && typeof gd === 'number') geo.dir[String(gc)] = gd; }
     if (!Object.keys(geo.dir).length) geo.dir = { FA: 1, IA: -1, '6EPA': -1 };
-    for (var q3 = 4; q3 <= 21; q3++){ var rn = readCell(RT, 'A' + q3), rm = readCell(RT, 'E' + q3); if (rn !== '' && typeof rm === 'number') railMax[String(rn)] = rm; }
+    for (var q3 = 4; q3 <= 60; q3++){ var rn = readCell(RT, 'A' + q3), rm = readCell(RT, 'E' + q3); if (rn !== '' && typeof rm === 'number') railMax[String(rn)] = rm; }
     for (var r = 4; r <= 110; r++){ var mt = readCell(ET,'B'+r), cd = readCell(ET,'C'+r), ds = readCell(ET,'D'+r); if (cd !== '' && ds !== ''){ ds = String(ds).trim().replace(/\bFasica\b/g, 'Fascia'); endDesc[mt + '|' + cd] = ds; if (!endDesc['*|' + cd]) endDesc['*|' + cd] = ds; } }
     specsReady = true;
 }
@@ -2430,7 +2436,7 @@ function loadData(data, name, isNew, opts, restore){
     var L = x[1], RT = x[2], ET = x[3], CPX = x[4] || '';
     parseSpecs(L, RT, ET, sheetXml);
     header = {};
-    WRITE.forEach(function(f){ header[f.cell] = readCell(sheetXml, f.cell); });
+    WRITE.forEach(function(f){ header[f.cell] = f.has && !tplHas[f.has] ? '' : readCell(sheetXml, f.cell); });
     // newer templates fill standoff / post / block (B11:B13) from the mount standards, with the job's own number in the override column D
     ['B11', 'B12', 'B13'].forEach(function(c){
       if (!cellHasFormula(sheetXml, c)) return;
@@ -2528,6 +2534,7 @@ function numField(id, label, cur, o){
 function selField(id, label, list, cur, attrs, labelFn){
   return '<div class="fld"><label for="' + id + '">' + label + '</label><select id="' + id + '"' + (attrs || '') + '>' + optList(list, cur, labelFn) + '</select></div>';
 }
+function trsSumTxt(){ return (/^Seg/.test(String(header.G15 || '')) ? 'Segmented' : 'Continuous') + (hasVal(header.A3) ? ' · note' : ''); }
 function chips(cell, label, options, labels, dots){
   var cur = String(header[cell] == null ? '' : header[cell]);
   return '<div class="fld"><div class="lbl" id="lbl_' + cell + '">' + label + '</div><div class="chips" role="group" aria-labelledby="lbl_' + cell + '" style="--n:' + options.length + '">' +
@@ -2600,7 +2607,10 @@ function renderHeader(){
       numField('h_B16', 'Distance down (in)', header.B16, { attrs: ' data-cell="B16"' }) + '</div></div>' +
     '<div class="card">' + chips('B17', 'Substrate', ['Wood','Concrete']) + '</div>' +
     '<details class="fold"><summary>Post wall <em id="pwSum" style="font-style:normal;color:var(--muted);font-weight:700;margin-left:auto">' + esc(String(header.B10 || POST_WALLS[0]).replace('2x2 - ', '')) + '</em></summary><div class="in">' +
-      chips('B10', 'Post wall', POST_WALLS, ['2x2 · .095', '2x2 · .125']) + '</div></details>' +
+      chips('B10', 'Post wall', POST_WALLS, POST_WALLS.map(function(w){ return w.replace(' - ', ' · '); })) + '</div></details>' +
+    (tplHas.trStyle ? '<details class="fold"' + (/^Seg/.test(String(header.G15 || '')) || hasVal(header.A3) ? ' open' : '') + '><summary>Top rail &amp; shop note <em id="trsSum" style="font-style:normal;color:var(--muted);font-weight:700;margin-left:auto">' + esc(trsSumTxt()) + '</em></summary><div class="in">' +
+      chips('G15', 'Top rail', ['Continuous', 'Segmented between posts']) +
+      '<div class="fld"><label for="h_A3">Note on the cut sheet</label><input id="h_A3" data-cell="A3" type="text" autocomplete="off" maxlength="120" placeholder="Prints on the cut sheet" value="' + esc(header.A3 == null ? '' : header.A3) + '"></div></div></details>' : '') +
     '<details class="fold"' + (nChan ? ' open' : '') + '><summary>Extra channels <em class="fsum"><b id="chanSum">' + (nChan ? nChan + ' added' : 'None') + '</b> <span>›</span></em></summary><div class="in">' + chan + '</div></details>' +
     (scrMounted() ? '' : '<details class="fold"' + (units.some(function(u){ return u.screen; }) ? ' open' : '') + '><summary>Privacy Screen Height</summary><div class="in">' +
       '<div class="g2" data-fracslot>' + numField('h_scrH', 'Screen height (in)', header.scrH, { need: true, ph: 'e.g. 78', attrs: ' data-cell="scrH"' }) +
@@ -2636,6 +2646,7 @@ el('tab-job').addEventListener('input', function(e){
   if (t.hasAttribute('data-frac')) showHint(t);
   if (c === 'B11' || c === 'B12' || c === 'B13') updStd();
   if (c === 'B4') updJobWarn();
+  if (c === 'A3' && el('trsSum')) el('trsSum').textContent = trsSumTxt();
   changed();
 });
 el('tab-job').addEventListener('change', function(e){
@@ -2688,7 +2699,8 @@ el('tab-job').addEventListener('click', function(e){
   if (c === 'fStyle' || c === 'fRails'){ if (c === 'fStyle'){ if (!header.fStyle) header.fStyle = 'Fence'; if (header.fStyle === 'Mech') mechDefaults(); if (header.fStyle === '2x2' && typeof x2Defaults === 'function') x2Defaults(); } if (!header.fRails) header.fRails = '3'; renderHeader(); if (el('fence')) renderRuns(); changed(); return; }
   if (c === 'fTop' || c === 'fTopProf'){ if (c === 'fTop' && el('fence')) renderRuns(); if (!header.fTop) header.fTop = 'Channel'; if (!header.fTopProf) header.fTopProf = 'Standard'; renderHeader(); changed(); return; }
   if (c === 'fPost'){ if (!header.fPost) { header.fPost = '2x2'; Array.prototype.forEach.call(b.parentNode.children, function(x){ x.setAttribute('aria-pressed', String(x.getAttribute('data-val') === '2x2')); }); } var ph = el('fPostHint'); if (ph) ph.textContent = fPostHintTxt(); var gd = el('h_fH6'); if (gd && typeof fStdDef === 'function') gd.placeholder = fStdDef('fH6'); }
-  if (c === 'B10' && el('pwSum')) el('pwSum').textContent = String(header.B10 || POST_WALLS[0]).replace('2x2 - ', '');
+  if (c === 'B10'){ if (el('pwSum')) el('pwSum').textContent = String(header.B10 || POST_WALLS[0]).replace('2x2 - ', ''); renderRuns(); }   // 3x3 posts change the deductions
+  if (c === 'G15' && el('trsSum')) el('trsSum').textContent = trsSumTxt();
   changed();
 });
 function applyMount(){
@@ -2782,7 +2794,7 @@ function chDed(code, mount, g, ang, sl){
     var bc = g + (mount === 'Top' ? geo.top : 0), bg = d === 2 ? 0 : d === 1 ? bc : -(bc + geo.p), a = parseLen(String(ang == null ? '' : ang)), A = ((a > 0 ? a : geo.ang) / 2) * Math.PI / 180;
     return -((geo.gap / 2 - bg * Math.cos(A)) / Math.sin(A) + geo.p);
   }
-  var s = endCh[mount + '|' + code]; return s ? s[0] + s[1] * g : null;
+  var s = endCh[mount + '|' + code]; return s ? s[0] + (s[2] || 0) * (geo.p - 2) + s[1] * g : null;
 }
 // the top rail's deduction at an angled end (FA / IA / 6EPA / DC), the ENGINE's dtrL / dtrR: -(gap/2 - m cos(A/2)) / sin(A/2), where m is how far
 // the rail's near edge sits off the measuring line (0 for DC). null for codes that aren't angled: those use the table.
@@ -4941,12 +4953,21 @@ function valueFor(f, raw){
   if (f.type === 'num'){ var v = parseLen(raw); if (isNaN(v) || v === null) throw new Error(f.label + ': "' + raw + '" is not a number'); return Math.round(v * 1e6) / 1e6; }
   return raw;
 }
+// a SPEC_EndTypes deduction: a plain number, or (Dec 22 2026 template) one that follows the post size, "-2-1*($S$7-2)" = base -2, and -1 more
+// per inch the post is wider than 2". Returns { b: base at a 2" post, k: per inch of extra post } or null when the cell holds no number.
+function etParts(xml, ref){
+  var m = xml.match(cellRe(ref)); if (!m || !m[2]) return null;
+  var f = m[2].match(/<f[^>]*>([^<]*)<\/f>/), k = f ? f[1].match(/^(-?[\d.]+)([+-][\d.]+)\*\(\$S\$7-2\)$/) : null;
+  if (k) return { b: parseFloat(k[1]), k: parseFloat(k[2]) };
+  var v = readCell(xml, ref); return typeof v === 'number' ? { b: v, k: 0 } : null;
+}
 function cellHasFormula(xml, ref){ var m = xml.match(cellRe(ref)); return !!(m && /<f[\s>\/]/.test(m[2] || '')); }
 function isNum(v){ var p = parseLen(String(v == null ? '' : v)); return p !== null && !isNaN(p); }
 function buildXml(hdr, rows, errs){
   var xml = sheetXml;
   WRITE.forEach(function(f){
     try {
+      if (f.has && !tplHas[f.has]) return;   // a sheet from an older template has no such cell
       var v = valueFor(f, hdr[f.cell]);
       // B11:B13 worked out by the sheet from the mount: a standard number leaves the override blank, anything else goes in the override (D)
       if (/^B1[123]$/.test(f.cell) && cellHasFormula(xml, f.cell)){
@@ -5667,7 +5688,7 @@ var CODE_GROUPS = [
 function codeRow(mount, code){
   if (!specET) return null;
   for (var r = 4; r <= 110; r++){ if (r > 61 && r < 95) continue;   /* rows 62-94 are notes; DC sits in 95-97 */ if (String(readCell(specET, 'B' + r)) === mount && String(readCell(specET, 'C' + r)) === code){
-    var n = function(c){ var v = readCell(specET, c + r); return typeof v === 'number' ? v : null; };
+    var n = function(c){ var v = etParts(specET, c + r); return v ? v.b + v.k * (geo.p - 2) : null; };
     return { name: String(readCell(specET, 'D' + r) || '').trim().replace(/\bFasica\b/g, 'Fascia'), ch: [n('E'), n('F')], nf: [n('G'), n('H')], fl: [n('I'), n('J')] }; } }
   return null;
 }
@@ -7655,9 +7676,13 @@ function vParse(text){
     if ((n = eat(/^(job name is|job name|building name is|building name|job is called|name the job|call the job|call it)\b/))){ var g2 = gather(i + n); if (g2.n) out.push({ k: 'jobname', v: g2.v }); i += n + g2.n; continue; }
     if ((n = eat(/^(apartments?|townhouses?|town house)\b/))){ out.push({ k: 'kind', v: /^apart/.test(mm[0]) ? 'apt' : 'th' }); i += n; continue; }
     if ((n = eat(/^(?:mount (?:is )?)?(fascia|facia|side|inside|top) mount(?:ed)?\b/)) || (n = eat(/^mount (?:is )?(fascia|facia|side|inside|top)\b/))){ var mv = mm[1]; out.push({ k: 'mount', v: mv === 'inside' ? 'Inside' : mv === 'top' ? 'Top' : 'Fascia' }); i += n; continue; }
+    // "t top five eighths picket" (Dec 22 template): the words "t top" are set aside for the rail type match only
+    var rest0 = rest, ttm = rest.match(/^(?:rail type (?:is )?)?(t top|tee top|tea top|t-top|ttop) /), ttop = ttm ? ttm[1].split(' ').length : 0; if (ttop) rest = rest.replace(ttm[1] + ' ', '');
     if ((n = eat(/^(?:rail type (?:is )?)?(5\/8|five eighths?|3\/4|three quarters?|1 inch|one inch|wide|tight) (?:inch )?pickets?\b/)) || (n = eat(/^(?:rail type|picket size|pickets?) (?:is |are )?(5\/8|five eighths?|3\/4|three quarters?|1 inch|one inch|1|one|wide|tight|relief|glass double|double glass|flat glass|3 by 1 glass|3 by 1 double|glass)\b/)) || (n = eat(/^(relief|glass double|double glass|flat glass|glass) rail(?:ing)?s?\b/))){
       var rv = mm[1], rt = /^(5\/8|five)/.test(rv) ? '5/8"' : /^(3\/4|three q)/.test(rv) ? '3/4"' : /^(1|one)/.test(rv) ? '1"' : rv === 'wide' ? 'Wide' : rv === 'tight' ? 'Tight' : rv === 'relief' ? 'Relief' : /double glass|glass double/.test(rv) ? 'Glass Double' : rv === 'flat glass' ? 'Flat Glass' : rv === '3 by 1 glass' ? '3x1 Glass' : rv === '3 by 1 double' ? '3x1 Double' : 'Glass';
-      out.push({ k: 'railtype', v: rt }); i += n; continue; }
+      if (ttop && /^(5\/8"|3\/4"|1"|Wide|Tight)$/.test(rt)) rt = 'T-Top ' + rt;   // "t top five eighths picket" (Dec 22 template)
+      out.push({ k: 'railtype', v: rt }); i += n + ttop; continue; }
+    rest = rest0;
     if ((n = eat(/^(stand off|standoff)( is| of| at)?\b/))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'jobnum', f: 'B11', v: num.v, say: 'standoff' }); i += n + num.n; continue; } }
     if ((n = eat(/^distance down( is| of)?\b/))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'jobnum', f: 'B16', v: num.v, say: 'distance down' }); i += n + num.n; continue; } }
     if ((n = eat(/^bracket height( is| of)?\b/))){ num = vNumAt(tk, i + n); if (num){ out.push({ k: 'chip', f: 'B9', v: String(num.v), say: 'bracket height ' + num.v }); i += n + num.n; continue; } }
@@ -9871,7 +9896,7 @@ function renderFloors(){
   // keystroke in a notes box, where the bar isn't hidden for typing
   var on = fb.querySelector('.ftab.on'); if (on && fb.clientWidth){ var oa = on.getBoundingClientRect(), oc = fb.getBoundingClientRect(); if (oa.left < oc.left) fb.scrollLeft -= oc.left - oa.left + 8; else if (oa.right > oc.right) fb.scrollLeft += oa.right - oc.right + 8; }
 }
-var SHARE_CELLS = ['B6', 'B8', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15', 'B16', 'B17', 'D7', 'E7', 'D8', 'E8', 'D9', 'E9', 'measBy', 'inputBy', 'scrH', 'scrD', 'scrT'];
+var SHARE_CELLS = ['B6', 'B8', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15', 'B16', 'B17', 'G15', 'D7', 'E7', 'D8', 'E8', 'D9', 'E9', 'measBy', 'inputBy', 'scrH', 'scrD', 'scrT'];
 function shareJobInfo(){
   if (!floors || !header._setup) return;
   floors.forEach(function(f, k){
