@@ -2106,7 +2106,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.24-331ec7';
+var APP_VERSION = '2026.12.24-46bbfc';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -7862,7 +7862,24 @@ function vUnglue(a, d){
   if (c.length > 1) c = c.filter(function(x){ return +x.w <= 400; });
   return c.length === 1 ? c[0].w + ' ' + c[0].n + '/' + d : a + '/' + d;
 }
+// what a phone writes for the words this app knows ("fascia amount", Matt, Dec 24). Each only counts next to the words that give it away
+var V_HEAR = [
+  [/\b(?:a ?mounts?|mounts|mounting|mountain)\b/g, 'mount', /\b(?:fas|fac|fash|face|vasc|vash|fay|fish|side|inside|insight|top|stop)/],
+  [/\b(?:fasc?ias?|facias?|fashias?|fasica|facial|fashion|fasha|fasher|fascist|facet|fisher|vascia|vasha|face a|face ya|fay sha|fish a) mount\b/g, 'fascia mount'],
+  [/\b(?:in side|insight|insights|in sight) mount\b/g, 'inside mount'], [/\b(?:stop|tap|talk|tough|tops) mount\b/g, 'top mount'],
+  [/\b(?:stand (?:off|of|up|offs)|standup|standoffs|stand-off)(?= (?:is |of |at )?(?:\d|zero|one|two|three|four|five|six|half|a half))/g, 'standoff'],
+  [/\b(5\/8|3\/4|five eighths?|three quarters?|1 inch|one inch|wide|tight)( inch)? (?:pick it|picked|pickett?s?|tickets?|picks|picket's)\b/g, '$1$2 picket'],
+  [/\b(?:post|most|host|boast|poster) (?:height|heights|hide|hite|hyde|high|light|hi)(?= (?:is |of |at )?(?:\d|thirty|forty|fifty|sixty))/g, 'post height'],
+  [/\b(?:box|boxes|locks|block's|blocked|blacks)(?= (?:at |is |are )?(?:\d|thirty|forty|fifty))/g, 'blocks'],
+  [/\b(?:next|new|add) (?:session|selection|sections|action|sexton|sectional)\b/g, 'next section'],
+  [/\b(?:you knit|unity|you need|units)(?= \d)/g, 'unit'],
+  [/^(?:conform|can firm|confirms|come firm|conferm|confirmed)$/g, 'confirm'], [/^(?:and do|undue|on do|undo it|and due)$/g, 'undo'],
+  [/^(fascia|facia|top|inside)$/g, '$1 mount']
+];
 function vNorm(text){
+  var t = vNormal(text); V_HEAR.forEach(function(r){ if (!r[2] || r[2].test(t)) t = t.replace(r[0], r[1]); }); return t.replace(/\s+/g, ' ').trim();
+}
+function vNormal(text){
   return String(text || '').toLowerCase().replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u00bc-\u00be\u215b-\u215e]/g, function(x){ return ' ' + V_UFRAC[x] + ' '; }).replace(/\u2044/g, '/')
     .replace(/(\d)\s*(?:["\u201c\u201d\u2033]|'')/g, '$1 ')     // 96" → 96
@@ -7941,7 +7958,7 @@ function vCodeAt(tk, i){
   if (best && best.n === 1 && (t === 'a' || t === 'i' || t === 'ay' || t === 'aye' || t === 'oh' || t === 'o')) return null;   // a lone "a" / "I" is just a word
   return best;
 }
-var V_STOP = /^((fascia|facia|side|inside|top) mount|mount (is )?(fascia|facia|side|inside|top)\b|(5\/8|five eighths?|3\/4|three quarters?|1 inch|one inch|wide|tight) (inch )?pickets?|rail type|picket size|stand ?off|post height|custom post|block height|blocks? (at |is )?\d|blocks? (at |is )?[a-z]+ ?\w* and|colou?r |glass (type|bottom)|(measured|input|inputted|entered) by|apartments?\b|townhouses?\b|substrate|bracket height|distance down|go to |save |unit \d)/;
+var V_STOP = /^((fascia|facia|side|inside|top) mount|mount (is )?(fascia|facia|side|inside|top)\b|(5\/8|five eighths?|3\/4|three quarters?|1 inch|one inch|wide|tight) (inch )?pickets?|rail type|picket size|stand ?off|post height|custom post|block height|blocks? (at |is )?\d|blocks? (at |is )?[a-z]+ ?\w* and|colou?r |glass (type|bottom)|(measured|input|inputted|entered) by|apartments?\b|townhouses?\b|floor \w|substrate|bracket height|distance down|go to |save |unit \d)/;
 var V_SAY = { yes: ['yes', 'yeah', 'yep', 'correct', 'affirmative'], no: ['no', 'nope', 'cancel'] };
 // text → commands: [{ k: 'unit', v: '305' }, { k: 'ends', l: 'E', r: 'CJ' }, { k: 'len', v: 96.5 }, { k: 'confirm' } …]
 function vParse(text){
@@ -7966,7 +7983,7 @@ function vParse(text){
       if (!f16 && !fr0 && tk.length === 2 && tk[1] in V_DENOM && fv && fv.v >= 1){ f16 = fv.v / V_DENOM[tk[1]]; fdn = 2; }
       if (!f16 && fr0 && fv && fv.v >= 1 && tk[1 + fv.n] in V_DENOM){ f16 = fv.v / V_DENOM[tk[1 + fv.n]]; fdn = 2 + fv.n; }
       if (f16 && f16 < 1){ out.push({ k: 'frac', v: f16 }); i = fdn; continue; }
-      if (fv && fv.v > 0 && fv.v < 1){ out.push({ k: 'frac', v: fv.v }); i = fr0 + fv.n; continue; }
+      if (fv && fv.v > 0 && fv.v < 1 && !/^(inch )?pickets?\b/.test(tk.slice(fr0 + fv.n).join(' '))){ out.push({ k: 'frac', v: fv.v }); i = fr0 + fv.n; continue; }
       if (fr0 && fv && fv.v >= 1 && fv.v < 16 && fv.v % 1 === 0 && tk.length === 1 + fv.n){ out.push({ k: 'frac', v: fv.v / 16 }); i = tk.length; continue; } }
     if ((n = is('no step', 'remove step', 'take off the step'))){ out.push({ k: 'nostep' }); i += n; continue; }
     if ((n = is('repeat', 'repeat that', 'say again', 'say that again', 'what was that', 'what did you say', 'come again'))){ out.push({ k: 'again' }); i += (is('repeat that') || n); continue; }
@@ -7980,7 +7997,10 @@ function vParse(text){
     var eat = function(re){ mm = rest.match(re); return mm ? mm[0].trim().split(' ').length : 0; };
     var gather = function(at){ var ws = []; while (at < tk.length && ws.length < 8 && !V_STOP.test(tk.slice(at, at + 4).join(' '))){ ws.push(tk[at]); at++; } return { v: ws.join(' '), n: ws.length }; };   // a name runs until the next thing that sounds like a setting
     if ((n = eat(/^(start a new job|start new job|new job|new building)\b/))){ out.push({ k: 'newjob' }); i += n; if (/^(called|named|name|is)$/.test(tk[i] || '')) i++; var g1 = gather(i); if (g1.n){ out.push({ k: 'jobname', v: g1.v }); i += g1.n; } continue; }
-    if ((n = eat(/^(job name is|job name|building name is|building name|job is called|name the job|call the job|call it)\b/))){ var g2 = gather(i + n); if (g2.n) out.push({ k: 'jobname', v: g2.v }); i += n + g2.n; continue; }
+    if ((n = eat(/^(list (?:the )?jobs|what jobs are there|which jobs|read (?:me )?the jobs)\b/))){ out.push({ k: 'listjobs' }); i += n; continue; }
+    if (i === 0 && tk.length <= 2 && (n = eat(/^(more jobs|more)\b/))){ out.push({ k: 'listjobs', more: true }); i += n; continue; }
+    if ((n = eat(/^floor (?:is |number )?/)) && tk[i + n]){ num = vNumAt(tk, i + n); out.push({ k: 'floor', v: num ? String(num.v) : tk[i + n] }); i += n + (num ? num.n : 1); continue; }
+    if ((n = eat(/^(job name is|job name|pick job|pick the job|the job is|building name is|building name|job is called|name the job|call the job|call it)\b/)) && tk[i + n]){ if (tk[i + n] === 'called') n++; var g2 = gather(i + n); if (g2.n) out.push({ k: 'jobname', v: g2.v }); i += n + g2.n; continue; }
     if ((n = eat(/^(apartments?|townhouses?|town house)\b/))){ out.push({ k: 'kind', v: /^apart/.test(mm[0]) ? 'apt' : 'th' }); i += n; continue; }
     if ((n = eat(/^(?:mount (?:is )?)?(fascia|facia|side|inside|top) mount(?:ed)?\b/)) || (n = eat(/^mount (?:is )?(fascia|facia|side|inside|top)\b/))){ var mv = mm[1]; out.push({ k: 'mount', v: mv === 'inside' ? 'Inside' : mv === 'top' ? 'Top' : 'Fascia' }); i += n; continue; }
     // "t top five eighths picket" (Dec 22 template): the words "t top" are set aside for the rail type match only
@@ -8146,6 +8166,26 @@ function vSayLen(v){
 }
 function vSayCode(c){ return String(c || '').split('').join(' ').replace('- 1', 'minus 1'); }
 
+// ---------- jobs on the Crew Board, by ear ----------
+// how alike two names sound written down: 1 = the same letters once spaces are gone ("and mar building b" = "Andmar Building B")
+function vAlike(a, b){
+  var sq = function(x){ return vNorm(x).replace(/\bst\b/g, 'street').replace(/\bdr\b/g, 'drive').replace(/\bbldg\b/g, 'building').replace(/[^a-z0-9]/g, ''); }, x = sq(a), y = sq(b); if (!x || !y) return 0; if (x === y) return 1;
+  var prev = [], cur, i, j; for (j = 0; j <= y.length; j++) prev[j] = j;
+  for (i = 1; i <= x.length; i++){ cur = [i]; for (j = 1; j <= y.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x.charAt(i - 1) === y.charAt(j - 1) ? 0 : 1)); prev = cur; }
+  return 1 - prev[y.length] / Math.max(x.length, y.length);
+}
+// board jobs that sound like what was said, best first. Part of a name counts too ("Andmar" for "Andmar Building B"), just below a whole one
+function vBoardFind(q, jobs){
+  var qw = vNorm(q).split(' ').filter(Boolean);
+  return (jobs || []).map(function(j){ var nw = vNorm(j.name).split(' ').filter(Boolean), best = vAlike(q, j.name), n = qw.length;
+      for (var len = Math.max(1, n - 1); len <= n + 1; len++) for (var at = 0; at + len <= nw.length; at++) if (len < nw.length) best = Math.max(best, vAlike(q, nw.slice(at, at + len).join(' ')) * 0.9);
+      return { j: j, s: best }; }).filter(function(x){ return x.s >= 0.62; }).sort(function(a, b){ return b.s - a.s; }).slice(0, 5);
+}
+function vPickJob(j){ setBoardJob(j); if (typeof boardAcClose === 'function') boardAcClose(); vState.choices = null; return 'Job ' + j.name + ', picked from the Crew Board' + (j._got && j._got.length ? ', with ' + j._got.join(' and ').replace(/"/g, ' inch') : '') + '.'; }
+function vOffer(list, lead){ vState.choices = list; return lead + ' ' + list.map(function(j, n){ return (n + 1) + ', ' + j.name; }).join('. ') + '. Say the number.'; }
+// the answer to "which job": "2", "number two", "the first one"
+function vChoice(text){ var t = vNorm(text).replace(/^(number|job|option|pick|the|it's|its) /, '').replace(/^(number|the) /, ''), m = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 }; if (m[t]) return m[t]; return /^\d$/.test(t) ? +t : /^[a-z]+$/.test(t) && V_ONES[t] > 0 && V_ONES[t] < 10 ? V_ONES[t] : 0; }
+
 // ---------- running commands on the units screen ----------
 var vState = { on: false, rec: null, speaking: false, cur: null, sec: 0, undo: [], log: [], read: true };
 function vUnitIdx(){ var i = vState.cur ? units.indexOf(vState.cur) : -1; if (i < 0 && units.length){ vState.cur = units[units.length - 1]; i = units.length - 1; } return i; }
@@ -8189,15 +8229,27 @@ function vRun(cmds){
     // ---- job setup, tabs, save: work from any screen ----
     var appOpen = el('app') && !el('app').hidden, onTab = (document.querySelector('.navtab.on') || { getAttribute: function(){ return ''; } }).getAttribute('data-t');
     var num2 = function(v){ return fmtFrac(v).replace(/"$/, ''); };
-    if (cm.k === 'yes' && vState.pending && !(el('modal') && !el('modal').hidden)){ var pf = vState.pending; vState.pending = null; pf(); say('Saving.'); return; }
-    if (cm.k === 'no' && vState.pending){ vState.pending = null; say('Cancelled.'); return; }
+    if (cm.k === 'yes' && vState.pending && !(el('modal') && !el('modal').hidden)){ var pf = vState.pending; vState.pending = null; say(pf() || 'Saving.'); return; }
+    if (cm.k === 'choose'){ snap(); say(vPickJob(cm.j)); return; }
+    if (cm.k === 'no' && vState.pending){ var pn = vState.pendNo; vState.pending = null; vState.pendNo = null; say(pn || 'Cancelled.'); return; }
     if (cm.k === 'newjob'){ if (appOpen && String(header.B4 || '').trim()){ warn.push('A job is already open: ' + header.B4 + '. Save or close it first.'); return; } if (!appOpen) vClick(el('newJob')); say('New job.'); return; }
-    if (/^(jobname|kind|mount|railtype|jobnum|chip|pick|tab|save|readjob)$/.test(cm.k) || cm.k === 'heights' && (cm.scope === 'job' || !cm.explicit && onTab === 'job')){
+    if (/^(jobname|kind|mount|railtype|jobnum|chip|pick|tab|save|readjob|listjobs|floor)$/.test(cm.k) || cm.k === 'heights' && (cm.scope === 'job' || !cm.explicit && onTab === 'job')){
       if (!el('app') || el('app').hidden){ warn.push('Say new job first, or open a job.'); return; }
       if (cm.k === 'tab'){ showTab(cm.v); say(cm.v === 'job' ? 'Job info.' : cm.v === 'units' ? 'Units.' : 'Codes.'); return; }
       if (cm.k === 'readjob'){ say('Job ' + (header.B4 || 'no name') + '. ' + (header.B7 || 'no') + ' mount, rail type ' + String(header.B8 || 'not set').replace('"', ' inch') + ', standoff ' + (header.B11 || 'not set') + ', post height ' + (header.B12 || 'not set') + ', blocks ' + (header.B13 || 'not set') + (header.B6 ? ', colour ' + header.B6 : '') + '.'); return; }
       if (cm.k === 'save'){ vState.pending = function(){ var om = el('msg'); if (om) om.hidden = true; vClick(el('save')); vSaveWatch(); }; say('Save the job and send it to the office? Say yes or no.'); return; }
       snap(); if (onTab !== 'job') showTab('job');
+      if (cm.k === 'floor'){ var flb = el('h_floor'); if (!flb){ warn.push('Say apartment or townhouse first, then the floor.'); return; } vFire(flb, cm.v.toUpperCase()); say((header._kind === 'th' ? 'Building ' : 'Floor ') + cm.v + '.'); return; }
+      if (cm.k === 'listjobs'){ var lj = (boardCached() || { jobs: [] }).jobs, st0 = cm.more && vState.listAt < lj.length ? vState.listAt : 0; if (!lj.length){ warn.push(boardLocked ? 'The Crew Board is locked on this phone. Tap Pick job from the Crew Board and enter the crew code once.' : 'No Crew Board jobs on this phone yet.'); return; }
+        vState.listAt = st0 + 5; warn.push(vOffer(lj.slice(st0, st0 + 5), '') + (vState.listAt < lj.length ? ' Or say more.' : '')); return; }
+      if (cm.k === 'jobname'){ var bj = boardCached(), hits = bj ? vBoardFind(cm.v, bj.jobs) : [];
+        // sure of it: pick it from the Crew Board, the same as tapping it in the list. Not sure: type what was heard and ask
+        if (hits[0] && hits[0].s >= 0.86 && (!hits[1] || hits[0].s === 1 && hits[1].s < 1 || hits[0].s - hits[1].s >= 0.08)){ say(vPickJob(hits[0].j)); return; }
+        var typed = cm.v.replace(/\b[a-z]/g, function(x){ return x.toUpperCase(); }); vFire(el('h_B4'), typed); boardAcClose();
+        if (hits.length === 1){ vState.pending = function(){ vSnap(); return vPickJob(hits[0].j); }; vState.pendNo = 'OK, leaving it as ' + typed + '.'; warn.push('I heard ' + typed + '. Did you mean ' + hits[0].j.name + '? Say yes or no.'); return; }
+        if (hits.length > 1){ warn.push(vOffer(hits.map(function(h){ return h.j; }), 'Which job?')); return; }
+        if (bj && bj.jobs.length){ warn.push('Job name ' + typed + '. That\'s not on the Crew Board. Say it again, say list jobs, or carry on.'); return; }
+        if (boardLocked){ warn.push('Job name ' + typed + '. The Crew Board is locked on this phone, so it isn\'t linked. Tap Pick job from the Crew Board and enter the crew code once.'); return; } }
       if (cm.k === 'jobname'){ var nmv = cm.v.replace(/\b[a-z]/g, function(x){ return x.toUpperCase(); }); vFire(el('h_B4'), nmv); say('Job name ' + nmv + '.'); return; }
       if (cm.k === 'kind'){ var kb = el(cm.v === 'apt' ? 'h_kapt' : 'h_kth'); if (kb && !kb.checked) vClick(kb); say(cm.v === 'apt' ? 'Apartment.' : 'Townhouse.'); return; }
       if (cm.k === 'mount' || cm.k === 'chip'){ var cf = cm.k === 'mount' ? 'B7' : cm.f, cb2 = document.querySelector('[data-chip="' + cf + '"][data-val="' + cm.v + '"]'); if (!cb2){ warn.push('No ' + (cm.say || cm.v + ' mount') + ' on this job.'); return; }
@@ -8222,6 +8274,8 @@ function vRun(cmds){
     if (cm.k === 'missing'){ say(vMissing()); return; }
     if (cm.k === 'badends'){ warn.push('Didn\'t get the ends. I heard ' + cm.v + '. Say that section again.'); return; }
     if (cm.k === 'badnum'){ warn.push('Not sure of the length. I heard ' + cm.v.replace('/', ' over ') + '. Say the length again.'); return; }
+    // "confirm" on Job Info: on to the units, or what's still missing
+    if (cm.k === 'confirm' && onTab === 'job'){ var jm = []; if (!String(header.B4 || '').trim()) jm.push('a job name'); if (!isFence() && !String(header.B7 || '')) jm.push('the mount'); if (!isFence() && !String(header.B8 || '')) jm.push('the rail type'); if (jm.length){ warn.push('The job still needs ' + jm.join(', and ') + '.'); return; } showTab('units'); say('Job set. Now units. Say the unit number.'); return; }
     if (onTab !== 'units' && !/^(help|read|yes|no|wrong)$/.test(cm.k)) showTab('units');
     if (typeof isFence === 'function' && isFence()){ if (!warn.length) warn.push('Voice works on railing units for now, not fence.'); return; }
     if (cm.k === 'help'){ say('Say a unit, then ends and length: "unit 3 0 5, E to C J, 96 and a half, next section". Say confirm, undo, read back or stop.'); return; }
@@ -8327,29 +8381,34 @@ function vReadUnit(){
   return 'Unit ' + vSayCode(u.unit || 'no number') + '. ' + u.secs.map(function(r, j){ var L = parseLen(String(r.len || '')); return 'Point ' + (j + 1) + ', ' + vSayCode(r.l || '?') + ' to ' + vSayCode(r.r || '?') + ', ' + (L > 0 ? vSayLen(L) : 'no length') + (r._step && r.st ? ', steps ' + (r.sd || 'up') + ' ' + r.st : '') + (needsConf(r) ? ', not confirmed' : '') + '.'; }).join(' ');
 }
 // ---------- the microphone, the strip and the read-back ----------
-// Two ways of listening. Chrome (Android, computers) keeps one session open. An iPhone takes turns: talk, listen to one phrase, act,
-// read back, listen again. iOS 27 has a fault where the mic opens but no words ever come (WebKit bug 321436); what people report
-// works is one phrase per session, always started right after the page has said something, and not cutting sessions off.
-function vIOS(){ var n = typeof navigator === 'undefined' ? {} : navigator; return /iP(hone|ad|od)/.test(n.userAgent || '') || /Macintosh/.test(n.userAgent || '') && n.maxTouchPoints > 1; }
+// One mic session is opened from the tap on Voice and kept open. On Matt's iPhone (Dec 24) only that first session hears anything:
+// one phrase per session, reopened by the app after each read-back, took one command and then went deaf. So never close it to "take turns".
 // what was heard and done, kept on this phone only until Matt taps "Send voice log"
 function vLog(type, a, b){ try { var L = JSON.parse(localStorage.getItem('rm-voice-log') || '[]'); L.push([new Date().toISOString().slice(5, 19), type, String(a || '').slice(0, 300), String(b || '').slice(0, 300)]); localStorage.setItem('rm-voice-log', JSON.stringify(L.slice(-300))); } catch (e){} }
 function vLogText(){ var L = []; try { L = JSON.parse(localStorage.getItem('rm-voice-log') || '[]'); } catch (e){}
   return 'Rail Measure voice log, version ' + (typeof APP_VERSION === 'string' ? APP_VERSION : '?') + '\n' + navigator.userAgent + '\n' + L.map(function(x){ return x.filter(Boolean).join(' | '); }).join('\n'); }
-function vSpeak(t, cue){
-  if (!t) return; if (!cue){ vState.lastSaid = vState.keepLast ? vState.lastSaid : t; }
-  var after = function(){ vState.talking = null; vState.spokeAt = Date.now(); if (vState.turns) vListen(); };
-  if (!vState.read && !cue || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined'){ if (vState.turns) setTimeout(after, 0); return; }
-  try { var sy = window.speechSynthesis, m = new SpeechSynthesisUtterance(t), ms = 1500 + t.length * 90, fin = false; m.rate = 1.1; m.lang = 'en-CA'; if (cue) m.volume = 0.3;
-    if (!cue) vState.said = vNorm(t); vState.saidUntil = Date.now() + ms; vState.talking = m;   // roughly how long it takes to say, plus a tail (kept in vState: Safari drops the end event of one nobody holds)
-    var end = function(){ if (fin) return; fin = true; clearTimeout(tm); if (vState.talking !== m) return; vState.saidUntil = Math.min(vState.saidUntil, Date.now() + 1200); after(); }, tm = setTimeout(end, ms + 1500);
-    m.onend = m.onerror = end; if (sy.speaking || sy.pending) sy.cancel(); sy.speak(m); } catch (e){ after(); }
+function vSpeak(t){
+  if (!t) return; if (!vState.keepLast) vState.lastSaid = t;
+  if (!vState.read || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+  try { var sy = window.speechSynthesis, m = new SpeechSynthesisUtterance(t), ms = 1500 + t.length * 90, fin = false; m.rate = 1.1; m.lang = 'en-CA';
+    vState.said = vNorm(t); vState.saidUntil = Date.now() + ms; vState.talking = m;   // roughly how long it takes to say, plus a tail (kept in vState: Safari drops the end event of one nobody holds)
+    var end = function(){ if (fin) return; fin = true; clearTimeout(tm); if (vState.talking !== m) return; vState.talking = null; vState.saidUntil = Math.min(vState.saidUntil, Date.now() + 1200); }, tm = setTimeout(end, ms + 1500);
+    m.onend = m.onerror = end; if (sy.speaking || sy.pending) sy.cancel(); sy.speak(m); } catch (e){}
 }
 // is this the app's own read-back picked up by the mic? (most of its words are words the app just said)
 function vEcho(t){
   if (!vState.said || Date.now() > (vState.saidUntil || 0)) return false;
-  if (vState.turns && vState.spokeAt && vState.started >= vState.spokeAt || /^(no|nope|wrong|sorry|actually|not) /.test(vNorm(t))) return false;   // the mic opened after it stopped talking, or it's a correction
+  if (/^(no|nope|wrong|sorry|actually|not) /.test(vNorm(t))) return false;   // a correction, not an echo
   var ws = vNorm(t).split(' ').filter(Boolean), said = ' ' + vState.said + ' ', hit = ws.filter(function(w){ return said.indexOf(' ' + w + ' ') >= 0; }).length;
   return ws.length > 0 && hit / ws.length >= 0.7 && !/^(yes|no|undo|stop|confirm)$/.test(ws.join(' '));
+}
+// its own read-back picked up in front of what Matt said next ("305.1 e to cj 96 next section"): only his words are left
+// one spelling for fractions, so "96 3/8" that turns into "96 and 3 eighths" further along the line isn't new
+function vCanon(t){ return t.replace(/(\d) (?:and )?(?:a|one) half\b/g, '$1 1/2').replace(/(\d) and (?=\d+\/\d)/g, '$1 ').replace(/\b(?:and )?(\d+) (half|quarter|eighth|sixteenth)s?\b/g, function(m, n, d){ return n + '/' + { half: 2, quarter: 4, eighth: 8, sixteenth: 16 }[d]; }); }
+function vUnecho(t){
+  if (!vState.said || Date.now() > (vState.saidUntil || 0) + 3000) return t;
+  var a = vState.said.split(' '), b = vNorm(t).split(' '), n = 0; while (n < a.length && n < b.length && a[n] === b[n]) n++;
+  return n >= 2 && n < b.length ? b.slice(n).join(' ') : t;
 }
 function vShow(heard, res){
   var s = el('vStrip'); if (!s) return; s.hidden = false;
@@ -8360,8 +8419,15 @@ function vShow(heard, res){
 }
 function vHandle(text){
   vState.grp = null; vState.keepLast = false;
-  if (vState.paused){ var pc = vParse(text); if (pc.length !== 1 || pc[0].k !== 'resume'){ vLog('paused', text); vShow(text, { did: ['Paused. Say "resume".'], warn: [] }); if (vState.turns && !vState.talking) setTimeout(vListen, 250); return { cmds: [], res: { did: [], warn: [] } }; } vState.paused = false; vMicBtn(); }
-  var cmds = vParse(text), k = -1, closed = el('app') && el('app').hidden;
+  if (vState.paused){ var pc = vParse(text); if (pc.length !== 1 || pc[0].k !== 'resume'){ vLog('paused', text); vShow(text, { did: ['Paused. Say "resume".'], warn: [] }); return { cmds: [], res: { did: [], warn: [] } }; } vState.paused = false; vMicBtn(); }
+  var cmds = vParse(text), k = -1, closed = el('app') && el('app').hidden, ch = vState.choices, jobTab = !closed && el('tab-job') && !el('tab-job').hidden;
+  if (ch){ var cn = vChoice(text); if (cn && ch[cn - 1]) cmds = [{ k: 'choose', j: ch[cn - 1] }]; else if (cn || cmds.length === 1 && cmds[0].k === 'yes'){ var again = { did: [], warn: ['Say a number from 1 to ' + ch.length + ', or no.'] }; vShow(text, again); vSpeak(again.warn[0]); return { cmds: [], res: again }; }
+    else { var near = vBoardFind(text, ch); if (near[0] && near[0].s >= 0.75 && (!near[1] || near[0].s - near[1].s >= 0.05)) cmds = [{ k: 'choose', j: near[0].j }]; else if (cmds.length === 1 && cmds[0].k === 'no'){ vState.pending = function(){}; vState.pendNo = 'OK, leaving the job name as ' + (header._name || 'blank') + '.'; } } }
+  // just the job's name on Job Info, with no "job name is" in front
+  else if (jobTab && !String(header._name || '').trim() && !cmds.some(function(c){ return /^(jobname|newjob)$/.test(c.k); }) && vBoardFind(text, (boardCached() || { jobs: [] }).jobs).some(function(h){ return h.s >= 0.8; })) cmds = [{ k: 'jobname', v: vNorm(text) }];
+  if (cmds.length && !(cmds.length === 1 && /^(again|ping)$/.test(cmds[0].k))) vState.choices = null;
+  if (vState.pending && cmds.length === 1 && cmds[0].k === 'confirm') cmds = [{ k: vState.pendNo ? 'yes' : 'confirm' }];   // "confirm" answers "did you mean", never a save
+  if (vState.pending && cmds.length && !/^(yes|no|again|ping)$/.test(cmds[0].k)){ vState.pending = null; vState.pendNo = null; }   // moved on: a "yes" said later isn't an answer to this
   cmds.forEach(function(c, q){ if (c.k === 'newjob' && k < 0) k = q; });
   // "new job …, fascia mount, …": the job opens a moment after the tap, so the rest of the sentence waits for it
   if (k >= 0 && closed && k < cmds.length - 1){
@@ -8378,49 +8444,46 @@ function vHandle(text){
 function vStart(){
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR){ vShow('', { did: [], warn: ['This browser has no speech recognition. On an iPhone open the app in Safari (with Siri and Dictation turned on in Settings); on Android use Chrome.'] }); return; }
-  vState.turns = vState.forceTurns != null ? vState.forceTurns : vIOS();
   // A phrase is acted on when the browser marks it final, or (an iPhone often never does) once the words have stopped changing.
   var numish = function(w){ return /^[\d./]+$/.test(w || '') || w in V_ONES || w in V_TENS || w in V_DENOM || w === 'and' || w === 'hundred' || w === 'point'; };
-  var take = function(k, t){
-    t = String(t || '').trim(); if (!t) return; var b = vNorm(t).split(' ').filter(Boolean), lp = vState.lastProc, from = 0, i0;
-    // the same stretch of speech comes back longer or changed: run only the new words, or, when words already acted on turned out
-    // different ("90" → "96", "96" → "96 5/8"), take that sentence back and run it again as it now reads
+  var take = function(k, t, final){
+    vState.pend = null; t = String(t || '').trim(); if (!t) return; var b = vCanon(vNorm(t)).split(' ').filter(Boolean), lp = vState.lastProc, from = 0, i0, tail, at;
+    // The same stretch of speech comes back longer (only the new words run), or changed: when words already acted on turn out
+    // different straight away ("90" → "96 3/8"), that sentence is taken back and run again. An iPhone also starts a fresh line in the
+    // same place after a pause: that is a new sentence, and the last one stands.
     if (lp && lp.k === k && lp.sess === vState.sess){
-      var a = lp.w; i0 = 0; while (i0 < a.length && i0 < b.length && a[i0] === b[i0]) i0++;
+      var a = lp.w, soon = (lp.next || Date.now()) - lp.at < (final ? 5000 : 1200); i0 = 0; while (i0 < a.length && i0 < b.length && a[i0] === b[i0]) i0++;
       if (i0 === a.length && i0 === b.length) return;
-      if (i0 >= a.length && !(numish(a[a.length - 1]) && numish(b[a.length]))) from = a.length;
-      else if (i0 >= lp.base && lp.redo){ if (lp.und && vState.undo.length === lp.und) vUndo(); from = lp.base; vLog('changed', a.join(' '), b.join(' ')); }
-      else from = Math.max(i0, a.length);
-      if (from >= b.length) return; if (from) t = b.slice(from).join(' ');
+      var ext = i0 === a.length, glued = ext && numish(a[a.length - 1]) && numish(b[a.length]);
+      if (soon && lp.redo && (glued || !ext && (i0 > lp.base || i0 === lp.base && a.length - lp.base === 1 && b.length - lp.base === 1 && numish(a[lp.base]) && numish(b[lp.base])))){ if (lp.und && vState.undo.length === lp.und) vUndo(); from = lp.base; vLog('changed', a.join(' '), b.join(' ')); }
+      else if (ext) from = a.length;
+      else if (a.length >= 6 && b.length > a.length){ tail = a.slice(-3).join(' '); for (at = b.length - 3; at >= 0; at--) if (b.slice(at, at + 3).join(' ') === tail){ from = at + 3; break; } }   // a long running line with an early word respelled
+      if (from >= b.length){ lp.w = b; return; } if (from) t = b.slice(from).join(' ');
     }
-    if (vEcho(t)){ vState.lastProc = { k: k, sess: vState.sess, w: b, base: b.length }; return; }
-    var u0 = vState.undo.length, top0 = vState.undo[u0 - 1], h = vHandle(t), top1 = vState.undo[vState.undo.length - 1];
-    vState.lastProc = { k: k, sess: vState.sess, w: b, base: from, und: top1 && top1 !== top0 ? vState.undo.length : 0, redo: !h.cmds.some(function(c){ return /^(newjob|save|yes|no|undo|pause|resume|stop|pocket|tab)$/.test(c.k); }) };
+    var mark = function(o){ vState.lastProc = Object.assign({ k: k, sess: vState.sess, w: b, base: from, at: Date.now(), next: 0 }, o); };
+    if (vEcho(t)) return mark({ base: b.length });
+    var u0 = vState.undo.length, top0 = vState.undo[u0 - 1], h = vHandle(vUnecho(t)), top1 = vState.undo[vState.undo.length - 1];
+    mark({ und: top1 && top1 !== top0 ? vState.undo.length : 0, redo: !h.cmds.some(function(c){ return /^(newjob|save|yes|no|undo|pause|resume|stop|pocket|tab|choose|listjobs)$/.test(c.k); }) });
   };
   // the browser's second and third guesses are only used when the first makes no sense here ("eat a CJ" / "E to CJ")
   var choose = function(res){ var ok = function(t){ var c = vParse(t); return c.length && !c.some(function(x){ return /^bad/.test(x.k); }); }; for (var q = 0; q < res.length; q++) if (res[q] && res[q].transcript && ok(res[q].transcript)){ if (q) vLog('guess', res[0].transcript, res[q].transcript); return res[q].transcript; } return res[0].transcript; };
   var wait = function(t){ var c = vParse(t), k = c.map(function(x){ return x.k; }), last = c[c.length - 1]; return last && last.k === 'len' && last.v % 1 || c.length === 1 && !/^(len|ends|unit|jobname|note|pick|newjob)$/.test(k[0]) ? 1100 : 1800; };   // a whole number may still get its fraction: wait longer
   vState.make = function(){
-  var r = new SR(); r.lang = vState.lang || 'en-CA'; r.continuous = !vState.turns; r.interimResults = true; r.maxAlternatives = 4;
+  var r = new SR(); r.lang = vState.lang || 'en-CA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 4;
   var live = function(){ return vState.rec === r; };
   r.onresult = function(ev){ if (!live()) return;
     if (vState.netBad){ vState.netBad = false; vState.netN = 0; }
-    vState.heardAt = Date.now(); vState.nagged = false; vGuard(8000);
-    if (vState.turns){   // one phrase per session, whatever pieces it comes in
-      var all = '', fin = true; for (var q = 0; q < ev.results.length; q++){ if (!ev.results[q]) continue; all += ' ' + (ev.results[q].isFinal ? choose(ev.results[q]) : ev.results[q][0].transcript); if (!ev.results[q].isFinal) fin = false; }
-      all = all.trim(); if (!all) return;   // an iPhone's last update can come back empty: keep what we had
-      vState.got = all; clearTimeout(vState.settle); var hh = el('vHeard'); if (hh) hh.textContent = '\u201c' + all + '\u2026\u201d';
-      if (fin) take('all', all); else vState.settle = setTimeout(function(){ take('all', all); }, wait(all)); return; }
+    vState.heardAt = Date.now(); vNag(); if (vState.lastProc && !vState.lastProc.next) vState.lastProc.next = Date.now();
     for (var k = ev.resultIndex; k < ev.results.length; k++){ var res = ev.results[k], t = res[0].transcript;
-    clearTimeout(vState.settle);
-    if (res.isFinal) take(k, choose(res));
-    else { var h = el('vHeard'); if (h) h.textContent = '\u201c' + t + '\u2026\u201d'; (function(k2, t2){ vState.settle = setTimeout(function(){ take(k2, t2); }, wait(t2)); })(k, t); } } };
+    if (!String(t || '').trim()) continue;   // an iPhone's last update can come back empty: keep what we had
+    if (res.isFinal){ clearTimeout(vState.settle); take(k, choose(res), true); }
+    else { vState.pend = { k: k, t: t }; var h = el('vHeard'); if (h) h.textContent = '\u201c' + t + '\u2026\u201d'; (function(k2, t2){ clearTimeout(vState.settle); vState.settle = setTimeout(function(){ take(k2, t2); }, wait(t2)); })(k, t); } } };
   // say plainly what the microphone is doing, so a silent failure can be told apart from "didn't understand"
   var stat = function(t, bad){ var d = el('vDid'); if (d){ d.textContent = t; d.className = bad ? 'vdid warn' : 'vdid'; } var sx = el('vStrip'); if (sx) sx.hidden = false; };
-  r.onstart = function(){ if (!live()) return; vState.open = true; vState.got = ''; vGuard(15000); vState.sess = (vState.sess || 0) + 1; vState.started = Date.now(); vState.heardAny = false; if (!vState.everHeard) stat('Mic on. Waiting to hear you…'); };
+  r.onstart = function(){ if (!live()) return; vState.open = true; vState.opens = 0; clearTimeout(vState.guard); vLog('mic open'); vState.sess = (vState.sess || 0) + 1; vState.started = Date.now(); vState.heardAny = false; if (!vState.everHeard) stat('Mic on. Waiting to hear you…'); };
   r.onspeechstart = function(){ vState.heardAny = true; if (!vState.everHeard) stat('Hearing you…'); };
   var onres = r.onresult; r.onresult = function(ev){ if (!live()) return; vState.heardAny = true; vState.everHeard = true; onres(ev); };
-  r.onerror = function(ev){ if (!live()) return; var e = ev.error; if (e !== 'no-speech' && e !== 'aborted') vLog('error', e, ev.message); if (vState.turns) vGuard(1500);   // an iPhone doesn't always follow an error with an end
+  r.onerror = function(ev){ if (!live()) return; var e = ev.error; if (e !== 'no-speech' && e !== 'aborted') vLog('error', e, ev.message);
     var why = {
       'not-allowed': 'The microphone or speech recognition is blocked. Allow both for this site (iPhone: Settings, Safari, Microphone; and turn on Siri and Dictation).',
       'service-not-allowed': 'Speech recognition is switched off for this browser. On an iPhone turn on Siri and Dictation in Settings, and try Safari.',
@@ -8432,13 +8495,12 @@ function vStart(){
     if (e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture' || e === 'language-not-supported'){ vState.on = false; vMicBtn(); vWake(false); vSpeak('Voice stopped. ' + why); }
     if (e === 'network'){ vState.netN = (vState.netN || 0) + 1; if (!vState.netBad){ vState.netBad = true; vSpeak('Lost connection. I can\'t hear you until it\'s back.'); } }
     stat((why || 'Speech recognition stopped') + ' (' + e + ')', true); };
-  r.onend = function(){ if (!live()) return; vState.open = false; clearTimeout(vState.guard);
-    if (vState.turns){ clearTimeout(vState.settle); var g = vState.got; vState.got = ''; if (g && vState.on) take('all', g); if (vState.on && !vState.talking) setTimeout(vListen, vPause()); return; }
-    if (vState.on) setTimeout(vListen, vPause()); };   // Chrome stops after a pause: keep going until "stop"
+  // a session that ends by itself: finish what was being said, then open again (a phone or Chrome may close it after a long quiet)
+  r.onend = function(){ if (!live()) return; vState.open = false; vLog('mic closed', Math.round((Date.now() - vState.started) / 1000) + ' s'); clearTimeout(vState.settle); var pd = vState.pend; if (pd && vState.on) take(pd.k, pd.t);
+    if (vState.on) setTimeout(vListen, vPause()); };
   return r; };
-  vState.on = true; vState.paused = false; vState.open = false; vState.netBad = false; vState.netN = 0; vState.nagged = false; vState.heardAt = Date.now(); vState.everHeard = false; vState.started = 0;
-  if (vState.turns){ if (!vState.rec) vState.rec = vState.make(); } else { vState.rec = vState.make(); vListen(); }
-  vWake(true); vLog('start', vState.turns ? 'taking turns' : 'open mic');
+  vState.on = true; vState.paused = false; vState.open = false; vState.netBad = false; vState.netN = 0; vState.heardAt = Date.now(); vState.everHeard = false; vState.started = 0;
+  vState.pend = null; vState.opens = 0; vState.rec = vState.make(); vLog('start'); vListen(); vNag(); vWake(true);
   if (vState.cur === null || units.indexOf(vState.cur) < 0){ vState.cur = units[units.length - 1] || null; vState.sec = vState.cur ? Math.max(0, vState.cur.secs.length - 1) : 0; }
   vMicBtn(); vShow('', { did: ['Listening. Say "new job", a unit number, or "help".' + (typeof APP_VERSION === 'string' ? '  (v ' + APP_VERSION.slice(-6) + ')' : '')], warn: [] });
   vState.talking = null; vSpeak('Listening.');   // said straight from the tap: an iPhone only lets a page talk after it has spoken once from a tap
@@ -8447,22 +8509,17 @@ function vStart(){
 }
 // no signal: try again less and less often (up to 15 s) instead of hammering
 function vPause(){ return vState.netBad ? Math.min(15000, 2000 * Math.pow(2, Math.max(0, (vState.netN || 1) - 1))) : 250; }
-// open the mic. On an iPhone something is always said first: the read-back, or a quiet "go" when there was none
+// open the mic. If the browser never says it opened, try with a new recogniser, and after three goes say so
 function vListen(){
-  if (!vState.on || !vState.rec) return;
-  if (vState.turns){ if (vState.open || vState.talking) return;
-    if (!vState.paused && !vState.netBad && !vState.nagged && Date.now() - (vState.heardAt || 0) > 75000){ vState.nagged = true; vSpeak('Haven\'t heard you in a while. Say hello to check the mic.'); return; }
-    if (Date.now() - (vState.spokeAt || 0) > 1200){ vSpeak('go', true); return; } }
-  vState.open = vState.turns; vGuard(15000);
-  try { vState.rec.start(); } catch (e){ vState.open = false; if (vState.turns){ clearTimeout(vState.guard); vLog('start failed', e && e.name); vState.rec = vState.make(); setTimeout(vListen, 1000); } }
+  if (!vState.on || !vState.rec || vState.open) return;
+  clearTimeout(vState.guard); vState.guard = setTimeout(function(){ if (!vState.on || vState.open) return; vLog('mic did not open');
+    if (++vState.opens >= 3){ vStop(); vSpeak('The mic won\'t open. Tap Voice to start again.'); vShow('', { did: [], warn: ['The mic won\'t open. Tap Voice to start again.'] }); return; }
+    vState.rec = vState.make(); vListen(); }, 4000);
+  try { vState.rec.start(); } catch (e){ vLog('start failed', e && e.name); }
 }
-// an iPhone session that never ends or never hears: close it, and if even that gets no answer, start with a new one
-function vGuard(ms){
-  clearTimeout(vState.guard); if (!vState.turns) return;
-  vState.guard = setTimeout(function(){ if (!vState.on) return; var r = vState.rec; try { r.stop(); } catch (e){}
-    vState.guard = setTimeout(function(){ if (!vState.on || vState.rec !== r) return; vLog('mic restarted', 'no end from the phone'); var on = r.onend; if (on) on(); vState.rec = vState.make(); vState.open = false; }, 2500); }, ms);
-}
-function vStop(){ vState.on = false; vState.paused = false; clearTimeout(vState.guard); clearTimeout(vState.settle); vState.open = false; if (vState.rec) try { vState.rec.stop(); } catch (e){} vMicBtn(); vWake(false); vPocket(false); }
+// nothing heard for a while: say so once, since a phone in a pocket can't show that the mic has gone quiet
+function vNag(){ clearTimeout(vState.nag); vState.nag = setTimeout(function(){ if (vState.on && !vState.paused && !vState.netBad) vSpeak('Haven\'t heard you in a while. Say hello to check the mic. If I don\'t answer, tap Voice off and on.'); }, 90000); }
+function vStop(){ vState.on = false; vState.paused = false; clearTimeout(vState.guard); clearTimeout(vState.settle); clearTimeout(vState.nag); vState.pend = null; vState.open = false; if (vState.rec) try { vState.rec.stop(); } catch (e){} vMicBtn(); vWake(false); vPocket(false); }
 // phone in the pocket: Chrome only listens while the page is on screen, so keep the screen awake while listening, and pocket mode
 // covers it with a black screen that ignores touches (hold 2 seconds to get back)
 function vWake(on){
@@ -8484,8 +8541,8 @@ function vInit(){
   dock(); new MutationObserver(dock).observe(el('bar'), { attributes: true, attributeFilter: ['hidden'] });
   var s = document.createElement('div'); s.id = 'vStrip'; s.className = 'vstrip'; s.hidden = true;
   s.innerHTML = '<div class="vhead"><span id="vHeard"></span><button type="button" class="vx" id="vPocketBtn" title="Pocket mode">📱</button><button type="button" class="vx" id="vRead" title="Read back on or off">🔊</button><button type="button" class="vx" id="vHelp">?</button><button type="button" class="vx" id="vClose">✕</button></div><div class="vdid" id="vDid"></div>' +
-    '<div class="vhelp" id="vHelpBox" hidden><b>Job:</b> “new job Maple Court, fascia mount, five eighths picket, standoff 1 and a half, post height 49 and a half, blocks 38 and 5” · “colour carbon black” · “measured by Matt” · “apartment” · “read back the job” · “go to units” · “save job”<br><b>Units, say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
-    '“step up 8” · “floating” · “this rail is a screen” (a mounted screen section) · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“this unit custom post height 51, blocks at 41 and 5” (41 and 5 = 41 5/16; “this section …” for one section)<br>“screen R to W 95, W to W 15” (privacy screens on the unit; “standoff 2” after a size)<br>“angle 135” · “slope 20 high end right” · “add a post” / “mids minus 1” · “not ready” · “copy unit” · “delete section”<br><b>Fixing it:</b> “no, 95 and a half” · “sorry, E to F” · “wrong” (then say it right) · “undo” (takes back the last sentence) · “repeat”<br><b>Working alone:</b> “read back” · “what\'s missing” · “hello” (checks the mic) · “pause” / “resume” when you\'re talking to someone · “yes” / “no” on a popup · “pocket mode” · “stop”<br>On an iPhone, wait for it to finish talking before you say the next one.<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.<br><button type="button" class="vx" id="vLogBtn" style="padding:0 12px;margin-top:8px">Send voice log</button> What it heard and did, kept on this phone until you send it.<textarea id="vLogBox" hidden style="width:100%;height:120px;margin-top:6px"></textarea></div>';
+    '<div class="vhelp" id="vHelpBox" hidden><b>Job:</b> “new job Maple Court, fascia mount, five eighths picket, standoff 1 and a half, post height 49 and a half, blocks 38 and 5” · “colour carbon black” · “measured by Matt” · “apartment” · “list jobs” (Crew Board) · “floor 4” · “confirm” (on to the units) · “read back the job” · “go to units” · “save job”<br><b>Units, say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
+    '“step up 8” · “floating” · “this rail is a screen” (a mounted screen section) · “left E” / “right E C” · “section 2” · “next unit” (carries a C J pair over) · “note check the wall”<br>“this unit custom post height 51, blocks at 41 and 5” (41 and 5 = 41 5/16; “this section …” for one section)<br>“screen R to W 95, W to W 15” (privacy screens on the unit; “standoff 2” after a size)<br>“angle 135” · “slope 20 high end right” · “add a post” / “mids minus 1” · “not ready” · “copy unit” · “delete section”<br><b>Fixing it:</b> “no, 95 and a half” · “sorry, E to F” · “wrong” (then say it right) · “undo” (takes back the last sentence) · “repeat”<br><b>Working alone:</b> “read back” · “what\'s missing” · “hello” (checks the mic) · “pause” / “resume” when you\'re talking to someone · “yes” / “no” on a popup · “pocket mode” · “stop”<br>📱 Pocket mode: the screen goes black and ignores touches so the phone can go in your pocket. Hold it 2 seconds to unlock.<br><button type="button" class="vx" id="vLogBtn" style="padding:0 12px;margin-top:8px">Send voice log</button> What it heard and did, kept on this phone until you send it.<textarea id="vLogBox" hidden style="width:100%;height:120px;margin-top:6px"></textarea></div>';
   document.body.appendChild(s);
   var pk = document.createElement('div'); pk.id = 'vPocket'; pk.className = 'vpocket'; pk.hidden = true;
   pk.innerHTML = '<div class="vpk"><div class="vpkdot"></div><div>Pocket mode · listening</div><div class="vpksub">Hold 2 seconds to unlock</div></div>'; document.body.appendChild(pk);
@@ -8494,8 +8551,8 @@ function vInit(){
   pk.addEventListener('pointerdown', function(e){ stopEv(e); clearTimeout(hold); hold = setTimeout(function(){ vPocket(false); vSpeak('Unlocked.'); }, 2000); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(t){ pk.addEventListener(t, function(e){ stopEv(e); clearTimeout(hold); }); });
   el('vPocketBtn').addEventListener('click', function(){ vPocket(true); vSpeak('Pocket mode. Hold the screen to unlock.'); });
-  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible' && vState.on){ vWake(true); if (vState.turns){ vState.open = false; vState.talking = null; vState.rec = vState.make(); } vListen(); } });
-  window.addEventListener('online', function(){ if (vState.on && vState.netBad){ vState.netBad = false; vState.netN = 0; vSpeak('Connection\'s back. Listening.'); if (!vState.turns) vListen(); } });
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible' && vState.on){ vWake(true); vListen(); } });
+  window.addEventListener('online', function(){ if (vState.on && vState.netBad){ vState.netBad = false; vState.netN = 0; vSpeak('Connection\'s back. Listening.'); vListen(); } });
   // a popup that opens by itself (a save question, weak signal) is read out too
   if (window.MutationObserver && el('modal')) new MutationObserver(function(){ var t = vPopText(); if (!t){ vState.popSaid = ''; return; } if (vState.on && t !== vState.popSaid){ vState.popSaid = t; vSpeak(t); } }).observe(el('modal'), { attributes: true, attributeFilter: ['hidden'] });
   b.addEventListener('click', function(){ if (vState.on) vStop(); else vStart(); });
@@ -8511,7 +8568,7 @@ function vInit(){
 }
 if (VOICE_ON && typeof document !== 'undefined'){ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vInit); else setTimeout(vInit, 0); }
 if (typeof window !== 'undefined') window.__voice = { parse: vParse, handle: vHandle, sayLen: vSayLen, state: vState, peek: function(){ return { units: units, header: header }; }, ask: function(){ return ask.apply(null, arguments); } };
-if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { vParse: vParse, vSayLen: vSayLen, vNumAt: vNumAt, vNorm: vNorm };
+if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { vParse: vParse, vSayLen: vSayLen, vNumAt: vNumAt, vNorm: vNorm, vBoardFind: vBoardFind };
 
 // ---------- 3D railing engine: sections -> posts, rails, channels, glass, pickets, brackets, sleeves (pure functions, no DOM) ----------
 // Checked against real cut sheets' own totals (posts, brackets, pickets, sleeves). Shared with the Railing 3D Viewer artifact.
