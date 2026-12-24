@@ -350,8 +350,10 @@ body.layfull{overflow:hidden}body.layfull .bottombar{display:none}
 .confbox .q{font-size:15px;font-weight:800;color:var(--amberink)}
 .confbox .big{font-size:38px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.15}
 .confbox .eq{font-size:20px;font-weight:800;color:var(--amberink)}
+.confbtns{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 260px}.confbtns .pri{flex:1 1 200px}
 .confbox .warn{font-size:15px;font-weight:800;color:var(--bad)}
 .confbox .btn{min-height:60px;font-size:19px;font-weight:900;border-radius:18px}
+.confbtns .btn.ghost{min-height:44px;font-size:15px;flex:1 1 100px}
 details.more>summary{min-height:44px;display:flex;align-items:center;color:var(--accent);font-size:16px;font-weight:800;cursor:pointer}
 details.more .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px;padding-top:6px}
 details.more .fld input,details.more .fld select{height:54px;font-size:18px}
@@ -746,8 +748,14 @@ input.rmbad{border-color:var(--bad)!important;background:var(--badbg)!important}
 @keyframes rmbar{to{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.rmshake,.rmtoast.on .rmbar{animation:none}.rmtoast,.rmtoast.on{transition:none}}
 /* voice input (preview) */
-.vmic{position:fixed;left:14px;bottom:86px;z-index:60;border:0;border-radius:999px;padding:12px 18px;font-family:inherit;font-weight:700;font-size:17px;line-height:1;background:var(--chip2,#1d3b53);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.vmic.on{background:#c62828;animation:vpulse 1.6s infinite}
+.vmic{min-height:46px;border:2px solid var(--line);border-radius:16px;padding:0 16px;font-family:inherit;font-weight:800;font-size:17px;line-height:1;background:var(--field);color:var(--ink);white-space:nowrap}
+#start>.vmic{display:block;margin:0 0 14px;min-height:52px}
+body:has(#vStrip:not([hidden])) .wrap{padding-top:110px}
+/* bottom bar with Voice on: one line on a tablet; on a phone the tabs get the first line, Voice and Save the second */
+.bottombar .in:has(.vmic){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+@media (max-width:600px){.bottombar .in:has(.vmic){grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(3,minmax(0,1fr))}.bottombar .vmic{padding:0 6px;font-size:16px}.bottombar .vmic+.savebtn{grid-column:span 2}
+  body:has(.bottombar .vmic) .wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}body.hasfloors:has(.bottombar .vmic) .wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}}
+.vmic.on{background:#c62828;border-color:#c62828;color:#fff;animation:vpulse 1.6s infinite}
 @keyframes vpulse{0%,100%{box-shadow:0 0 0 0 rgba(198,40,40,.45)}50%{box-shadow:0 0 0 10px rgba(198,40,40,0)}}
 .vstrip{position:fixed;left:10px;right:10px;top:8px;z-index:61;background:#102a3d;color:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:15px}
 .vstrip .vhead{display:flex;gap:8px;align-items:center}.vstrip #vHeard{flex:1;opacity:.85;font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2098,7 +2106,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.23-8146db';
+var APP_VERSION = '2026.12.23-16e0fe';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2113,8 +2121,8 @@ function parseLen(s){
   var neg = false; if (s.charAt(0) === '-' && !/^-\s*\d+\s*-/.test(s)){ neg = true; s = s.slice(1).trim(); }
   var v = null;
   if (/^\d+(\.\d+)?$/.test(s) || /^\.\d+$/.test(s)) v = parseFloat(s);
-  else if ((m = s.match(/^(\d+)\s*[\s-]\s*(\d+)\s*\/\s*(\d+)$/))) v = parseInt(m[1],10) + parseInt(m[2],10) / parseInt(m[3],10);
-  else if ((m = s.match(/^(\d+)\s*\/\s*(\d+)$/))) v = parseInt(m[1],10) / parseInt(m[2],10);
+  else if ((m = s.match(/^(\d+)\s*[\s-]\s*(\d+)\s*\/\s*(2|4|8|16|32|64)$/)) && +m[2] < +m[3]) v = parseInt(m[1],10) + parseInt(m[2],10) / parseInt(m[3],10);
+  else if ((m = s.match(/^(\d+)\s*\/\s*(2|4|8|16|32|64)$/)) && +m[1] < +m[2]) v = parseInt(m[1],10) / parseInt(m[2],10);
   if (v === null || !isFinite(v)) return NaN;
   return (neg ? -1 : 1) * (ft * 12 + v);
 }
@@ -2763,7 +2771,7 @@ el('tab-job').addEventListener('change', function(e){
     header._floor = header._kind ? (n !== null ? fmtFloor(header._kind, String(n)) : '') : '';
     header.B4 = joinJob(header); delete header._dir;
     renderHeader(); updJobWarn(); changed(); if (floors) renderFloors();
-    if (header._kind) setTimeout(function(){ var f = el('h_floor'); if (f && !f.value) f.focus(); }, 50);
+    if (header._kind && el('h_floor') && !el('h_floor').value) focusNow('h_floor');
     return;
   }
   if (t.id === 'h_B6'){
@@ -2859,8 +2867,28 @@ function confHtml(run){
   var raw = String(run.len == null ? '' : run.len).trim(); if (!raw || run.lenOk) return '';
   var v = parseLen(raw); if (v === null || isNaN(v)) return '';
   return '<div class="confbox"><div class="t"><div class="q">Read it back. Does this match the tape?</div><div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big">' + esc(lenReadback(run) || fmtFrac(v)) + '</span></div>' +
-    (run._ops ? (v > MAX_RAIL ? ['Over ' + MAX_RAIL + '". Make it two sections that meet at a post (CJ → CJO).'] : []) : lenWarn(raw, v)).concat((function(){ var cu = units.filter(function(x){ return x.secs.indexOf(run) >= 0; })[0], cm = cornerMin(cu, run); return cm ? [cm] : []; })()).map(function(x){ return '<div class="warn">' + esc(x) + '</div>'; }).join('') + '</div><button type="button" class="btn pri" data-act="ok">' + CHECK + (tilesActive() ? 'Confirm &amp; next' : 'Confirm') + '</button></div>';
+    (run._ops ? (v > MAX_RAIL ? ['Over ' + MAX_RAIL + '". Make it two sections that meet at a post (CJ → CJO).'] : []) : lenWarn(raw, v)).concat((function(){ var cu = units.filter(function(x){ return x.secs.indexOf(run) >= 0; })[0], cm = cornerMin(cu, run); return cm ? [cm] : []; })()).map(function(x){ return '<div class="warn">' + esc(x) + '</div>'; }).join('') + '</div>' + confBtns(run) + '</div>';
 }
+// the next step goes on the Confirm button itself, so "it's right" and "what's next" are one tap. "Confirm only" is there for the odd time it isn't.
+function confBtns(run){
+  var u = units.filter(function(x){ return x.secs.indexOf(run) >= 0; })[0], one = function(act, t, cls){ return '<button type="button" class="btn ' + (cls || 'pri') + '" data-act="' + act + '">' + (cls ? '' : CHECK) + t + '</button>'; };
+  var more = u && u.secs.some(function(q){ return q !== run && secNeeds(q); }), last = u && u.secs[u.secs.length - 1] === run && !isGateSec(u, run), nx = last ? NEXT_END[run.r] : '', un = u ? nextUp(u) : '';
+  if (!u || more || !run.r || !last) return one('ok', tilesActive() ? 'Confirm &amp; next' : 'Confirm');
+  if (nx) return totalSecs() < MAX_RUNS ? '<div class="confbtns">' + one('oknext', '<span>Right · next section (' + esc(nx) + ')</span>') + one('ok', 'Confirm only', 'ghost') + '</div>' : one('ok', 'Confirm');
+  if (un) return '<div class="confbtns">' + one('okunit', 'Right · on to unit ' + esc(un)) + one('ok', 'Confirm only', 'ghost') + '</div>';
+  return one('ok', 'Confirm');
+}
+// the unit after this one: the next one down with nothing measured yet, or a new one when this is the last ('' = no number to go on)
+function nextUp(u){ var i = units.indexOf(u), t = units[i + 1]; if (t) return !t.notReady && t.secs.some(secNeeds) ? String(t.unit || '').trim() : ''; return totalSecs() < MAX_RUNS ? nextUnitNum() : ''; }
+function goNextUnit(u){
+  var t = units[units.indexOf(u) + 1]; if (!t) return el('addUnit').click();
+  if (tilesActive()) tileOpen(t); else { t._fold = false; var f = t.secs.filter(secNeeds)[0]; if (f) f._open = true; renderRuns(); }
+  var i = units.indexOf(t); nextUnit = i; var j = t.secs.findIndex(secNeeds), q = t.secs[j], b = document.querySelector('.unit[data-u="' + i + '"]');
+  if (b && !tilesActive()) b.scrollIntoView({ block: 'start' });
+  if (q && q.l && q.r && !hasVal(q.len)) focusNow('u' + i + 's' + j + '_len');
+}
+// put the cursor in a box inside the tap itself: an iPhone only opens the keyboard then, never after a delay
+function focusNow(id){ var f = el(id); if (!f) return; f.scrollIntoView({ block: 'center' }); try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } if (f.select && f.value) f.select(); }
 function needsConf(run){ var raw = String(run.len == null ? '' : run.len).trim(); return raw !== '' && !run.lenOk; }
 function totalSecs(){ return units.reduce(function(n, u){ return n + u.secs.length; }, 0); }
 function secLabel(u, j){ return (String(u.unit).trim() || '?') + '.' + (j + 1); }
@@ -4301,7 +4329,7 @@ function applyDrawing(u, i){
     u._drawn = { W: u._dr.W, H: u._dr.H, done: drawStrokes(u).map(function(st){ return { pts: st.pts, s: st.s, e: st.e, ov: JSON.parse(JSON.stringify(st.ov || {})) }; }) };
     u.secs = d.runs; u._rot = rot; u._feet = (360 - rot) % 360; u._layout = true; u._full = !!u._drFull; u._dr = null; u._drFull = false; u._editing = false;
     renderRuns(); changed();
-    var f = el('u' + i + 's0_len'); if (f){ f.scrollIntoView({ block: 'center' }); setTimeout(function(){ f.focus(); }, 250); }
+    var f = el('u' + i + 's0_len'); if (f) focusNow(f.id);
   };
   if (u._editing){
     if (d.runs.length === u.secs.length) return go();
@@ -4620,13 +4648,14 @@ el('units').addEventListener('change', function(e){
     if (rs._sp){ renderRuns(); changed(); var ag = el('u' + p.i + 's' + p.j + '_' + key); if (ag) ag.focus(); return; }
     if (before !== isFloatCombo(rs)){
       renderRuns(); changed();
+      if (goLen) return focusNow('u' + p.i + 's' + p.j + '_len');
       var again = el('u' + p.i + 's' + p.j + '_' + key); if (again) again.focus();
       return;
     }
     if (nxMoved) renderRuns();
     changed();
     // both ends picked and nothing measured yet: straight on to the measurement
-    if (goLen){ var gl = el('u' + p.i + 's' + p.j + '_len') || el('u' + p.i + 's' + p.j + '_op0'); if (gl) setTimeout(function(){ try { gl.focus(); } catch (e) {} }, 60); }
+    if (goLen){ var gl = el('u' + p.i + 's' + p.j + '_len') || el('u' + p.i + 's' + p.j + '_op0'); if (gl) focusNow(gl.id); }
   }
 });
 // ---------- tile layout (PREVIEW ONLY until Matt approves): the floor is a grid of unit tiles, one unit on screen at a time ----------
@@ -4812,12 +4841,15 @@ el('units').addEventListener('click', function(e){
   if (mb){ var pm = at(mb); if (!pm) return; var v = mb.getAttribute('data-umount'); pm.u.mount = pm.u.mount === v ? '' : v; renderRuns(); changed(); return; }
   var b = e.target.closest('[data-act]'); if (!b) return;
   var p = at(b); if (!p) return;
-  var act = b.getAttribute('data-act'), u = p.u, j = p.j, focus = null, scrollTo = null;
-  if (act === 'ok'){
+  var act = b.getAttribute('data-act'), u = p.u, j = p.j, focus = null, scrollTo = null, toUnit = act === 'okunit';
+  if (act === 'ok' || act === 'oknext' || toUnit){
     var okr = u.secs[j]; okr.lenOk = true; okr._open = false;
     if (tilesActive()){ var nxo = u.secs.filter(function(q){ return q !== okr && secNeeds(q); })[0]; if (nxo) nxo._open = true; }   // tile layout: straight on to the next rail that needs something
     if (!okr._sp && !okr._ops && !okr._noSplit && parseLen(String(okr.len)) > MAX_RAIL) splitRun(u, j);
+    if (e.isTrusted && act === 'ok'){ var nk = u.secs.findIndex(function(q){ return q !== okr && q._open && q.l && q.r && !hasVal(q.len); }); if (nk >= 0) focus = 'u' + p.i + 's' + nk + '_len'; }   // codes copied from another unit: only the numbers are left
+    if (act === 'oknext') act = 'addsec';
   }
+  if (act === 'ok' || toUnit){}
   else if (act === 'split'){ if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); var spr = u.secs[j]; spr.lenOk = true; delete spr._noSplit; if (!splitRun(u, j)) return; }
   else if (act === 'unsplit'){ unsplit(u, j); }
   else if (act === 'spcustom'){ u.secs[j]._spEdit = true; u._splitOpen = true; focus = 'sj' + j + '_0'; }
@@ -4923,7 +4955,7 @@ el('units').addEventListener('click', function(e){
     // next unit: an exact copy (measurements and all) with the next unit number
     var fu = JSON.parse(JSON.stringify(u)); fu.unit = nextUnitNum(); fu._full = false; fu._dr = null;
     fu.secs.forEach(function(r){ r._open = false; });
-    units.push(fu); sortUnits(); focus = 'u' + units.indexOf(fu) + '_num';
+    units.push(fu); sortUnits(); if (tilesActive()) tileRef = fu; focus = 'u' + units.indexOf(fu) + '_num';
   } else if (act === 'ucodes'){
     if (totalSecs() + u.secs.length > MAX_RUNS) return msg('Copying this unit would go over ' + MAX_RUNS + ' sections.');
     // next unit: same post codes (and unit setup), every measurement left blank
@@ -4932,18 +4964,20 @@ el('units').addEventListener('click', function(e){
     cu.screens = (u.screens || []).map(function(sc){ return { l: sc.l, r: sc.r, size: '', so: '' }; });
     cu.hasNotes = false; cu.notes = ''; cu.lv = {};
     units.forEach(function(x){ x.secs.forEach(function(r){ r._open = false; }); (x.screens || []).forEach(function(sc){ if (String(sc.size || '').trim()) sc._done = true; }); });
-    units.push(cu); sortUnits(); focus = 'u' + units.indexOf(cu) + 's0_len';
+    units.push(cu); sortUnits(); if (tilesActive()) tileRef = cu; focus = 'u' + units.indexOf(cu) + 's0_len';
   } else return;
   renderRuns(); changed();
   if (flashSec){ var fsx = document.querySelector('.unit[data-u="' + units.indexOf(flashSec.u) + '"] [data-s="' + flashSec.j + '"]'); flashSec = null; if (fsx){ fsx.scrollIntoView({ block: 'center' }); fsx.classList.add('flash'); setTimeout(function(){ fsx.classList.remove('flash'); }, 1600); } }
   if (scrollTo && el(scrollTo)) el(scrollTo).scrollIntoView({ block: 'center' });
-  if (focus && el(focus)){ var f = el(focus); f.scrollIntoView({ block: 'center' }); setTimeout(function(){ f.focus(); if (f.select) f.select(); }, 250); }
+  if (toUnit) goNextUnit(u); else if (focus) focusNow(focus);
 });
+el('units').addEventListener('mousedown', function(e){ if (e.target.closest('.confbox [data-act]')) e.preventDefault(); });   // the keyboard stays put until the tap is done, so the button doesn't move from under the finger
 el('addUnit').onclick = function(){
   if (totalSecs() >= MAX_RUNS) return msg('The cut sheet holds ' + MAX_RUNS + ' sections in total.');
   units.forEach(function(u){ u.secs.forEach(function(s){ s._open = false; }); (u.screens || []).forEach(function(sc){ sc._done = true; }); });
   sortUnits(); var nu = blankUnit(nextUnitNum()); units.push(nu); if (tilesActive()) tileRef = nu; renderRuns(); changed();   // finished units go into number order; the new one stays at the bottom while it's filled in
-  var f = el('u' + units.indexOf(nu) + '_num'); if (f){ f.scrollIntoView({ block: 'center' }); setTimeout(function(){ f.focus(); f.select(); }, 250); }
+  // the number is already filled in (one up from the last unit), so no keyboard in the way of the end codes; tap it if it's wrong
+  var fid = 'u' + units.indexOf(nu); if (!nu.unit) focusNow(fid + '_num'); else if (el(fid + '_num')){ var ub = el(fid + '_num').closest('.unit'); ub.scrollIntoView({ block: 'start' }); }
 };
 
 // ---------- tabs ----------
@@ -4958,7 +4992,8 @@ function showTab(t){
   el('screenTitle').textContent = t === 'codes' ? 'End Codes' : t === 'job' ? 'Job Info' : (isPostsOnly() ? 'Posts' : isFence() ? 'Openings' : 'Units');
   applyMount(); window.scrollTo(0, 0);
 }
-Array.prototype.forEach.call(document.querySelectorAll('.navtab'), function(x){ x.onclick = function(){ showTab(x.getAttribute('data-t')); }; });
+Array.prototype.forEach.call(document.querySelectorAll('.navtab'), function(x){ x.onclick = function(e){ showTab(x.getAttribute('data-t'));
+  if (e.isTrusted && tab === 'units' && !isFence() && !isScrOnly() && units.length === 1 && !hasVal(units[0].unit) && !hasVal(units[0].secs[0].len)){ if (tilesActive() && !tileRef) tileOpen(units[0]); focusNow('u0_num'); } }; });   // a fresh job: the unit number is what's next
 el('back').onclick = function(){
   var leave = function(){ try { localStorage.removeItem(OPEN_KEY); } catch (e) {} location.reload(); };
   if (PRACTICE) return dirty ? ask('Leave the practice job? Nothing from it is kept.', 'Leave', function(){ location.reload(); }) : location.reload();
@@ -5473,7 +5508,7 @@ function saveNow(){
       ask('“' + clash.join('”, “') + '” ' + (clash.length === 1 ? 'is' : 'are') + ' already in the Rail Measure Sheets folder in Drive. Saving will replace ' + (clash.length === 1 ? 'it' : 'them') + '. If this is a different floor or job, go back and change the job name.', 'Replace it', go, 'Stay', unq);
     });
   }
-  saveOk = false;
+  saveOk = false; var seq0 = changeSeq;
   emptyQ.forEach(function(n){
     if (/ - Privacy Screens\.xlsx$/i.test(n)) return sheets.push({ name: n, rows: [], units: 0, info: n + ' (old sheet, emptied)', make: function(){ return buildScreenBlob([], []); } });
     var eh = Object.assign({}, header, { B4: 'REPLACED - do not cut' }); if (tplHas.trStyle) eh.A3 = 'REPLACED. These units are on ' + mainFileName().replace(/\.xlsx$/i, '') + ' now. Do not cut.';
@@ -5484,9 +5519,9 @@ function saveNow(){
   var savingFloor = curFloor;
   var done = [], local = [], failed = [], queued = [], why = '', qErr = null, slow = false; savedDownload = false;
   sheets.reduce(function(chain, s){
-    return chain.then(function(){ return s.make ? s.make() : makeBlob(s.xml, s.steps, s.rows.map(function(r){ return r._chan; }).filter(Boolean)); }).then(function(blob){ return outboxIdle().then(function(){ return outboxDrop(s.name); }).then(function(){ return blob; }); }).then(function(blob){
+    return chain.then(function(){ return s.make ? s.make() : makeBlob(s.xml, s.steps, s.rows.map(function(r){ return r._chan; }).filter(Boolean)); }).then(function(blob){
       var info = s.info || (s.name + ' (' + s.units + ' unit' + (s.units === 1 ? '' : 's') + ', ' + s.rows.length + ' section' + (s.rows.length === 1 ? '' : 's') + ')');
-      return (slow ? Promise.reject(qErr) : patient(upload(blob, s.name), s.name)).then(function(){ done.push(info); logSent(s.name, info, false); markMine(s.name); lastDirect[s.name] = { t: Date.now(), blob: blob }; keepOpenSrc(blob, s); }, function(e){
+      return (slow ? Promise.reject(qErr) : sendNow(blob, s.name, true)).then(function(){ done.push(info); logSent(s.name, info, false); markMine(s.name); keepOpenSrc(blob, s); }, function(e){
         why = driveError(e); qErr = e; if (e && (e.kind === 'slow' || e.kind === 'pin')) slow = true;
         if (e && e.code === 'declined'){ failed.push(info); why = 'you chose not to save it'; return; }
         var fallback = function(){ return saveToTablet(blob, s.name).then(function(ok){ (ok ? local : failed).push(info); }); };
@@ -5498,25 +5533,28 @@ function saveNow(){
     updOutbox();
     updJobWarn();
     if (!failed.length && !local.length){
-      dirty = false;
-      if (floors && floors[savingFloor]){ floors[savingFloor].saved = true; persist(); renderFloors(); }
+      var edited = changeSeq !== seq0;   // typed something while it was saving: what went to Drive is already out of date
+      dirty = edited;
+      if (edited) persist();
+      else if (floors && floors[savingFloor]){ floors[savingFloor].saved = true; persist(); renderFloors(); }
       else { try { localStorage.removeItem(DRAFT_PREFIX + fileName); } catch (e) {} }
-      el('draftPill').hidden = true;
+      el('draftPill').hidden = !edited;
       saveLast();
       var heads = staleNote + (!isScrOnly() && !hasVal(header.B6) ? 'No colour picked yet. ' : '') + (emptyU.length ? 'Nothing measured, so not on the sheet: ' + emptyU.join(', ') + '. ' : ''); staleNote = '';
       if (!queued.length && savedDownload) msg('Downloaded to this computer: ' + done.join(' · ') + '. (The preview saves here instead of Drive; the tablets still save to Drive.)', true);
       else if (!queued.length) msgLinks('Saved to the Rail Measure Sheets folder in Drive: ' + done.join(' · ') + '.' + (heads ? ' ' + heads.trim() : '') + (setupSkipped.length ? ' Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. Save again once they are.' : '') + (notReady.length ? ' Not ready for measure: ' + notReady.join(', ') + '. They are on the Not Ready list in Drive; open it next visit, and that visit saves as “' + jobFile() + ' - Missing”.' : header._missing ? ' Every unit from the Not Ready list is measured, so that list can be deleted from Drive.' : ''), [['Open folder', CUT_FOLDER_URL]], true);
       else msg((done.length ? 'Saved to Drive: ' + done.join(' · ') + '. ' : '') + waitWhy(qErr) + ', so ' + queued.join(' · ') + (queued.length === 1 ? ' is' : ' are') + ' saved on this tablet' + (waitThen(qErr, queued.length === 1) ? '. ' + waitThen(qErr, queued.length === 1) : ' and will go to Drive by itself once you’re on a hotspot or Wi-Fi. Keep the app open, or open it again when you have signal.'), true);
-      var moreFloors = !!(saveAllQ && saveAllQ.length), extra = heads + (setupSkipped.length ? 'Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. ' : '') + (notReady.length ? 'Not ready for measure: ' + notReady.join(', ') + '.' : '');
+      var moreFloors = !!(saveAllQ && saveAllQ.length), extra = (edited ? 'You changed something while it was saving. Tap Save again to send that too. ' : '') + heads + (setupSkipped.length ? 'Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. ' : '') + (notReady.length ? 'Not ready for measure: ' + notReady.join(', ') + '.' : '');
       if (!moreFloors){
         if (!queued.length && savedDownload) sendCard('file', 'Downloaded to this computer', done, 'The preview saves here instead of Drive. The tablets send to the office.', '');
         else if (!queued.length) sendCard('sent', 'Sent to the office', done, extra, 'In the Rail Measure Sheets folder in Drive · ' + nowTime());
-        else sendCard('wait', 'Not sent yet', queued, waitWhy(qErr) + '. ' + (queued.length === 1 ? 'It is' : 'They are') + ' safe on this tablet' + (waitThen(qErr, queued.length === 1) ? '. ' + waitThen(qErr, queued.length === 1) : ' and ' + (queued.length === 1 ? 'goes' : 'go') + ' to the office by itself once you have signal. Keep the app open, or open it again on a hotspot or Wi-Fi.') + (done.length ? ' Already sent: ' + done.join(' · ') + '.' : ''), 'Saved on this tablet only');
+        else sendCard('wait', 'Not sent yet', queued, (edited ? 'You changed something while it was saving. Tap Save again to send that too. ' : '') + waitWhy(qErr) + '. ' + (queued.length === 1 ? 'It is' : 'They are') + ' safe on this tablet' + (waitThen(qErr, queued.length === 1) ? '. ' + waitThen(qErr, queued.length === 1) : ' and ' + (queued.length === 1 ? 'goes' : 'go') + ' to the office by itself once you have signal. Keep the app open, or open it again on a hotspot or Wi-Fi.') + (done.length ? ' Already sent: ' + done.join(' · ') + '.' : ''), 'Saved on this tablet only');
       }
       var nf = document.createElement('div'); nf.style.marginTop = '10px';
       nf.innerHTML = '<button type="button" class="btn pri" id="nextFloorGo">Start next ' + nextWord() + ' · same setup ›</button>';
       el('msg').appendChild(nf); el('nextFloorGo').onclick = function(){ if (floors) addFloor(); else startNextFloor(); };
-      saveAllNext();
+      if (edited && saveAllQ){ saveAllQ = null; msg('You changed something while the floors were saving. Tap Save again.'); } else saveAllNext();
+      if (edited){ var sp1 = el('sentPill'); if (sp1) sp1.hidden = true; }
     } else {
       saveAllQ = null;
       var t = (done.length ? 'Saved to Drive: ' + done.join(' · ') + '. ' : '') + why + '. ';
@@ -5610,6 +5648,11 @@ function shouldQueue(e){
   return true;
 }
 var flushing = false, lastDirect = {};
+// send a file now. A copy already waiting in the outbox under this name is only dropped once the new one is in Drive, so closing the app
+// halfway never loses both.
+function sendNow(blob, name, wait){
+  return outboxIdle().then(function(){ var p = upload(blob, name); return wait ? patient(p, name) : p; }).then(function(r){ lastDirect[name] = { t: Date.now(), blob: blob }; return outboxDrop(name).then(function(){ return r; }); });
+}
 function flushOutbox(){
   if (flushing) return; flushing = true;
   var sent = [];
@@ -5640,7 +5683,7 @@ function updOutbox(){
   outboxList().then(function(items){
     var b = el('outbox'); if (!b) return;
     b.hidden = !items.length;
-    if (items.length) el('outboxText').textContent = items.length + ' sheet' + (items.length === 1 ? '' : 's') + ' in the outbox, waiting for signal. ' + (items.length === 1 ? 'It sends' : 'They send') + ' to Drive by itself once you’re online.';
+    if (items.length) el('outboxText').textContent = items.length + ' sheet' + (items.length === 1 ? '' : 's') + ' in the outbox, waiting for signal. ' + (items.length === 1 ? 'It sends to Drive by itself' : 'They send to Drive by themselves') + ' once you’re online.';
     var bad = items.filter(function(x){ return x.err; }); if (items.length && bad.length) el('outboxText').textContent = 'Drive wouldn’t take ' + bad.map(function(x){ return x.name.replace(/\.xlsx$/i, ''); }).join(', ') + '. It keeps trying; open the outbox to save a copy to this tablet.' + (items.length > bad.length ? ' ' + (items.length - bad.length) + ' more waiting for signal.' : '');
     var oc = el('obName'); if (oc){
       oc.textContent = items.length ? items.length + ' waiting to send' : 'Nothing waiting';
@@ -5729,6 +5772,7 @@ function refreshObModal(){
 }
 window.addEventListener('offline', refreshObModal); window.addEventListener('online', refreshObModal);
 updOutbox(); setTimeout(flushOutbox, 3000);
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){}); } catch (e) {}   // ask the tablet not to clear drafts and the outbox when space runs low
 
 // ---------- fractions: docked right under the box being typed in ----------
 var FRACS = ['1/16','1/8','3/16','1/4','5/16','3/8','7/16','1/2','9/16','5/8','11/16','3/4','13/16','7/8','15/16'];
@@ -5740,7 +5784,7 @@ function parkFrac(){ fracBar.hidden = true; if (fracBar.parentNode !== document.
 function keepVisible(){
   if (fracBar.hidden) return;
   var vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-  var r = fracBar.getBoundingClientRect();
+  var cb = fracBar.parentNode.querySelector && fracBar.parentNode.querySelector('.confbox'), r = (cb && fracBar.parentNode !== document.body ? cb : fracBar).getBoundingClientRect();   // the Confirm box too, once there's a number
   if (r.bottom > bottom - 8) window.scrollBy(0, r.bottom - bottom + 16);
 }
 if (window.visualViewport) window.visualViewport.addEventListener('resize', function(){ setTimeout(keepVisible, 60); });
@@ -5763,6 +5807,7 @@ document.addEventListener('focusout', function(){
     if (!(a && a.matches && a.matches('input[data-frac]'))){ fracBar.hidden = true; fracTarget = null; }
   }, 150);
 });
+document.addEventListener('input', function(e){ if (e.target === fracTarget && e.target.getAttribute('data-key') === 'len') setTimeout(keepVisible, 0); });
 fracBar.addEventListener('pointerdown', function(e){ e.preventDefault(); });
 fracBar.addEventListener('mousedown', function(e){ e.preventDefault(); });
 fracBar.addEventListener('click', function(e){
@@ -7377,7 +7422,7 @@ function stairSavePdf(){
   var name = stairFileName();
   return stairPdf().then(function(bytes){
     var blob = new Blob([bytes], { type: 'application/pdf' });
-    return outboxIdle().then(function(){ return outboxDrop(name); }).then(function(){ return upload(blob, name); }).then(function(){
+    return sendNow(blob, name).then(function(){
       logSent(name, name + ' (stair sheet)', false);
       stairSaved = true; stairSave(); m.textContent = (typeof savedDownload !== 'undefined' && savedDownload) ? 'Downloaded to this computer: ' + name : 'Saved to Measured Stair Sheets For Jordan in Drive: ' + name; m.className = 'stairmsg ok'; if (typeof savedDownload !== 'undefined' && savedDownload) sendCard('file', 'Downloaded to this computer', [name], '', ''); else sendCard('sent', 'Sent to the office', [name], '', 'In Measured Stair Sheets For Jordan in Drive · ' + nowTime()); return true;
     }, function(e){
@@ -7525,9 +7570,9 @@ function radSave(){
   renderRadRes();
   var m = el('radMsg'), name = radFileName(); m.textContent = 'Saving…'; m.className = 'stairmsg';
   return radWorkbook().then(function(blob){
-    return outboxIdle().then(function(){ return outboxDrop(name); }).then(function(){ return upload(blob, name); }).then(function(){
+    return sendNow(blob, name).then(function(){
       logSent(name, name + ' (radius decks)', false);
-      radSaved = true; m.textContent = (typeof savedDownload !== 'undefined' && savedDownload) ? 'Downloaded to this computer: ' + name : 'Saved to the Rail Measure Sheets folder in Drive: ' + name; m.className = 'stairmsg ok'; return true;
+      radSaved = true; m.textContent = (typeof savedDownload !== 'undefined' && savedDownload) ? 'Downloaded to this computer: ' + name : 'Saved to the Rail Measure Sheets folder in Drive: ' + name; m.className = 'stairmsg ok'; if (typeof savedDownload !== 'undefined' && savedDownload) sendCard('file', 'Downloaded to this computer', [name], '', ''); else sendCard('sent', 'Sent to the office', [name], '', 'In the Rail Measure Sheets folder in Drive · ' + nowTime()); return true;
     }, function(e){
       if (e && e.code === 'declined'){ m.textContent = 'Not saved (you chose not to).'; m.className = 'stairmsg err'; return false; }
       var fallback = function(){ return saveToTablet(blob, name).then(function(ok){
@@ -7536,7 +7581,7 @@ function radSave(){
       if (!shouldQueue(e)) return fallback();
       return outboxAdd(blob, name, name + ' (radius decks)').then(function(){
         radSaved = true; updOutbox();
-        m.textContent = 'No signal. ' + name + ' is in the outbox and goes to the Rail Measure Sheets folder by itself once you’re online.'; m.className = 'stairmsg ok'; return true;
+        m.textContent = 'No signal. ' + name + ' is in the outbox and goes to the Rail Measure Sheets folder by itself once you’re online.'; m.className = 'stairmsg ok'; sendCard('wait', 'Not sent yet', [name], 'No signal right now. It is safe on this tablet and goes to the office by itself once you have signal.', 'Saved on this tablet only'); return true;
       }, fallback);
     });
   }).catch(function(e){ m.textContent = 'Couldn’t make the sheet (' + (e && e.message ? e.message : e) + ').'; m.className = 'stairmsg err'; return false; });
@@ -8262,7 +8307,10 @@ function vInit(){
   try { var qv = (location.search.match(/[?&]voice=([01])/) || [])[1]; if (qv) localStorage.setItem('rm-voice', qv); } catch (e){}
   var want = VOICE_DEFAULT; try { var lv = localStorage.getItem('rm-voice'); if (lv !== null) want = lv === '1'; } catch (e){}
   if (!VOICE_ON || !want || el('vMic')) return;
-  var b = document.createElement('button'); b.type = 'button'; b.id = 'vMic'; b.className = 'vmic'; b.setAttribute('aria-pressed', 'false'); document.body.appendChild(b);
+  var b = document.createElement('button'); b.type = 'button'; b.id = 'vMic'; b.className = 'vmic'; b.setAttribute('aria-pressed', 'false');
+  // it has its own place: beside Save in the bottom bar during a job, under the greeting on the start page. It never floats over other buttons.
+  var dock = function(){ if (el('bar').hidden){ var g = document.querySelector('#start .hero'); g.parentNode.insertBefore(b, g.nextSibling); } else el('save').parentNode.insertBefore(b, el('save')); };
+  dock(); new MutationObserver(dock).observe(el('bar'), { attributes: true, attributeFilter: ['hidden'] });
   var s = document.createElement('div'); s.id = 'vStrip'; s.className = 'vstrip'; s.hidden = true;
   s.innerHTML = '<div class="vhead"><span id="vHeard"></span><button type="button" class="vx" id="vPocketBtn" title="Pocket mode">📱</button><button type="button" class="vx" id="vRead" title="Read back on or off">🔊</button><button type="button" class="vx" id="vHelp">?</button><button type="button" class="vx" id="vClose">✕</button></div><div class="vdid" id="vDid"></div>' +
     '<div class="vhelp" id="vHelpBox" hidden><b>Job:</b> “new job Maple Court, fascia mount, five eighths picket, standoff 1 and a half, post height 49 and a half, blocks 38 and 5” · “colour carbon black” · “measured by Matt” · “apartment” · “read back the job” · “go to units” · “save job”<br><b>Units, say it like you\'d write it:</b><br>“Unit 3 0 5” · “E to C J, 96 and a half” · “next section” · “C J O to E, 120 3/8” · “confirm”<br>' +
@@ -10248,9 +10296,9 @@ function persist(){
   }
 }
 var storeFullWarned = 0;
-var dirty = false;
+var dirty = false, changeSeq = 0;
 function changed(){
-  dirty = true;
+  dirty = true; changeSeq++;
   try { if (towerMatch().length) updTowerNotes(); } catch (e) {}
   try { updTwr(); } catch (e) {}
   if (floors && floors[curFloor]) floors[curFloor].saved = false;
@@ -10376,9 +10424,10 @@ setTimeout(function(){
 }, 0);
 function offerDraft(){
   var d = readDraft(fileName); if (!d || !(d.units || d.runs)) return;
-  var m = el('msg'); m.hidden = false; m.className = 'msg ok';
-  m.innerHTML = 'You have unsaved entries for this file from ' + esc(new Date(d.t).toLocaleString()) + '. <button class="btn" type="button" id="restore">Restore them</button>';
-  el('restore').onclick = function(){ header = Object.assign(header, d.header); if (d.header && d.header._name == null){ delete header._name; delete header._floor; } units = renameUnits(d.units || groupUnits(d.runs)); units.forEach(function(u){ if (u.custom == null){ u.custom = false; u.post = ''; u.block = ''; } }); renderHeader(); renderRuns(); applyMount(); msg('Restored your unsaved entries.', true); };
+  ask('You have entries for this sheet from ' + new Date(d.t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' that were never saved. Bring them back, or start from the sheet as it is in Drive?', 'Bring them back', function(){
+    header = Object.assign(header, d.header); if (d.header && d.header._name == null){ delete header._name; delete header._floor; } units = renameUnits(d.units || groupUnits(d.runs)); units.forEach(function(u){ if (u.custom == null){ u.custom = false; u.post = ''; u.block = ''; } });
+    renderHeader(); renderRuns(); applyMount(); changed(); msg('Restored your unsaved entries.', true);
+  }, 'Use the Drive copy', function(){ try { localStorage.removeItem(DRAFT_PREFIX + fileName); } catch (e) {} });
 }
 
 // ---------- Crew Board link: job names come from the Crew Job Board's jobsite list ----------
@@ -10505,19 +10554,44 @@ window.__test = { segXml: function(){ var x = buildXml(header, [], []); return [
 // Installed copy: works with no signal; talks to the Google script only to save and to open saved sheets.
 var API_URL = 'https://script.google.com/macros/s/AKfycbzfJwNBkDvCyr3_mzOfKA5q_bELUvgF2WyBoN8fEH86KNsbvvuhpJL575SkwAcsx3zj0A/exec';
 function getPin(){ try { return localStorage.getItem('ridgeway-crew-pin') || ''; } catch (e) { return ''; } }
-function setPin(p){ try { if (p) localStorage.setItem('ridgeway-crew-pin', p); else localStorage.removeItem('ridgeway-crew-pin'); } catch (e) {} }
+function setPin(p){ try { if (p) localStorage.setItem('ridgeway-crew-pin', p); else localStorage.removeItem('ridgeway-crew-pin'); } catch (e) {} if (p){ pinChanged = false; window.dispatchEvent(new Event('crewpin')); } }
+// ---------- crew PIN sign-in (same as in Shop Cuts / Shop Welds and Handrail Wizard, plus sig: the time limit) ----------
+// When the crew PIN is changed, a device that has the old PIN and the Crew Board's crew code saved gets the new PIN by itself.
+// Anything else is asked for the new PIN once. 'ridgeway-dev' is the pass the script gives a device that has been in.
+var pinChanged = false, pinSwap = null, PIN_CHANGED = 'The crew PIN has changed. Enter the new one once on this device. Ask Matt if you don’t have it.';
+function pinLs(k, v){ try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) {} return ''; }
+function crewFetch(body, sig){
+  var dev = pinLs('ridgeway-dev'); if (dev) body.dev = dev;
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: sig })
+    .then(function(r){ return r.text(); }).then(function(t){ try { return JSON.parse(t); } catch (e) { return { error: 'no proper reply' }; } }, function(){ throw { code: 'offline', message: 'no signal' }; })
+    .then(function(res){ if (res && res.dev) pinLs('ridgeway-dev', res.dev); return res; });
+}
+function crewSend(body, sig){
+  return crewFetch(body, sig).then(function(res){
+    if (!res || !(res.swap || res.error === 'bad pin')) return res;
+    var now = getPin();
+    if (now && now !== body.pin){ body.pin = now; return crewFetch(body, sig); }   // another request or app already has the new PIN
+    if (!res.swap) return res;
+    var code = pinLs('cjb-code'), done = function(){ pinSwap = null; };
+    if (!pinSwap){ pinSwap = code ? crewFetch({ action: 'swappin', pin: body.pin, code: code }, sig) : Promise.resolve(null); pinSwap.then(done, done); }
+    return pinSwap.then(function(r){
+      if (r && r.ok && r.pin){ if (getPin() !== r.pin) setPin(r.pin); body.pin = r.pin; return crewFetch(body, sig); }
+      if (r && r.error !== 'bad pin') return r;   // locked or the script is busy: keep the PIN and try again later
+      pinChanged = true; return { ok: false, error: 'bad pin' };
+    });
+  });
+}
 function api(action, extra){
   var pin = getPin();
   if (!pin){ askPin(); return Promise.reject({ code: 'script', kind: 'pin', message: 'enter the crew PIN first' }); }
   var body = { action: action, pin: pin }; for (var k in extra) body[k] = extra[k];
   var ctl = window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(function(){ ctl.abort(); }, action === 'list' ? 15000 : 90000) : 0;
   if (action === 'save') saveCtl = ctl;
-  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
-    .then(function(r){ return r.text(); })
-    .then(function(t){ clearTimeout(tm); try { return JSON.parse(t); } catch (e) { return { error: 'no proper reply' }; } }, function(){ clearTimeout(tm); throw { code: 'script', kind: 'net', message: 'no signal' }; })
+  return crewSend(body, ctl ? ctl.signal : undefined)
+    .then(function(res){ clearTimeout(tm); return res; }, function(){ clearTimeout(tm); throw { code: 'script', kind: 'net', message: 'no signal' }; })
     .then(function(res){
       if (res && res.ok) return res;
-      if (res && res.error === 'bad pin'){ setPin(''); askPin('That PIN didn’t work. Check it and try again.'); throw { code: 'script', kind: 'pin', message: 'wrong crew PIN' }; }
+      if (res && res.error === 'bad pin'){ setPin(''); askPin(pinChanged ? PIN_CHANGED : 'That PIN didn’t work. Check it and try again.'); throw { code: 'script', kind: 'pin', message: pinChanged ? 'the crew PIN has changed' : 'wrong crew PIN' }; }
       throw { code: 'script', kind: 'srv', message: res && res.error ? res.error : 'no reply' };
     });
 }
