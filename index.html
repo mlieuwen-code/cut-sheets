@@ -372,7 +372,7 @@ textarea.notes{width:100%;min-height:96px;border-radius:16px;border:2px solid va
 
 /* bottom bar */
 .bottombar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:2px solid var(--chip2);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px calc(12px + env(safe-area-inset-bottom,0px))}
-.bottombar .in{max-width:880px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+.bottombar .in{max-width:880px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.2fr);gap:8px}
 .navtab{min-height:56px;border-radius:16px;border:0;background:transparent;color:var(--muted);font-size:17px;font-weight:800}
 .navtab.on{background:var(--tint2);color:var(--deep);font-weight:900}
 .savebtn{min-height:56px;border-radius:16px;border:0;background:var(--accent);color:var(--onaccent);font-size:18px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
@@ -424,6 +424,9 @@ details.splitfold[open]>summary span{transform:rotate(90deg)}
 .bottombar{padding-block:8px calc(8px + env(safe-area-inset-bottom,0px));transition:transform .22s ease;will-change:transform}
 .bottombar.away{transform:translateY(calc(100% + 6px))}
 .navtab{min-height:46px;border:2px solid var(--line);background:var(--field);color:var(--ink);font-size:16px}
+@media (max-width:480px){.bottombar .in{gap:6px}.navtab{font-size:14.5px;padding:0 2px;line-height:1.15}.savebtn{padding:0 4px}}
+.errlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}.errgo{font:inherit;text-align:left;min-height:46px;padding:9px 14px;border-radius:12px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}.errgo::after{content:" ›"}
+#resume,#kept{margin:0 0 20px}.stairprog{color:var(--accent)!important;font-weight:800}
 .navtab.on{border-color:var(--deep);background:var(--tint2);color:var(--deep)}
 .savebtn{min-height:46px;font-size:17px}
 .floorbar{margin-bottom:6px}
@@ -810,6 +813,15 @@ input.rmbad{border-color:var(--bad)!important;background:var(--badbg)!important}
       </div>
       <h1 id="greet">Good morning.</h1><p>What are we measuring today?</p>
     </div>
+    <div class="resume" id="resume" hidden>
+      <div class="eyebrow">Pick up where you left off</div>
+      <div class="row">
+        <span class="dot"></span>
+        <div class="t"><b id="resumeName"></b><span id="resumeInfo"></span></div>
+        <button type="button" class="btn" id="resumeBtn" style="min-height:56px;font-size:18px">Resume</button>
+      </div>
+    </div>
+    <div class="resume" id="kept" hidden><div class="eyebrow">Other unsaved jobs</div><div id="keptList"></div></div>
     <div class="bigbtns">
       <button type="button" class="bigbtn pri" id="newJob">
         <span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
@@ -827,7 +839,7 @@ input.rmbad{border-color:var(--bad)!important;background:var(--badbg)!important}
     </div>
     <button type="button" class="toolbtn" id="stairsOpen">
       <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg></span>
-      <span><strong>Measure a Stair</strong><span class="s">Fill in the stair sheet; saves it as a PDF for the office.</span></span>
+      <span><strong>Measure a Stair</strong><span class="s">Fill in the stair sheet; saves it as a PDF for the office.</span><span class="s stairprog" id="stairProg" hidden></span></span>
       <span class="chev">›</span>
     </button>
     <!-- hidden Nov 2026 (Matt): remove "hidden" to bring Measure Radius Decks back -->
@@ -856,14 +868,6 @@ input.rmbad{border-color:var(--bad)!important;background:var(--badbg)!important}
       <span><strong>Practice</strong><span class="s">A pretend job, the End Codes guide, quiz levels and 3D railings you build from end codes. Nothing saves or sends.</span></span>
       <span class="chev">›</span>
     </button>
-    <div class="resume" id="resume" hidden>
-      <div class="eyebrow">Pick up where you left off</div>
-      <div class="row">
-        <span class="dot"></span>
-        <div class="t"><b id="resumeName"></b><span id="resumeInfo"></span></div>
-        <button type="button" class="btn" id="resumeBtn" style="min-height:56px;font-size:18px">Resume</button>
-      </div>
-    </div>
     <div class="resume" id="nextFloor" hidden>
       <div class="eyebrow" id="nextEyebrow">Next floor</div>
       <div class="row">
@@ -2094,7 +2098,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.23-c78466';
+var APP_VERSION = '2026.12.23-8146db';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2312,7 +2316,7 @@ function hideToast(){ clearTimeout(toastT); var t = el('rmToast'); if (t) t.clas
 function shake(n){ if (!n) return; n.classList.remove('rmshake'); void n.offsetWidth; n.classList.add('rmshake'); }
 document.addEventListener('focusout', function(e){ var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-frac')) return; var h = t.parentNode && t.parentNode.querySelector('.hint'); if (h && h.classList.contains('bad')){ t.classList.add('rmbad'); shake(t); } else t.classList.remove('rmbad'); });
 function sendCard(kind, title, files, note, where){
-  sendPill(kind, kind === 'sent' ? '✓ Sent to the office · ' + nowTime() : kind === 'wait' ? 'Not sent yet · waiting for signal' : kind === 'fail' ? '✕ Not saved' : 'Downloaded · ' + nowTime());
+  sendPill(kind, kind === 'sent' ? '✓ Sent to the office · ' + nowTime() : kind === 'wait' ? 'Not sent yet · in the outbox' : kind === 'fail' ? '✕ Not saved' : 'Downloaded · ' + nowTime());
   if (!BIGSAVE) return;
   var d = el('sendDone');
   if (!d){ d = document.createElement('div'); d.id = 'sendDone'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); document.body.appendChild(d);
@@ -2326,6 +2330,53 @@ function sendCard(kind, title, files, note, where){
   d.hidden = false; try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); el('sdOk').focus(); } catch (e) {}
 }
 function msgLinks(text, links, ok){ msg(text + ' ', ok); var m = el('msg'); links.forEach(function(l){ var a = document.createElement('a'); a.href = l[1]; a.textContent = l[0]; a.target = '_blank'; a.rel = 'noopener'; m.appendChild(a); }); }
+// a bar at the bottom with an Undo for a few seconds
+function undoBar(text, undo){
+  Array.prototype.forEach.call(document.querySelectorAll('.undobar'), function(x){ x.remove(); });
+  var t = document.createElement('div'); t.className = 'undobar'; t.setAttribute('role', 'status');
+  t.innerHTML = '<span></span><button type="button" class="btn">Undo</button>'; t.firstChild.textContent = text; document.body.appendChild(t);
+  var gone = setTimeout(function(){ t.remove(); }, 9000);
+  t.querySelector('button').onclick = function(){ clearTimeout(gone); t.remove(); undo(); };
+}
+// what Save still needs: one button per problem, tapping it goes to the box
+function errList(lead, list){
+  msg(lead); var m = el('msg'), box = document.createElement('div'); box.className = 'errlist';
+  list.slice(0, 12).forEach(function(t){ var b = document.createElement('button'); b.type = 'button'; b.className = 'errgo'; b.textContent = t; b.onclick = function(){ goErr(t); }; box.appendChild(b); });
+  if (list.length > 12){ var r = document.createElement('div'); r.textContent = 'and ' + (list.length - 12) + ' more'; box.appendChild(r); }
+  m.appendChild(box);
+}
+function goErr(t){
+  var focusOn = function(q){ setTimeout(function(){ var n = document.querySelector(q); if (!n) return; var d = n.closest('details'); if (d) d.open = true; n.scrollIntoView({ block: 'center' }); try { n.focus({ preventScroll: true }); } catch (e) {} shake(n); }, 120); };
+  if (!isFence() && !isScrOnly()) for (var i = 0; i < units.length; i++){
+    var u = units[i], un = String(u.unit).trim();
+    for (var j = 0; j < u.secs.length; j++){
+      var lab = secLabel(u, j), at = t.indexOf(lab); if (at < 0 || /[\d.]/.test(t.charAt(at + lab.length)) || (at > 0 && /\S/.test(t.charAt(at - 1)))) continue;
+      u._fold = false; u.secs[j]._open = true; if (tilesActive()) tileRef = u; showTab('units');
+      return focusOn('#u' + i + 's' + j + (/pick the left/.test(t) ? '_l' : /pick the right/.test(t) ? '_r' : '_len'));
+    }
+    if (un && (t.indexOf('Unit ' + un + ' ') === 0 || t.indexOf('Unit ' + un + ':') === 0) || t.indexOf('Unit ' + (i + 1) + ' on the list') === 0){ u._fold = false; if (tilesActive()) tileRef = u; showTab('units'); return focusOn('#u' + i + (/needs its own post/.test(t) ? '_post' : '_num')); }
+  }
+  if (/measurement|opening/.test(t) && !/Job Info/.test(t)){ showTab('units'); return; }
+  showTab('job');
+  var q = /floor number|building number/i.test(t) ? '#h_floor' : /mount/.test(t) ? '[data-chip="B7"]' : /rail type/.test(t) ? '#h_B8' : /screen height/.test(t) ? '#h_scrH' : /post height/.test(t) ? '#h_B12' : /block height/.test(t) ? '#h_B13' : /standoff/.test(t) ? '#h_B11' : /name/.test(t) ? '#h_B4' : '';
+  if (q) focusOn(q);
+}
+// the code this section should start with after the one before it ends, when it doesn't
+function pairMiss(u, j){
+  var run = u.secs[j], pv = j > 0 ? u.secs[j - 1] : null, want = pv ? NEXT_END[pv.r] : '';
+  return want && run && run.l && run.l !== want && !run._sp && !isGateSec(u, run) ? want : '';
+}
+// worth a look before saving, but they can be right
+function softWarnings(){
+  if (isFence() || isScrOnly()) return '';
+  var out = [];
+  units.forEach(function(u){ if (u.notReady) return; u.secs.forEach(function(r, j){ var w = hasVal(r.len) ? pairMiss(u, j) : ''; if (w) out.push('• ' + secLabel(u, j - 1) + ' ends ' + u.secs[j - 1].r + ' but ' + secLabel(u, j) + ' starts ' + r.l + ' (usually ' + w + ')'); }); });
+  if (floors && (nextWord() === 'floor' || kindOf(splitJob(header.B4)[1]) === 'apt')){
+    var here = {}; units.forEach(function(u){ var n = String(u.unit).trim(); if (n && u.secs.some(function(r){ return hasVal(r.len); })) here[n] = true; });
+    floors.forEach(function(f, k){ if (k === curFloor) return; (f.units || []).forEach(function(u){ var n = String(u.unit || '').trim(); if (n && here[n] && u.secs.some(function(r){ return hasVal(r.len); })) out.push('• Unit ' + n + ' is on ' + floorLabel(floors[curFloor], curFloor) + ' and on ' + floorLabel(f, k)); }); });
+  }
+  return out.length ? 'Check these before saving:\n\n' + out.slice(0, 8).join('\n') + (out.length > 8 ? '\n…and ' + (out.length - 8) + ' more.' : '') : '';
+}
 function ask(text, yesLabel, cb, noLabel, noCb){
   el('modalText').textContent = text; el('modalText').style.whiteSpace = 'pre-line'; el('modalYes').textContent = yesLabel; el('modalNo').textContent = noLabel || 'Stay'; el('modal').hidden = false;
   el('modalYes').onclick = function(){ el('modal').hidden = true; cb(); };
@@ -2336,11 +2387,44 @@ function ask(text, yesLabel, cb, noLabel, noCb){
 // ---------- start screen ----------
 (function(){ var h = new Date().getHours(); el('greet').textContent = h < 12 ? 'Good morning.' : h < 17 ? 'Good afternoon.' : 'Good evening.'; })();
 function readDraft(name){ try { return JSON.parse(localStorage.getItem(DRAFT_PREFIX + name) || 'null'); } catch (e) { return null; } }
+// anything measured in this draft that never went to Drive?
+function draftUnsaved(d){
+  if (!d) return false; var fl = d.floors && d.floors.length ? d.floors : [{}], cur = Math.min(d.cur || 0, fl.length - 1);
+  return fl.some(function(f, k){ var x = k === cur ? { header: d.header, units: d.units, saved: f && f.saved } : f; return x && !x.saved && floorHasData(x); });
+}
+// a new job no longer wipes the one being measured: it moves to "Other unsaved jobs" on the start page
+var KEPT = DRAFT_PREFIX + 'kept:', KEPT_MAX = 8;
+function keptKeys(){ var a = []; try { for (var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if (k && k.indexOf(KEPT) === 0) a.push(k); } } catch (e) {} return a.sort().reverse(); }
+function freshStart(go){
+  var key = DRAFT_PREFIX + 'new-job', d = readDraft('new-job');
+  if (!d || !draftUnsaved(d)){ try { localStorage.removeItem(key); } catch (e) {} return go(); }
+  var nm = (d.header && String(d.header.B4 || '').trim()) || 'Untitled job', raw = localStorage.getItem(key), ok = false;
+  if (keptKeys().length < KEPT_MAX){
+    // move it, not copy it, so a big job doesn't need its space twice; put it back if the tablet refuses
+    try { localStorage.removeItem(key); localStorage.setItem(KEPT + Date.now(), raw); ok = true; } catch (e) { try { localStorage.setItem(key, raw); } catch (e2) {} }
+  }
+  if (ok){ go(); return setTimeout(function(){ rmToast('sent', '“' + nm + '” is kept on the start page.'); }, 900); }
+  ask('There’s no room to keep another unsaved job on this tablet. Starting a new one deletes “' + nm + '”, which isn’t in Drive.', 'Delete it and start', function(){ try { localStorage.removeItem(key); } catch (e) {} go(); });
+}
+function draftCount(d){ var u = 0, n = 0; (d.floors && d.floors.length ? d.floors.map(function(f, k){ return k === (d.cur || 0) ? d : f; }) : [d]).forEach(function(f){ (f.units || []).forEach(function(x){ if (!(x.secs || []).some(function(r){ return hasVal(r.len); })) return; u++; n += x.secs.length; }); }); return u + ' unit' + (u === 1 ? '' : 's') + ', ' + n + ' section' + (n === 1 ? '' : 's'); }
+function renderKept(){
+  var box = el('kept'); if (!box) return; var keys = keptKeys(); box.hidden = !keys.length; var L = el('keptList'); L.innerHTML = '';
+  keys.forEach(function(k){
+    var d = null; try { d = JSON.parse(localStorage.getItem(k)); } catch (e) {} if (!d) return;
+    var nm = (d.header && String(d.header.B4 || '').trim()) || 'Untitled job', row = document.createElement('div'); row.className = 'row';
+    row.innerHTML = '<span class="dot"></span><div class="t"><b>' + esc(nm) + '</b><span>' + esc('Not sent · ' + draftCount(d) + ' · ' + new Date(d.t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })) + '</span></div><button type="button" class="btn" style="min-height:56px;font-size:18px">Resume</button>';
+    L.appendChild(row);
+    row.querySelector('button').onclick = function(){ var raw = localStorage.getItem(k); try { localStorage.removeItem(k); } catch (e) {} freshStart(function(){ try { localStorage.setItem(DRAFT_PREFIX + 'new-job', raw); } catch (e) {} startNew(d); }); };
+    swipeToDelete(row, 'Delete draft', function(){ var raw = localStorage.getItem(k); try { localStorage.removeItem(k); } catch (e) {} renderKept(); undoBar('Draft “' + nm + '” deleted.', function(){ try { localStorage.setItem(k, raw); } catch (e) {} renderKept(); }); });
+  });
+}
+setTimeout(renderKept, 0);
 (function(){
   var d = readDraft('new-job'); if (!d || !d.units) return;
   var secs = 0; d.units.forEach(function(u){ secs += (u.secs || []).length; });
   el('resumeName').textContent = (d.header && String(d.header.B4 || '').trim()) || 'Untitled job';
-  el('resumeInfo').textContent = (d.floors && d.floors.length > 1 ? d.floors.length + ' floors · ' : '') + 'Draft · ' + d.units.length + ' unit' + (d.units.length === 1 ? '' : 's') + ', ' + secs + ' section' + (secs === 1 ? '' : 's') + ' · ' + new Date(d.t).toLocaleString([], { weekday:'short', hour:'numeric', minute:'2-digit' });
+  el('resumeInfo').textContent = (d.floors && d.floors.length > 1 ? d.floors.length + ' floors · ' : '') + (draftUnsaved(d) || !d.units.some(function(u){ return (u.secs || []).some(function(r){ return hasVal(r.len); }); }) ? 'Not sent · ' : 'Saved to Drive · ') + d.units.length + ' unit' + (d.units.length === 1 ? '' : 's') + ', ' + secs + ' section' + (secs === 1 ? '' : 's') + ' · ' + new Date(d.t).toLocaleString([], { weekday:'short', hour:'numeric', minute:'2-digit' });
+  if (/^(\d+ floors · )?Saved/.test(el('resumeInfo').textContent)){ el('resume').querySelector('.eyebrow').textContent = 'Last job'; el('resume').querySelector('.dot').style.background = 'var(--accent)'; el('resumeBtn').textContent = 'Open'; }
   el('resume').hidden = false;
   el('resumeBtn').onclick = function(){ startNew(d); };
   swipeToDelete(el('resume').querySelector('.row'), 'Delete draft', function(){ el('resume').hidden = true; removeDraft(d); });
@@ -2485,6 +2569,7 @@ function loadData(data, name, isNew, opts, restore){
     else if (restore && restore.quiet){}
     else if (restore) msg('Picked up your draft' + (header.B4 ? ' for ' + header.B4 : '') + '.', true);
     else if (!isNew){ msg('Opened ' + fileName + (header.B4 ? ' (job ' + header.B4 + ')' : '') + '.', true); offerDraft(); }
+    if (name !== 'new-job' && !isNew && !isScrOnly() && !header._notesIn) loadNotes();
   }).catch(function(e){ msg('Could not open that file: ' + (e && e.message ? e.message : e)); });
 }
 
@@ -3614,6 +3699,7 @@ function secHtml(u, i, run, j){
       '<span class="lab" data-lab>' + esc(secLabel(u, j)) + '</span><span class="ends">' + esc((run.l || '–') + ' → ' + (run.r || '–')) + (run._sp ? ' · split' : '') + (opsOn(u, run) ? ' · ' + opsCalc(u, run).n + ' channels' : '') + (run.scr === 'Yes' ? ' · screen' : '') + (run.ns === 'Yes' ? ' · floating' : '') + (stepSigned(run) ? ' · ' + stepTxt(stepSigned(run)) : hasStep(run) ? ' · custom ' + (String(run.ph || '').trim() ? numVal(parseLen(String(run.ph))) + '/' : '') + (String(run.bh || '').trim() ? numVal(parseLen(String(run.bh))) : '') : '') + '</span>' +
       (stepDelta(u, j) ? '<span class="stepbadge ' + (stepDelta(u, j) > 0 ? 'up' : 'down') + '">' + esc(stepTxt(stepDelta(u, j))) + '</span>' : '') +
       (run._tm > 0 ? '<span class="stepbadge up" title="Added to match the tower">+' + run._tm + ' post</span>' : '') + (run._tmFlag ? '<span class="stepbadge down" title="Tower doesn’t match">tower?</span>' : '') +
+      (pairMiss(u, j) ? '<span class="stepbadge down" title="Doesn’t pair with the section before it">usually ' + esc(pairMiss(u, j)) + '</span>' : '') +
       '<span class="len">' + esc(fmtFrac(v)) + '</span></button>';
   }
   // open "More options" only for values set there, not for Non-Sub set by "Rail is floating"
@@ -4783,8 +4869,9 @@ el('units').addEventListener('click', function(e){
   else if (act === 'feetmove'){ u._feetMove = !u._feetMove; updLayout(p.i); return; }
   else if (act === 'feet'){ u._feet = ((u._feet || 0) + 90) % 360; updLayout(p.i); changed(); return; }
   else if (act === 'turnreset'){ u.secs.forEach(function(r){ r._turn = ''; }); updLayout(p.i); changed(); return; }
-  else if (act === 'del'){ if (!confirmDel(b, 'del' + p.i + '.' + j)) return; u.secs.splice(j, 1); if (!u.secs.length) u.secs.push(blankRun()); }
-  else if (act === 'udel'){ if (!confirmDel(b, 'udel' + p.i)) return; units.splice(p.i, 1); if (!units.length) units.push(blankUnit('')); }
+  else if (act === 'del'){ if (!confirmDel(b, 'del' + p.i + '.' + j)) return; var was = secLabel(u, j), bk = u.secs.slice(); u.secs.splice(j, 1); if (!u.secs.length) u.secs.push(blankRun()); if (hasVal(bk[j].len) || hasVal(bk[j].r)) undoBar('Section ' + was + ' deleted.', function(){ u.secs = bk; renderRuns(); changed(); }); }
+  else if (act === 'udel'){ if (!confirmDel(b, 'udel' + p.i)) return; var arr = units, uat = p.i, blk = null; units.splice(uat, 1); if (!units.length){ blk = blankUnit(''); units.push(blk); }
+    undoBar('Unit ' + (String(u.unit).trim() || '') + ' deleted.', function(){ var bi = arr.indexOf(blk); if (blk && bi >= 0 && !hasVal(blk.unit)) arr.splice(bi, 1); arr.splice(Math.min(uat, arr.length), 0, u); if (units === arr){ renderRuns(); changed(); } else { if (floors) floors.forEach(function(f){ if (f.units === arr) f.saved = false; }); persist(); renderFloors(); } }); }
   else if (totalSecs() >= MAX_RUNS){ return msg('The cut sheet holds ' + MAX_RUNS + ' sections in total.'); }
   else if (act === 'calc'){ u.secs[j]._calc = !u.secs[j]._calc; focus = u.secs[j]._calc ? 'u' + p.i + 's' + j + '_ca' : null; }
   else if (act === 'calcuse'){
@@ -4880,6 +4967,25 @@ el('back').onclick = function(){
   var names = others.map(function(k){ return floorLabel(floors[k], k); }).concat(here && floors ? [floorLabel(floors[curFloor], curFloor)] : []);
   ask(names.length ? 'Leave this job? ' + names.join(', ') + (names.length === 1 ? ' isn’t' : ' aren’t') + ' saved to Drive yet. Everything stays on this tablet as a draft.' : 'Leave this job? Your entries stay on this tablet as a draft.', 'Leave', leave);
 };
+// the phone's back button / edge swipe goes back a screen instead of leaving the app
+(function(){
+  var st = el('start'); if (!st || !window.history || !history.pushState) return;
+  var arm = function(){ try { if (st.hidden && !(history.state && history.state.rm)) history.pushState({ rm: 1 }, ''); } catch (e) {} };
+  new MutationObserver(arm).observe(st, { attributes: true, attributeFilter: ['hidden'] }); arm();
+  window.addEventListener('popstate', function(){
+    if (st.hidden) arm();
+    if (!el('modal').hidden) return el('modalNo').click();
+    var x = el('v3dX'); if (x) return x.click();
+    var ov = document.querySelectorAll('.modal:not(#modal)'); if (ov.length){ if (obWrap === ov[ov.length - 1]) obWrap = null; return ov[ov.length - 1].remove(); }
+    if (st.hidden === false) return;
+    if (!el('app').hidden){
+      var fs = units.filter(function(u){ return u._full || u._drFull; })[0]; if (fs){ fs._full = false; fs._drFull = false; return renderRuns(); }
+      if (tab !== 'job') return showTab('job');
+      return el('back').click();
+    }
+    ['quizBack', 'codesBack', 'pracBack', 'calcBack', 'radiusBack', 'stairsBack'].some(function(id){ var b = el(id); if (b && b.offsetParent){ b.click(); return true; } });
+  });
+})();
 el('file').onchange = function(){ var f = this.files[0]; if (f) loadData(f, f.name, false, {}); this.value = ''; };
 // ---------- next floor: same rail setup, new sheet ----------
 var LAST_KEY = 'ridgeway-last-setup';
@@ -4906,12 +5012,10 @@ function nextFloorFromHere(){
 function startNextFloor(){
   var last = readLast(); if (!last || !last.header) return;
   var go = function(){ floorDirection(JSON.parse(JSON.stringify(last.header)), function(d){
-    try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {}
     var h = JSON.parse(JSON.stringify(last.header)); h._prev = String(h.B4 || '').trim(); delete h._saved; delete h._openB4; h._dir = d; nextJobHeader(h, d);
     startNew({ header: h, units: [blankUnit(suggestUnit(last.units, last.header && (last.header._floor != null ? last.header._floor : splitJob(last.header.B4)[1]), h._floor))], nextFloor: true, tab: h.B4 !== h._prev ? 'units' : 'job' });
   }); };
-  if (readDraft('new-job')) return ask('Start the next ' + nextWord(last.header) + '? This replaces the unsaved draft on this tablet.', 'Next ' + nextWord(last.header), go);
-  go();
+  freshStart(go);
 }
 (function(){
   var l = readLast(); if (!l || !l.header) return;
@@ -4938,8 +5042,7 @@ function clearNextFloor(){
   };
 }
 el('newJob').onclick = function(){
-  if (readDraft('new-job')) return ask('Start fresh? This replaces the unsaved draft on this tablet.', 'Start new', function(){ try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {} startNew(); });
-  startNew();
+  freshStart(function(){ startNew(); });
 };
 // start page tool: a practice job for learning the app (nothing is saved, sent or kept)
 function practiceSaved(sheets){
@@ -4952,8 +5055,7 @@ function practiceSaved(sheets){
 // start page tool: a new job already set to Privacy screens only
 el('screensOpen').onclick = function(){
   var go = function(){ startNew({ header: { scrOnly: true, scrT: 'Glass', scrMount: 'RW' }, quiet: true, tab: 'job' }); };
-  if (readDraft('new-job')) return ask('Start fresh? This replaces the unsaved draft on this tablet.', 'Start new', function(){ try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {} go(); });
-  go();
+  freshStart(go);
 };
 
 // ---------- save ----------
@@ -5186,8 +5288,27 @@ function stackWarnings(){
   if (!lines.length) return '';
   return 'One floor doesn’t match the others on the same stack. Check these before saving:\n\n' + lines.slice(0, 8).join('\n') + (lines.length > 8 ? '\n…and ' + (lines.length - 8) + ' more.' : '');
 }
+// how long Save waits for a weak signal before the sheet goes to the outbox (0 = as long as it takes)
+function slowMs(){ return 0; }
+function abortUpload(){}
+function patient(p, name){
+  if (!slowMs()) return p;
+  return new Promise(function(ok, bad){
+    var over = false, t1, t2, end = function(f){ return function(x){ if (over) return; over = true; clearTimeout(t1); clearTimeout(t2); f(x); }; };
+    var late = function(){ end(bad)({ code: 'script', kind: 'slow', message: 'the signal is too weak' }); abortUpload(); };
+    t1 = setTimeout(function(){ if (over) return; msg('Weak signal. Still sending ' + name + '. Your measurements are safe on this tablet. ', true); var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'sendLater'; b.textContent = 'Send it later'; b.onclick = late; el('msg').appendChild(b); }, 8000);
+    t2 = setTimeout(late, slowMs());
+    p.then(end(ok), end(bad));
+  });
+}
+// why a sheet is waiting in the outbox, in plain words
+function waitWhy(e){
+  var k = e && e.kind;
+  return k === 'pin' ? 'The crew PIN is missing or wrong' : k === 'slow' ? 'The signal is too weak right now' : k === 'srv' ? 'Drive had a problem (' + String(e.message || '').slice(0, 80) + ')' : 'No signal right now';
+}
+function waitThen(e, one){ var k = e && e.kind; return k === 'pin' ? 'Enter the PIN and ' + (one ? 'it goes' : 'they go') + ' to Drive.' : k === 'srv' ? (one ? 'It' : 'They') + ' will keep trying by ' + (one ? 'itself' : 'themselves') + '. If it doesn’t go through, open the outbox and save a copy to the tablet.' : ''; }
 var saveAllQ = null, saveAllDone = [], saveAllTimer = null, busy = false;
-function floorHasData(f){ return (f.header && f.header.fence) ? ((f.header.fops || []).some(function(o){ return String(o.oo || '').trim() !== ''; }) || (f.header.fposts || []).some(function(p){ return String(p.r || '').trim() !== ''; })) : (f.units || []).some(function(u){ return u.secs.some(function(r){ return String(r.len || '').trim() !== ''; }); }); }
+function floorHasData(f){ return (f.header && f.header.fence) ? ((f.header.fops || []).some(function(o){ return String(o.oo || '').trim() !== ''; }) || (f.header.fposts || []).some(function(p){ return String(p.r || '').trim() !== ''; })) : (f.units || []).some(function(u){ return (u.secs || []).some(function(r){ return String(r.len || '').trim() !== ''; }) || (u.screen && (u.screens || []).some(function(sc){ return String(sc.size || '').trim() !== ''; })); }); }
 function unsavedFloors(){ syncFloor(); return floors ? floors.map(function(f, k){ return k; }).filter(function(k){ return k !== curFloor && !floors[k].saved && floorHasData(floors[k]); }) : []; }
 function runSave(){
   var w = stackWarnings();
@@ -5212,11 +5333,12 @@ function saveAllNext(){
   busy = true; saveAllTimer = setTimeout(function(){ busy = false; if (!floors || !floors[k]){ saveAllQ = null; return; } switchFloor(k); runSave(); }, 700);
   return true;
 }
+var warnGo = false, emptyQ = [];
 function saveNow(){
   clearMsg();
   units.forEach(resplitUnit);
   if (!isFence() && !isScrOnly()){ units.forEach(dcSyncUnit); units.forEach(opsSyncUnit); }
-  var errs = [], seenU = {}, groups = {}, mainKey = setupKey(unitSetup({})), setupSkipped = [], notReady = [], nrGroups = {};
+  var errs = [], seenU = {}, groups = {}, mainKey = setupKey(unitSetup({})), setupSkipped = [], notReady = [], nrGroups = {}, emptyU = [];
   if (!String(header.B4 || '').trim()) errs.push('Enter the job name (it becomes the file name)');
   else if (header._kind && !String(header._floor || '').trim()) errs.push(header._kind === 'th' ? 'Enter the building number (Job Info)' : 'Enter the floor number (Job Info)');
   else if (floors && floors.some(function(f, k){ return k !== curFloor && String(f.header.B4 || '').trim().toLowerCase() === String(header.B4).trim().toLowerCase(); })) errs.push('Another floor tab already has the name “' + String(header.B4).trim() + '”. Give this floor its own name so it doesn’t replace that one in Drive');
@@ -5227,7 +5349,7 @@ function saveNow(){
       u.secs.forEach(function(r, j){ var c = JSON.parse(JSON.stringify(r)); c.tag = secLabel(u, j); delete c._lv; if (c.scr === 'Yes') c.cust = 'Yes'; nrGroups[nk].rows.push(c); });
       nrGroups[nk].units++; return; }
     var filled = u.secs.filter(function(r){ return RUN_COLS.some(function(c){ return c.key !== 'tag' && String(r[c.key] == null ? '' : r[c.key]).trim() !== ''; }); });
-    if (!filled.length) return;
+    if (!filled.length){ if (String(u.unit).trim() && !(u.screen && (u.screens || []).some(function(sc){ return hasVal(sc.size); }))) emptyU.push(String(u.unit).trim()); return; }
     // set up from the drawings (end codes only) but nothing measured yet: it stays off the sheets until it is
     if (header._setup && !u.secs.some(function(r){ return hasVal(r.len); })){ setupSkipped.push(String(u.unit).trim()); return; }
     var un = String(u.unit).trim();
@@ -5246,13 +5368,22 @@ function saveNow(){
       if (opsOn(u, r)){ var oc = opsCalc(u, r); if (!oc.n || oc.bad) errs.push(c.tag + ': check the openings'); else { if (oc.len > MAX_RAIL) errs.push(c.tag + ' is over ' + MAX_RAIL + '": make it two sections that meet at a post (CJ → CJO)'); c._chan = { tag: c.tag, mode: opsMode(r), meas: oc.meas, ch: oc.ch }; } }
       if ((isDC(r.l) && !String(r.al || '').trim()) || (isDC(r.r) && !String(r.ar || '').trim())) errs.push(c.tag + ': the DC end has no slope to work from. Tick Sloping wall on the section that slopes and enter its rise');
       if (r._cph && !lzr){ var cp1 = String(r.ph == null ? '' : r.ph).trim(), cb1 = String(r.bh == null ? '' : r.bh).trim(); if (!cp1 && !cb1) errs.push(c.tag + ': enter its post or block height, or untick Custom post height'); else if ((cp1 && !(parseLen(cp1) > 0)) || (cb1 && !(parseLen(cb1) > 0))) errs.push(c.tag + ': check its post / block height'); }
+      if (!isGateSec(u, r)){
+        var ln = parseLen(String(c.len == null ? '' : c.len)), opB = opsOn(u, r);
+        if (!opB && !hasVal(c.len)) errs.push(c.tag + ': enter the measurement, or delete the section');
+        else if (!opB && ln !== null && !isNaN(ln) && ln <= 0) errs.push(c.tag + ': the measurement has to be more than 0');
+        if (!hasVal(c.l)) errs.push(c.tag + ': pick the left end'); if (!hasVal(c.r)) errs.push(c.tag + ': pick the right end');
+        if (!opB && ln > 0 && hasVal(c.l) && hasVal(c.r)){ var us = unitSetup(u), ce = chanInfo(ln + pieceAdj(r, us.mount, us.standoff).v, r, us.rail).each; if (ce < 1) errs.push(c.tag + ' is too short for ' + r.l + '–' + r.r + ': there’s no room left for a channel. Check the tape and the ends'); }
+      }
       var cmn = cornerMin(u, r); if (cmn) errs.push(c.tag + ': ' + cmn);
       rows.push(c); if (needsConf(r)) errs.push('Confirm ' + c.tag); } });
     var s = unitSetup(u), who = 'Unit ' + (un || '?');
     if (u.mountDiff && MOUNTS.indexOf(u.mount) < 0) errs.push(who + ': pick its mount');
+    else if (MOUNTS.indexOf(String(s.mount || '')) < 0) errs.push('Pick the mount (Job Info)');
+    if (!hasVal(s.rail)) errs.push('Pick the rail type' + (s.tlabel ? ' for ' + s.tlabel : '') + ' (Job Info)');
     if (u.custom){ if (!isNum(u.post) || !isNum(u.block)) errs.push(who + ' needs its own post and block height'); }
     else { var tfor = s.tlabel ? ' for ' + s.tlabel : ''; if (!isNum(s.post)) errs.push('Enter the post height' + tfor + ' (Job Info)'); if (!isNum(s.block)) errs.push('Enter the block height' + tfor + ' (Job Info)'); }
-    if (s.mount !== 'Top' && !isNum(s.standoff)) errs.push(s.tlabel && !u.mountDiff ? 'Enter the standoff for ' + s.tlabel + ' (Job Info)' : u.mountDiff && s.mount !== String(header.B7 || '') && !isNum(header.B11) ? who + ' needs a standoff' : 'Enter the standoff (Job Info)');
+    if (MOUNTS.indexOf(String(s.mount || '')) >= 0 && s.mount !== 'Top' && !isNum(s.standoff)) errs.push(s.tlabel && !u.mountDiff ? 'Enter the standoff for ' + s.tlabel + ' (Job Info)' : u.mountDiff && s.mount !== String(header.B7 || '') && !isNum(header.B11) ? who + ' needs a standoff' : 'Enter the standoff (Job Info)');
     var k = setupKey(s);
     if (!groups[k]) groups[k] = { setup: s, rows: [], units: 0 };
     groups[k].rows = groups[k].rows.concat(rows); groups[k].units++;
@@ -5291,10 +5422,11 @@ function saveNow(){
     if (rw.length > SCR_MAX || ww.length > SCR_MAX) errs.push('The screen cut sheet holds ' + SCR_MAX + ' rail-to-wall and ' + SCR_MAX + ' wall-to-wall screens');
     sheets.push({ name: jobFile() + ' - Privacy Screens.xlsx', rows: [], units: rw.length + ww.length, info: jobFile() + ' - Privacy Screens.xlsx (' + rw.length + ' rail-to-wall, ' + ww.length + ' wall-to-wall)', make: function(){ return buildScreenBlob(rw, ww); } });
   }
-  var notes = (isFence() ? [] : units).map(function(u){ return { unit: String(u.unit).trim(), mount: unitSetup(u).mount, text: [u.hasNotes ? String(u.notes || '').trim() : '', gatePostNote(u), npNote(u), opsNote(u), towerNotes(u), swNotes(u)].filter(Boolean).join('\n') }; }).filter(function(n){ return n.text; });
+  var notes = (isFence() ? [] : units).map(function(u){ return { unit: String(u.unit).trim(), mount: unitSetup(u).mount, text: [u.hasNotes ? String(u.notes || '').trim() : '', gatePostNote(u), npNote(u), opsNote(u), towerNotes(u), swNotes(u)].filter(Boolean).join('\n').split('\n').filter(function(l, k, a){ return !l.trim() || a.indexOf(l) === k; }).join('\n') }; }).filter(function(n){ return n.text; });
+  if (!isFence()) (header._notesX || []).forEach(function(n){ if (!units.some(function(u){ return String(u.unit).trim() === n.unit; })) notes.push(n); });   // units on the job's other sheets keep their notes
   if (!sheets.length) errs.push(notReady.length && notReady.length === units.length ? 'Every unit is marked Not ready for measure' : 'Add at least one measurement');
   var who = [header.measBy ? 'measured by ' + header.measBy : '', header.inputBy ? 'input by ' + header.inputBy : ''].filter(Boolean).join(', ');
-  if (notes.length || who) sheets.push({ name: jobFile() + ' - Notes.xlsx', rows: [], units: notes.length, info: jobFile() + ' - Notes.xlsx (' + [notes.length ? notes.length + ' unit' + (notes.length === 1 ? '' : 's') + ' with notes' : '', who].filter(Boolean).join(' · ') + ')', make: function(){ return buildNotesBlob(notes); } });
+  if (notes.length || who) sheets.push({ name: notesName(), rows: [], units: notes.length, info: notesName() + ' (' + [notes.length ? notes.length + ' unit' + (notes.length === 1 ? '' : 's') + ' with notes' : '', who].filter(Boolean).join(' · ') + ')', make: function(){ return buildNotesBlob(notes); } });
   sheets.forEach(function(s){ if (s.rows.length > MAX_RUNS) errs.push(s.name + ' has ' + s.rows.length + ' sections; a cut sheet holds ' + MAX_RUNS); });
   sheets.forEach(function(s){
     if (s.make) return;
@@ -5304,35 +5436,58 @@ function saveNow(){
     else if (plan.any){ s.rows.forEach(function(r, k){ r.cust = plan.cust[k] ? 'Yes' : (String(r.cust || '') === 'Yes' ? 'Yes' : ''); }); s.steps = plan.cells; }
     s.xml = buildXml(s.hdr, s.rows, errs);
   });
-  if (errs.length){ var uniq = errs.filter(function(x, k){ return errs.indexOf(x) === k; }); var stopped = saveAllQ ? 'Stopped saving all floors at ' + floorLabel(floors[curFloor], curFloor) + '. ' : ''; saveAllQ = null; return msg(stopped + 'Before saving: ' + uniq.slice(0, 5).join(' · ') + (uniq.length > 5 ? ' · and ' + (uniq.length - 5) + ' more' : '')); }
+  if (errs.length){ var uniq = errs.filter(function(x, k){ return errs.indexOf(x) === k; }); var stopped = saveAllQ ? 'Stopped saving all floors at ' + floorLabel(floors[curFloor], curFloor) + '. ' : ''; saveAllQ = null; return errList(stopped + 'Before saving: ', uniq); }
   if (PRACTICE){ saveAllQ = null; return practiceSaved(sheets); }
+  if (!saveOk && !warnGo){
+    var sw = softWarnings();
+    if (sw && header._warnOk !== sw) return ask(sw, 'Save anyway', function(){ header._warnOk = sw; warnGo = true; saveNow(); }, 'Go back and check', function(){ saveAllQ = null; });
+  }
+  warnGo = false;
   // a file with the same name already in Drive (and not one this job made or opened) would be replaced: ask first
   if (!saveOk){
     var btn0 = el('save'); btn0.disabled = true; btn0.firstChild.textContent = 'Checking…'; busy = true;
     return driveNamesQuick().then(function(list){
       btn0.disabled = false; btn0.firstChild.textContent = 'Save'; busy = false;
-      var mine = myNames(), go = function(){ saveOk = true; saveNow(); };
+      var mine = myNames(), unq = function(){ saveAllQ = null; };
+      // a reopened sheet: its earlier notes have to be in hand before the Notes file is written again
+      if (!isFence() && fileName !== 'new-job' && !header._notesIn && !header._notesAlt && sheets.some(function(x){ return x.name === notesName(); }) && mine.indexOf(notesName().toLowerCase()) < 0 && list !== 'na' && (list === null || list.some(function(n){ return String(n).toLowerCase() === notesName().toLowerCase(); }))){
+        btn0.disabled = true; btn0.firstChild.textContent = 'Checking…'; busy = true;
+        return loadNotes().then(function(ok){ btn0.disabled = false; btn0.firstChild.textContent = 'Save'; busy = false; if (!ok) header._notesAlt = true; warnGo = true; saveNow(); });
+      }
+      var go = function(){
+        var st = staleSheets(sheets); if (!st.length){ saveOk = true; return saveNow(); }
+        var nm = st.map(function(n){ return '“' + n.replace(/\.xlsx$/i, '') + '”'; }).join(', '), one = st.length === 1, can = !isFence();
+        var gone = function(){ header._gone = (header._gone || []).concat(st); };
+        if (!can){ gone(); saveOk = true; staleNote = 'Old sheet still in Drive: ' + nm + '. Delete it there so the shop doesn’t cut it too. '; return saveNow(); }
+        ask('This job used to save ' + nm + ' as well. Nothing is on ' + (one ? 'that sheet' : 'those sheets') + ' any more, but ' + (one ? 'it’s' : 'they’re') + ' still in Drive, so the shop could cut ' + (one ? 'it' : 'them') + ' twice.\n\nEmpty the old sheet' + (one ? '' : 's') + '?', 'Empty ' + (one ? 'it' : 'them') + ' and save', function(){ gone(); emptyQ = st; saveOk = true; saveNow(); }, 'Leave ' + (one ? 'it' : 'them'), function(){ gone(); saveOk = true; saveNow(); });
+      };
       // couldn't reach Drive (weak or no signal): say so if any of these files might already be there
       if (list === null){
         var unknown = sheets.map(function(x){ return x.name; }).filter(function(n){ return mine.indexOf(n.toLowerCase()) < 0; });
         if (!unknown.length) return go();
-        return ask('Couldn’t reach Drive to check the file name' + (unknown.length === 1 ? '' : 's') + '. If “' + unknown.join('”, “') + '” ' + (unknown.length === 1 ? 'is' : 'are') + ' already in the Rail Measure Sheets folder, saving will replace ' + (unknown.length === 1 ? 'it' : 'them') + '. Make sure the job name is new for this floor or job.', 'Save anyway', go);
+        return ask('Couldn’t reach Drive to check the file name' + (unknown.length === 1 ? '' : 's') + '. If “' + unknown.join('”, “') + '” ' + (unknown.length === 1 ? 'is' : 'are') + ' already in the Rail Measure Sheets folder, saving will replace ' + (unknown.length === 1 ? 'it' : 'them') + '. Make sure the job name is new for this floor or job.', 'Save anyway', go, 'Stay', unq);
       }
       var lower = (list === 'na' ? [] : list).map(function(n){ return String(n).toLowerCase(); });
       var clash = sheets.map(function(x){ return x.name; }).filter(function(n){ return lower.indexOf(n.toLowerCase()) >= 0 && mine.indexOf(n.toLowerCase()) < 0; });
       if (!clash.length) return go();
-      ask('“' + clash.join('”, “') + '” ' + (clash.length === 1 ? 'is' : 'are') + ' already in the Rail Measure Sheets folder in Drive. Saving will replace ' + (clash.length === 1 ? 'it' : 'them') + '. If this is a different floor or job, go back and change the job name.', 'Replace it', go);
+      ask('“' + clash.join('”, “') + '” ' + (clash.length === 1 ? 'is' : 'are') + ' already in the Rail Measure Sheets folder in Drive. Saving will replace ' + (clash.length === 1 ? 'it' : 'them') + '. If this is a different floor or job, go back and change the job name.', 'Replace it', go, 'Stay', unq);
     });
   }
   saveOk = false;
+  emptyQ.forEach(function(n){
+    if (/ - Privacy Screens\.xlsx$/i.test(n)) return sheets.push({ name: n, rows: [], units: 0, info: n + ' (old sheet, emptied)', make: function(){ return buildScreenBlob([], []); } });
+    var eh = Object.assign({}, header, { B4: 'REPLACED - do not cut' }); if (tplHas.trStyle) eh.A3 = 'REPLACED. These units are on ' + mainFileName().replace(/\.xlsx$/i, '') + ' now. Do not cut.';
+    var ex = buildXml(eh, [], []); sheets.push({ name: n, rows: [], units: 0, info: n + ' (old sheet, emptied)', make: function(){ return makeBlob(ex, null, []); } });
+  });
+  emptyQ = [];
   var btn = el('save'); btn.disabled = true; btn.firstChild.textContent = 'Saving…'; busy = true;
   var savingFloor = curFloor;
-  var done = [], local = [], failed = [], queued = [], why = ''; savedDownload = false;
+  var done = [], local = [], failed = [], queued = [], why = '', qErr = null, slow = false; savedDownload = false;
   sheets.reduce(function(chain, s){
     return chain.then(function(){ return s.make ? s.make() : makeBlob(s.xml, s.steps, s.rows.map(function(r){ return r._chan; }).filter(Boolean)); }).then(function(blob){ return outboxIdle().then(function(){ return outboxDrop(s.name); }).then(function(){ return blob; }); }).then(function(blob){
       var info = s.info || (s.name + ' (' + s.units + ' unit' + (s.units === 1 ? '' : 's') + ', ' + s.rows.length + ' section' + (s.rows.length === 1 ? '' : 's') + ')');
-      return upload(blob, s.name).then(function(){ done.push(info); logSent(s.name, info, false); markMine(s.name); lastDirect[s.name] = { t: Date.now(), blob: blob }; keepOpenSrc(blob, s); }, function(e){
-        why = driveError(e);
+      return (slow ? Promise.reject(qErr) : patient(upload(blob, s.name), s.name)).then(function(){ done.push(info); logSent(s.name, info, false); markMine(s.name); lastDirect[s.name] = { t: Date.now(), blob: blob }; keepOpenSrc(blob, s); }, function(e){
+        why = driveError(e); qErr = e; if (e && (e.kind === 'slow' || e.kind === 'pin')) slow = true;
         if (e && e.code === 'declined'){ failed.push(info); why = 'you chose not to save it'; return; }
         var fallback = function(){ return saveToTablet(blob, s.name).then(function(ok){ (ok ? local : failed).push(info); }); };
         return shouldQueue(e) ? outboxAdd(blob, s.name, info).then(function(){ queued.push(info); markMine(s.name); }, fallback) : fallback();
@@ -5348,14 +5503,15 @@ function saveNow(){
       else { try { localStorage.removeItem(DRAFT_PREFIX + fileName); } catch (e) {} }
       el('draftPill').hidden = true;
       saveLast();
+      var heads = staleNote + (!isScrOnly() && !hasVal(header.B6) ? 'No colour picked yet. ' : '') + (emptyU.length ? 'Nothing measured, so not on the sheet: ' + emptyU.join(', ') + '. ' : ''); staleNote = '';
       if (!queued.length && savedDownload) msg('Downloaded to this computer: ' + done.join(' · ') + '. (The preview saves here instead of Drive; the tablets still save to Drive.)', true);
-      else if (!queued.length) msgLinks('Saved to the Rail Measure Sheets folder in Drive: ' + done.join(' · ') + '.' + (setupSkipped.length ? ' Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. Save again once they are.' : '') + (notReady.length ? ' Not ready for measure: ' + notReady.join(', ') + '. They are on the Not Ready list in Drive; open it next visit, and that visit saves as “' + jobFile() + ' - Missing”.' : header._missing ? ' Every unit from the Not Ready list is measured, so that list can be deleted from Drive.' : ''), [['Open folder', CUT_FOLDER_URL]], true);
-      else msg((done.length ? 'Saved to Drive: ' + done.join(' · ') + '. ' : '') + 'No signal right now, so ' + queued.join(' · ') + (queued.length === 1 ? ' is' : ' are') + ' saved on this tablet and will go to Drive by itself once you’re on a hotspot or Wi-Fi. Keep the app open, or open it again when you have signal.', true);
-      var moreFloors = !!(saveAllQ && saveAllQ.length), extra = (setupSkipped.length ? 'Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. ' : '') + (notReady.length ? 'Not ready for measure: ' + notReady.join(', ') + '.' : '');
+      else if (!queued.length) msgLinks('Saved to the Rail Measure Sheets folder in Drive: ' + done.join(' · ') + '.' + (heads ? ' ' + heads.trim() : '') + (setupSkipped.length ? ' Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. Save again once they are.' : '') + (notReady.length ? ' Not ready for measure: ' + notReady.join(', ') + '. They are on the Not Ready list in Drive; open it next visit, and that visit saves as “' + jobFile() + ' - Missing”.' : header._missing ? ' Every unit from the Not Ready list is measured, so that list can be deleted from Drive.' : ''), [['Open folder', CUT_FOLDER_URL]], true);
+      else msg((done.length ? 'Saved to Drive: ' + done.join(' · ') + '. ' : '') + waitWhy(qErr) + ', so ' + queued.join(' · ') + (queued.length === 1 ? ' is' : ' are') + ' saved on this tablet' + (waitThen(qErr, queued.length === 1) ? '. ' + waitThen(qErr, queued.length === 1) : ' and will go to Drive by itself once you’re on a hotspot or Wi-Fi. Keep the app open, or open it again when you have signal.'), true);
+      var moreFloors = !!(saveAllQ && saveAllQ.length), extra = heads + (setupSkipped.length ? 'Not measured yet, so not on the sheets: ' + setupSkipped.join(', ') + '. ' : '') + (notReady.length ? 'Not ready for measure: ' + notReady.join(', ') + '.' : '');
       if (!moreFloors){
         if (!queued.length && savedDownload) sendCard('file', 'Downloaded to this computer', done, 'The preview saves here instead of Drive. The tablets send to the office.', '');
         else if (!queued.length) sendCard('sent', 'Sent to the office', done, extra, 'In the Rail Measure Sheets folder in Drive · ' + nowTime());
-        else sendCard('wait', 'Not sent yet', queued, 'No signal right now. ' + (queued.length === 1 ? 'It is' : 'They are') + ' safe on this tablet and ' + (queued.length === 1 ? 'goes' : 'go') + ' to the office by itself once you have signal. Keep the app open, or open it again on a hotspot or Wi-Fi.' + (done.length ? ' Already sent: ' + done.join(' · ') + '.' : ''), 'Saved on this tablet only');
+        else sendCard('wait', 'Not sent yet', queued, waitWhy(qErr) + '. ' + (queued.length === 1 ? 'It is' : 'They are') + ' safe on this tablet' + (waitThen(qErr, queued.length === 1) ? '. ' + waitThen(qErr, queued.length === 1) : ' and ' + (queued.length === 1 ? 'goes' : 'go') + ' to the office by itself once you have signal. Keep the app open, or open it again on a hotspot or Wi-Fi.') + (done.length ? ' Already sent: ' + done.join(' · ') + '.' : ''), 'Saved on this tablet only');
       }
       var nf = document.createElement('div'); nf.style.marginTop = '10px';
       nf.innerHTML = '<button type="button" class="btn pri" id="nextFloorGo">Start next ' + nextWord() + ' · same setup ›</button>';
@@ -5400,6 +5556,46 @@ function keepOpenSrc(blob, s){
   if (s.name !== fileName){ try { localStorage.removeItem(DRAFT_PREFIX + fileName); } catch (e) {} fileName = s.name; header._openB4 = String(header.B4 || ''); rememberOpen(); }
   blobToB64(blob).then(function(b64){ kvSet('open-src', { name: s.name, b64: b64 }); }, function(){});
 }
+// sheets this job saved before that it doesn't make any more (a unit went back to standard posts, the job was renamed): the shop would still see them
+var staleNote = '';
+function staleSheets(sheets){
+  var now = {}, out = []; sheets.forEach(function(x){ now[x.name.toLowerCase()] = true; });
+  header._gone = (header._gone || []).filter(function(n){ return !now[n.toLowerCase()]; });
+  if (floors) floors.forEach(function(f, k){ if (k !== curFloor) (f.header._saved || []).forEach(function(n){ now[String(n).toLowerCase()] = true; }); });
+  var had = (header._saved || []).slice(); if (!floors && fileName && fileName !== 'new-job' && !header._missing) had.push(fileName);
+  had.forEach(function(n){ var l = String(n).toLowerCase(); if (now[l] || / - notes( \([^)]*\))?\.xlsx$/.test(l) || header._gone.indexOf(n) >= 0) return; now[l] = true; out.push(n); });
+  return out;
+}
+// ---------- notes from an earlier visit: a reopened sheet brings its Notes file along, so saving again adds to it instead of replacing it ----------
+function notesName(){ return jobFile() + ' - Notes' + (header._notesAlt ? ' (' + new Date().toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }).replace(/[^\w ]/g, '') + ')' : '') + '.xlsx'; }
+function fetchNotes(){ return Promise.resolve('na'); }   // replaced in the installed app: the file as base64, '' = there isn't one, null = couldn't reach Drive, 'na' = can't look
+function loadNotes(){
+  var h = header, nm = notesName();
+  return fetchNotes(nm).then(function(b64){
+    if (h !== header || b64 === 'na') return true;
+    if (b64 === null) return false;
+    if (!b64){ h._notesIn = true; return true; }
+    return JSZip.loadAsync(b64, { base64: true }).then(function(z){
+      return Promise.all([z.file('xl/workbook.xml').async('string'), z.file('xl/_rels/workbook.xml.rels').async('string'), z.file('xl/sharedStrings.xml') ? z.file('xl/sharedStrings.xml').async('string') : '']).then(function(a){
+        var ps = sheetPaths(a[0], a[1]), pt = ps.Notes || ps[Object.keys(ps)[0]]; return z.file(pt).async('string').then(function(xml){ return [xml, a[2]]; });
+      });
+    }).then(function(x){
+      if (h !== header) return true;
+      var ks = shared, rows = [], who = ['', '']; shared = parseShared(x[1]);
+      try { who = [readCell(x[0], 'B2'), readCell(x[0], 'B3')]; for (var r = 7; r < 400; r++){ var tx = String(readCell(x[0], 'C' + r) || '').trim(); if (tx) rows.push({ unit: String(readCell(x[0], 'A' + r)).trim(), mount: String(readCell(x[0], 'B' + r) || ''), text: tx }); } } finally { shared = ks; }
+      if (!hasVal(h.measBy)) h.measBy = who[0] || ''; if (!hasVal(h.inputBy)) h.inputBy = who[1] || '';
+      h._notesX = [];
+      rows.forEach(function(n){
+        var u = units.filter(function(q){ return String(q.unit).trim() === n.unit; })[0]; if (!u) return h._notesX.push(n);
+        var had = u.hasNotes ? String(u.notes || '').trim() : ''; u.hasNotes = true; u.notes = !had ? n.text : had.indexOf(n.text) >= 0 ? had : n.text + '\n' + had;
+      });
+      h._notesIn = true; markMine2(nm);
+      var draw = function(){ if (h !== header) return; var a = document.activeElement; if (a && a.matches && a.matches('input,select,textarea') && el('app').contains(a)) return setTimeout(draw, 600); if (tab === 'job') renderHeader(); else if (tab === 'units') renderRuns(); };
+      draw(); return true;
+    });
+  }).catch(function(){ return false; });
+}
+function markMine2(n){ header._saved = header._saved || []; if (header._saved.indexOf(n) < 0) header._saved.push(n); }
 // drop anything still queued under this file name (a newer copy is about to go up)
 function outboxDrop(name){ return outboxList().then(function(items){ return Promise.all(items.filter(function(x){ return x.name === name; }).map(function(x){ return store('outbox', 'readwrite', function(st){ return st.delete(x.id); }); })); }).catch(function(){}); }
 // wait (up to 30 s) for an outbox send in progress to finish, so an old copy can't land after a new one
@@ -5424,7 +5620,10 @@ function flushOutbox(){
         // skip it if a newer save already replaced it while this send was waiting
         return store('outbox', 'readonly', function(st){ return st.get(it.id); }).then(function(still){
           if (!still) return false;
-          return upload(it.blob, it.name).then(function(){ var ld = lastDirect[it.name]; if (ld && ld.t > it.t) return upload(ld.blob, it.name).catch(function(){}); }).then(function(){ sent.push(it.info || it.name); logSent(it.name, it.info, true); return store('outbox', 'readwrite', function(s){ return s.delete(it.id); }).then(function(){ return false; }); }, function(){ return true; });
+          return upload(it.blob, it.name).then(function(){ var ld = lastDirect[it.name]; if (ld && ld.t > it.t) return upload(ld.blob, it.name).catch(function(){}); }).then(function(){ sent.push(it.info || it.name); logSent(it.name, it.info, true); return store('outbox', 'readwrite', function(s){ return s.delete(it.id); }).then(function(){ return false; }); }, function(e){
+            if (!e || e.kind !== 'srv') return true;   // no signal or no PIN: the rest would fail too
+            it.err = String(e.message || 'no reply').slice(0, 120); return store('outbox', 'readwrite', function(s){ return s.put(it); }).then(function(){ return false; }, function(){ return false; });   // Drive refused this one: carry on with the others
+          });
         });
       });
     }, Promise.resolve(false));
@@ -5442,6 +5641,7 @@ function updOutbox(){
     var b = el('outbox'); if (!b) return;
     b.hidden = !items.length;
     if (items.length) el('outboxText').textContent = items.length + ' sheet' + (items.length === 1 ? '' : 's') + ' in the outbox, waiting for signal. ' + (items.length === 1 ? 'It sends' : 'They send') + ' to Drive by itself once you’re online.';
+    var bad = items.filter(function(x){ return x.err; }); if (items.length && bad.length) el('outboxText').textContent = 'Drive wouldn’t take ' + bad.map(function(x){ return x.name.replace(/\.xlsx$/i, ''); }).join(', ') + '. It keeps trying; open the outbox to save a copy to this tablet.' + (items.length > bad.length ? ' ' + (items.length - bad.length) + ' more waiting for signal.' : '');
     var oc = el('obName'); if (oc){
       oc.textContent = items.length ? items.length + ' waiting to send' : 'Nothing waiting';
       el('obInfo').textContent = items.length ? items.map(function(x){ return x.name.replace(/\.xlsx$/i, ''); }).join(' · ') : 'Everything you’ve saved is in Drive.';
@@ -5518,7 +5718,7 @@ function refreshObModal(){
     var h = '<div class="obhead">Waiting to send (' + items.length + ')</div>';
     h += items.length ? items.map(function(it){
       var kb = it.blob && it.blob.size ? Math.max(1, Math.round(it.blob.size / 1024)) + ' KB' : '';
-      return '<div class="obitem"><b>' + esc(it.name) + '</b><div class="m">' + esc(it.info && it.info !== it.name ? it.info.replace(it.name, '').replace(/^\s*\(|\)\s*$/g, '') + ' · ' : '') + 'Saved ' + esc(whenTxt(it.t)) + (kb ? ' · ' + kb : '') + '</div>' +
+      return '<div class="obitem"><b>' + esc(it.name) + '</b><div class="m">' + esc(it.info && it.info !== it.name ? it.info.replace(it.name, '').replace(/^\s*\(|\)\s*$/g, '') + ' · ' : '') + 'Saved ' + esc(whenTxt(it.t)) + (kb ? ' · ' + kb : '') + '</div>' + (it.err ? '<div class="hint bad">Drive said: ' + esc(it.err) + '</div>' : '') +
         '<div class="acts"><button type="button" class="btn" data-ob="save" data-id="' + esc(it.id) + '">Save copy to tablet</button><button type="button" class="btn ghost" data-ob="del" data-id="' + esc(it.id) + '" style="color:var(--bad,#A12D22)">Remove</button></div></div>';
     }).join('') : '<div class="hint">Nothing waiting. Everything you’ve saved is in Drive.</div>';
     if (log.length) h += '<div class="obhead">Recently sent to Drive</div>' + log.slice(0, 8).map(function(x){
@@ -6908,7 +7108,9 @@ function postsFromSheet(xml){
 var STAIR_KEY = 'ridgeway-stairs';
 var STAIR_NUM = ['height', 'rise', 'risers', 'postAdd', 'bth', 'mp1', 'mp2', 'mp3', 'plast', 'lastLevel', 'stringer'];
 var stair = (function(){ try { return JSON.parse(localStorage.getItem(STAIR_KEY) || 'null') || {}; } catch (e){ return {}; } })();
-function stairSave(){ try { localStorage.setItem(STAIR_KEY, JSON.stringify(stair)); } catch (e){} }
+function stairSave(){ try { localStorage.setItem(STAIR_KEY, JSON.stringify(Object.assign({}, stair, { _sent: stairSaved || undefined }))); } catch (e){} stairProg(); }
+// the start page says when a stair is half done
+function stairProg(){ var p = el('stairProg'); if (!p) return; var on = !stairSaved && stairHasData(); p.hidden = !on; if (on) p.textContent = 'In progress: ' + ([stair.project, stair.location].filter(Boolean).join(' · ') || 'unnamed stair') + ' · not sent'; }
 function sNum(k){ var v = String(stair[k] == null ? '' : stair[k]).trim(); if (!v) return null; var n = parseLen(v); return n === null || isNaN(n) ? NaN : n; }
 function sOk(k){ var n = sNum(k); return n !== null && !isNaN(n); }
 // one step from what's measured. Total rise is bottom tread nose to landing nose, so it spans risers - 1 steps; the step up from the ground is Bottom tread height.
@@ -7155,7 +7357,7 @@ el('stairs').addEventListener('click', function(e){
   if (e.target.closest('#stairPdf')) stairSavePdf();
 });
 // Next stair: keep the job (project, mount, rail height, post add, standoff, tread style), start the measurements fresh
-var stairSaved = false, STAIR_KEEP = ['project', 'mount', 'height', 'postAdd', 'standoff', 'tread'];
+var stairSaved = !!stair._sent, STAIR_KEEP = ['project', 'mount', 'height', 'postAdd', 'standoff', 'tread'];
 function stairHasData(){ return STAIR_NUM.some(function(k){ return String(stair[k] == null ? '' : stair[k]).trim() !== ''; }) || !!(stair.location || stair.notes || stair.alt1 || stair.alt2 || stair.alt3); }
 function stairNext(justSaved){
   var msg = justSaved && el('stairMsg') ? el('stairMsg').textContent : '';
@@ -7164,6 +7366,7 @@ function stairNext(justSaved){
   if (msg){ el('stairMsg').textContent = msg + ' · Started the next stair.'; el('stairMsg').className = 'stairmsg ok'; }
   window.scrollTo(0, 0); var f = el('st_location'); if (f) f.focus();
 }
+delete stair._sent; setTimeout(stairProg, 0);
 function stairFileName(){ var n = String(stair.project || '').trim() || 'Stairs'; n = n.replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); return n + (stair.location ? ' ' + String(stair.location).replace(/[\\\/:*?"<>|]+/g, ' ').trim() : '') + ' Stairs.pdf'; }
 function stairSavePdf(){
   stairTried = true;
@@ -7176,7 +7379,7 @@ function stairSavePdf(){
     var blob = new Blob([bytes], { type: 'application/pdf' });
     return outboxIdle().then(function(){ return outboxDrop(name); }).then(function(){ return upload(blob, name); }).then(function(){
       logSent(name, name + ' (stair sheet)', false);
-      stairSaved = true; m.textContent = (typeof savedDownload !== 'undefined' && savedDownload) ? 'Downloaded to this computer: ' + name : 'Saved to Measured Stair Sheets For Jordan in Drive: ' + name; m.className = 'stairmsg ok'; if (typeof savedDownload !== 'undefined' && savedDownload) sendCard('file', 'Downloaded to this computer', [name], '', ''); else sendCard('sent', 'Sent to the office', [name], '', 'In Measured Stair Sheets For Jordan in Drive · ' + nowTime()); return true;
+      stairSaved = true; stairSave(); m.textContent = (typeof savedDownload !== 'undefined' && savedDownload) ? 'Downloaded to this computer: ' + name : 'Saved to Measured Stair Sheets For Jordan in Drive: ' + name; m.className = 'stairmsg ok'; if (typeof savedDownload !== 'undefined' && savedDownload) sendCard('file', 'Downloaded to this computer', [name], '', ''); else sendCard('sent', 'Sent to the office', [name], '', 'In Measured Stair Sheets For Jordan in Drive · ' + nowTime()); return true;
     }, function(e){
       if (e && e.code === 'declined'){ m.textContent = 'Not saved (you chose not to).'; m.className = 'stairmsg err'; return false; }
       // no signal: into the outbox like a cut sheet, sent to Drive by itself once the tablet's online
@@ -7185,7 +7388,7 @@ function stairSavePdf(){
       }); };
       if (!shouldQueue(e)) return fallback();
       return outboxAdd(blob, name, name + ' (stair sheet)').then(function(){
-        stairSaved = true; updOutbox();
+        stairSaved = true; stairSave(); updOutbox();
         m.textContent = 'No signal. ' + name + ' is in the outbox and goes to Measured Stair Sheets For Jordan by itself once you’re online.'; m.className = 'stairmsg ok'; sendCard('wait', 'Not sent yet', [name], 'No signal right now. It is safe on this tablet and goes to the office by itself once you have signal.', 'Saved on this tablet only'); return true;
       }, fallback);
     });
@@ -7551,8 +7754,7 @@ function openSetup(s){
     var nf = setupFloors(s).length;
     setTimeout(function(){ msg(s.label + ' is set up from the drawings' + (nf > 1 ? ', one tab per ' + (s.kind === 'apt' ? 'floor' : s.kind === 'th' ? 'building' : 'side') + ' along the bottom' : '') + '. Fill in Job Info once, then measure. Units run in order around the building, each already set to its railing. Every end code can still be changed.', true); }, 700);
   };
-  if (d) return ask('Open ' + s.label + '? This replaces the unsaved draft on this tablet.', 'Open it', function(){ try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {} go(); }, 'Not now');
-  go();
+  freshStart(go);
 }
 function openSetupRadius(s){
   var fill = function(){
@@ -10039,7 +10241,7 @@ function persist(){
   if (PRACTICE){ el('draftPill').hidden = true; return; }
   // the current floor is already in header/units, so the floors list only carries the other floors in full
   var fl = floors ? floors.map(function(f, k){ return k === curFloor ? { saved: f.saved } : f; }) : null;
-  try { localStorage.setItem(DRAFT_PREFIX + fileName, JSON.stringify({ header: header, units: units, t: Date.now(), floors: fl, cur: curFloor })); el('draftPill').hidden = false; storeFullWarned = 0; }
+  try { localStorage.setItem(DRAFT_PREFIX + fileName, JSON.stringify({ header: header, units: units, t: Date.now(), floors: fl, cur: curFloor })); el('draftPill').hidden = !!(floors && floors[curFloor] && floors[curFloor].saved); storeFullWarned = 0; }
   catch (e) {
     el('draftPill').hidden = true;
     if (Date.now() - storeFullWarned > 60000){ storeFullWarned = Date.now(); msg('This tablet’s storage is full, so your latest entries aren’t being kept as a draft. Save to Drive now. Swiping old drafts off the start page frees up space.'); }
@@ -10124,7 +10326,8 @@ function removeFloor(){
   if (!floors || floors.length < 2) return;
   var f = floors[curFloor], has = f.units.some(function(u){ return u.secs.some(function(r){ return String(r.len || '').trim() !== ''; }); });
   ask('Remove the “' + floorLabel(f, curFloor) + '” tab' + (has && !f.saved ? '? Its measurements haven’t been saved and will be lost.' : '? Anything already saved to Drive stays there.'), 'Remove', function(){
-    floors.splice(curFloor, 1); curFloor = Math.max(0, curFloor - 1);
+    var fat = curFloor, farr = floors; floors.splice(curFloor, 1); curFloor = Math.max(0, curFloor - 1);
+    undoBar(floorLabel(f, fat) + ' removed.', function(){ if (floors !== farr) return; syncFloor(); floors.splice(fat, 0, f); if (curFloor >= fat) curFloor++; switchFloor(fat); });
     header = floors[curFloor].header; units = floors[curFloor].units;
     clearMsg(); renderHeader(); renderRuns(); applyMount(); showTab(tab); persist(); renderFloors();
   });
@@ -10294,8 +10497,7 @@ document.addEventListener('click', function(e){
   var name = String(p.job || '').trim(); if (!name) return;
   var go = function(){ startNew({ header: { _name: name, _floor: '', _kind: '', B4: name, _board: p.id || '' }, quiet: true, tab: 'job' }); setTimeout(function(){ msg('New cut sheet for ' + name + (p.builder ? ' (' + p.builder + ')' : '') + ' from the Crew Board. Pick Apartment / Townhouse and the floor, then measure.', true); }, 700); };
   setTimeout(function(){
-    if (readDraft('new-job')) ask('Start a new cut sheet for ' + name + '? This replaces the unsaved draft on this tablet.', 'Start ' + name, function(){ try { localStorage.removeItem(DRAFT_PREFIX + 'new-job'); } catch (e) {} go(); }, 'Not now');
-    else go();
+    freshStart(go);
   }, 400);
 })();
 window.__test = { segXml: function(){ var x = buildXml(header, [], []); return [tplHas.trStyle, !!tplHas.segDrop, readCell(x, 'G15'), readCell(x, 'K15'), header.K15]; }, chDed: chDed, trDed: trDed, parseLen: parseLen, fmtFrac: fmtFrac, writeCell: writeCell, readCell: readCell, CARRY: CARRY, natMids: function(len, l, r){ return natMids({ secs: [] }, { len: String(len), l: l || 'E', r: r || 'E' }); }, towerKey: towerKey, units: function(){ return units; }, W: function(u, s){ var st = unitSetup(u); return parseLen(String(s.len)) + pieceAdj(s, st.mount, st.standoff).v; } };
@@ -10306,15 +10508,25 @@ function getPin(){ try { return localStorage.getItem('ridgeway-crew-pin') || '';
 function setPin(p){ try { if (p) localStorage.setItem('ridgeway-crew-pin', p); else localStorage.removeItem('ridgeway-crew-pin'); } catch (e) {} }
 function api(action, extra){
   var pin = getPin();
-  if (!pin){ askPin(); return Promise.reject({ code: 'script', message: 'enter the crew PIN first' }); }
+  if (!pin){ askPin(); return Promise.reject({ code: 'script', kind: 'pin', message: 'enter the crew PIN first' }); }
   var body = { action: action, pin: pin }; for (var k in extra) body[k] = extra[k];
-  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
-    .then(function(r){ return r.json(); }, function(){ throw { code: 'script', message: 'no signal' }; })
+  var ctl = window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(function(){ ctl.abort(); }, action === 'list' ? 15000 : 90000) : 0;
+  if (action === 'save') saveCtl = ctl;
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
+    .then(function(r){ return r.text(); })
+    .then(function(t){ clearTimeout(tm); try { return JSON.parse(t); } catch (e) { return { error: 'no proper reply' }; } }, function(){ clearTimeout(tm); throw { code: 'script', kind: 'net', message: 'no signal' }; })
     .then(function(res){
       if (res && res.ok) return res;
-      if (res && res.error === 'bad pin'){ setPin(''); askPin('That PIN didn’t work. Check it and try again.'); throw { code: 'script', message: 'wrong crew PIN' }; }
-      throw { code: 'script', message: res && res.error ? res.error : 'no reply' };
+      if (res && res.error === 'bad pin'){ setPin(''); askPin('That PIN didn’t work. Check it and try again.'); throw { code: 'script', kind: 'pin', message: 'wrong crew PIN' }; }
+      throw { code: 'script', kind: 'srv', message: res && res.error ? res.error : 'no reply' };
     });
+}
+var saveCtl = null;
+function slowMs(){ return 45000; }
+function abortUpload(){ try { if (saveCtl) saveCtl.abort(); } catch (e) {} }
+function fetchNotes(name){
+  if (!getPin() || navigator.onLine === false) return Promise.resolve(null);
+  return api('list', {}).then(function(r){ var f = (r.files || []).filter(function(x){ return String(x.name).toLowerCase() === name.toLowerCase(); })[0]; return f ? api('open', { id: f.id }).then(function(o){ return o.b64 || null; }) : ''; }).catch(function(){ return null; });
 }
 function upload(blob, name){ return blobToB64(blob).then(function(b64){ return api('save', { name: name, b64: b64 }); }).then(function(r){ return { folder: r.folder, url: r.url }; }); }
 function driveNames(){ if (!getPin() || navigator.onLine === false) return Promise.resolve(null); return api('list', {}).then(function(r){ return (r.files || []).map(function(f){ return f.name; }); }, function(){ return null; }); }
@@ -10360,7 +10572,7 @@ function showDrivePicker(){
     api('open', { id: f.id }).then(function(r){ close(); loadData(r.b64, r.name, false, { base64: true }); },
       function(err){ el('dpL').innerHTML = '<div class="hint bad">Couldn’t open it: ' + esc(err && err.message ? err.message : err) + '</div>'; });
   };
-  api('list', {}).then(function(r){ all = r.files || []; draw(); },
+  api('list', {}).then(function(r){ all = (r.files || []).filter(function(f){ return !/ - Notes( \([^)]*\))?\.xlsx$/i.test(f.name); }); draw(); },
     function(err){ el('dpL').innerHTML = '<div class="hint bad">Couldn’t reach Drive (' + esc(err && err.message ? err.message : err) + '). You can still open a sheet saved on this tablet.</div>'; });
 }
 document.querySelector('label[for="file"]').addEventListener('click', function(e){ if (e.target.id === 'file') return; e.preventDefault(); showDrivePicker(); }, true);
