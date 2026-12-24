@@ -245,6 +245,7 @@ html[data-theme="dark"] .uttower{color:#7FD49A}html[data-theme="dark"] .uttower.
 .unum{width:150px;height:60px;border:0;border-radius:18px;background:var(--accent);color:var(--onaccent);font-size:28px;font-weight:900;padding:0 18px}
 .unum::placeholder{color:var(--onaccent);opacity:.7}
 .chk{display:inline-flex;align-self:flex-start;width:fit-content;max-width:100%;align-items:center;gap:10px;min-height:44px;font-size:16px;font-weight:800;cursor:pointer;white-space:nowrap}
+@media (max-width:640px){.chk{white-space:normal}}
 .chk input{width:26px;height:26px;margin:0;accent-color:var(--accent);cursor:pointer;-webkit-appearance:none;appearance:none;flex-shrink:0;border:2px solid var(--accent);border-radius:7px;background:#fff;display:inline-grid;place-content:center;transition:background .12s}
 .chk input::before{content:"";width:13px;height:7px;border:solid #fff;border-width:0 0 3px 3px;transform:translateY(-2px) rotate(-45deg);opacity:0}
 .chk input:checked{background:var(--accent)}
@@ -2093,7 +2094,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.22-899292';
+var APP_VERSION = '2026.12.23-a781d5';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -4568,7 +4569,7 @@ function renderTiles(){
   var bar = el('tilesBar'), grid = el('unitGrid'), list = el('units'); if (!bar || !grid) return;
   var can = TILES_ON && !isFence() && !isScrOnly(), on = tilesActive(), idx = on ? tileIdx() : -1;
   if (on && tileRef && idx < 0) tileRef = null;
-  bar.hidden = !can; grid.hidden = !(on && idx < 0); list.hidden = on && idx < 0; if (can) el('addUnit').hidden = on;
+  bar.hidden = !can; grid.hidden = !(on && idx < 0); list.hidden = isFence() || (on && idx < 0); if (can) el('addUnit').hidden = on;
   Array.prototype.forEach.call(list.querySelectorAll('.unit[data-u]'), function(b){ b.hidden = on && +b.getAttribute('data-u') !== idx; });
   var fb = list.querySelector('.foldbar'); if (fb) fb.hidden = on;
   if (on && idx >= 0){ var ub = list.querySelector('.unit[data-u="' + idx + '"]'), nu2 = units[idx + 1];
