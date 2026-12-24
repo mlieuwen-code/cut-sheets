@@ -2098,7 +2098,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 var PRACTICE = false;   // practice job: works like a real job but never saves, sends or keeps a draft
 var MAX_RUNS = 100, FIRST_ROW = 20, DRAFT_PREFIX = 'ridgeway-cutsheet:';
 function el(id){ return document.getElementById(id); }
-var APP_VERSION = '2026.12.24-46bbfc';
+var APP_VERSION = '2026.12.24-9038c0';
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function xmlUnesc(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&'); }
@@ -2531,6 +2531,9 @@ function loadData(data, name, isNew, opts, restore){
     parseSpecs(L, RT, ET, sheetXml);
     header = {};
     WRITE.forEach(function(f){ header[f.cell] = f.has && !tplHas[f.has] ? '' : readCell(sheetXml, f.cell); });
+    // the desktop template starts on Fascia (Matt, Dec 24); a new job in the app still waits for the crew to pick the mount.
+    // A template saved by Excel also keeps the last answer of each formula (e.g. the Fascia post height): a new job starts from none of those.
+    if (isNew){ header.B7 = ''; WRITE.forEach(function(f){ if (cellHasFormula(sheetXml, f.cell)) header[f.cell] = ''; }); }
     // newer templates fill standoff / post / block (B11:B13) from the mount standards, with the job's own number in the override column D
     ['B11', 'B12', 'B13'].forEach(function(c){
       if (!cellHasFormula(sheetXml, c)) return;
@@ -2796,6 +2799,13 @@ el('tab-job').addEventListener('click', function(e){
   if (c === 'fTop' || c === 'fTopProf'){ if (c === 'fTop' && el('fence')) renderRuns(); if (!header.fTop) header.fTop = 'Channel'; if (!header.fTopProf) header.fTopProf = 'Standard'; renderHeader(); changed(); return; }
   if (c === 'fPost'){ if (!header.fPost) { header.fPost = '2x2'; Array.prototype.forEach.call(b.parentNode.children, function(x){ x.setAttribute('aria-pressed', String(x.getAttribute('data-val') === '2x2')); }); } var ph = el('fPostHint'); if (ph) ph.textContent = fPostHintTxt(); var gd = el('h_fH6'); if (gd && typeof fStdDef === 'function') gd.placeholder = fStdDef('fH6'); }
   if (c === 'B10'){ if (el('pwSum')) el('pwSum').textContent = String(header.B10 || POST_WALLS[0]).replace('2x2 - ', ''); renderRuns(); }   // 3x3 posts change the deductions
+  // 3x3 posts never go with a continuous top rail (Matt, Dec 24): picking 3x3 picks Segmented, and Continuous on 3x3 gets a warning
+  if (c === 'B10' && /^3x3/.test(String(header.B10 || '')) && tplHas.trStyle && !/^Seg/.test(String(header.G15 || ''))){
+    header.G15 = 'Segmented between posts'; c = 'G15';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-chip="G15"]'), function(x){ x.setAttribute('aria-pressed', x.getAttribute('data-val') === header.G15 ? 'true' : 'false'); });
+    var g15 = document.querySelector('[data-chip="G15"]'), fd = g15 && g15.closest('details'); if (fd) fd.open = true;   // show it changed
+    rmToast('ok', '3x3 posts: top rail set to Segmented between posts');
+  } else if (c === 'G15' && /^3x3/.test(String(header.B10 || '')) && !/^Seg/.test(String(header.G15 || ''))) rmToast('warn', '3x3 posts always take a segmented top rail. Check the post wall or the top rail.');
   if (c === 'G15' && el('trsSum')) el('trsSum').textContent = trsSumTxt();
   if (c === 'G15' && el('segDropF')){ el('segDropF').hidden = !/^Seg/.test(String(header.G15 || '')); if (!el('segDropF').hidden && !hasVal(header.K15)){ header.K15 = 2; el('h_K15').value = '2'; } }
   changed();
@@ -8802,7 +8812,7 @@ if (typeof module !== 'undefined' && typeof window === 'undefined') module.expor
         for (var cj = chh + 1; cj < cpr.length; cj++) { var w2 = cpr[cj] || [], rt = txt(w2[0]), pos = txt(w2[CH.Position]); if (!rt || !pos) continue;
           var cut = num(w2[CH['POST CUT']]), bL = CH['BLOCK L'] !== undefined ? num(w2[CH['BLOCK L']]) : null, bR = CH['BLOCK R'] !== undefined ? num(w2[CH['BLOCK R']]) : null;
           var iL = CH['Block L'] !== undefined ? num(w2[CH['Block L']]) : null, iR = CH['Block R'] !== undefined ? num(w2[CH['Block R']]) : null;
-          var o = cpBy[rt] = cpBy[rt] || { mids: [] }, v2 = { cut: cut > 0 ? cut : null, bl: bL > 0 ? bL : null, br: bR > 0 ? bR : null, type: txt(w2[CH.Type]), inL: iL > 0 ? iL : null, inR: iR > 0 ? iR : null, so: CH.Standoff !== undefined ? num(w2[CH.Standoff]) : null, bft: CH['Bracket from top'] !== undefined ? num(w2[CH['Bracket from top']]) : null, df: CH['DF / SF'] !== undefined ? txt(w2[CH['DF / SF']]) : '' };
+          var o = cpBy[rt] = cpBy[rt] || { mids: [] }, v2 = { cut: cut > 0 ? cut : null, bl: bL > 0 ? bL : null, br: bR > 0 ? bR : null, type: txt(w2[CH.Type]), inL: iL > 0 ? iL : null, inR: iR > 0 ? iR : null, so: CH.Standoff !== undefined ? num(w2[CH.Standoff]) : null, bft: CH['Bracket from top'] !== undefined ? num(w2[CH['Bracket from top']]) : null, bh: CH['Bracket ht'] !== undefined ? num(w2[CH['Bracket ht']]) : null, df: CH['DF / SF'] !== undefined ? txt(w2[CH['DF / SF']]) : '' };
           if (/^left/i.test(pos)) o.L = v2; else if (/^right/i.test(pos)) o.R = v2; else { var mn = parseInt(pos.replace(/\D+/g, ''), 10); if (mn > 0) o.mids[mn - 1] = v2; } }
         job.sections.forEach(function (q) { if (cpBy[q.tag]) q.cp = cpBy[q.tag]; });
         // a section whose channel sits at its own block height (a dropped channel: Block L / Block R typed on the posts each side of it).
@@ -8996,8 +9006,11 @@ if (typeof module !== 'undefined' && typeof window === 'undefined') module.expor
     // a custom rail: the post's own Standoff / DF-SF typed on CUSTOM POSTS (blank = the job's), e.g. two posts on 5x5 plates at 1/4 in a 2 in job
     var cpMid = -1;
     function cpPost(role) { return !sec.cp ? null : role === 'L' ? sec.cp.L : role === 'R' ? sec.cp.R : sec.cp.mids[cpMid]; }
-    function bracket(cx, zb, e, role) { var n0 = parts.length, cq = cpPost(role), g0 = g, bf0 = e ? e.bf : null;
+    // weld-on plate size (Matt, Dec 24): 1/4 standoff usually a 4 x 4, 3/8 the 5 x 5 3/8 thick; a Bracket ht typed on a custom post decides (4 / 4 1/2 = 4x4, 5 = 5x5)
+    var curCq = null; function plateW() { return curCq && curCq.bh > 0 ? (curCq.bh < 5 ? 4 : 5) : (g <= 0.26 ? 4 : 5); }
+    function bracket(cx, zb, e, role) { var n0 = parts.length, cq = cpPost(role), g0 = g, bf0 = e ? e.bf : null; curCq = cq;
       if (cq && cq.bft > 0) zb = -(cq.bft + (job.bracketHeight || 5));   // Bracket from top (Custom Posts): the bracket's top that far down from the post top
+      if (!e && cq && /^SF$/i.test(cq.df || '')) e = { bf: 'sf', cut: '', cat: 'mid', code: 'M' };   // a mid post typed SF on Custom Posts
       if (cq && cq.so > 0) g = cq.so; if (cq && e && /^(DF|SF)$/i.test(cq.df || '')) e.bf = cq.df.toLowerCase();
       try { bracket0(cx, zb, e, role); } finally { g = g0; if (e) e.bf = bf0; } if (parts.length > n0) { var id = sec.tag + ':b' + (bidN++); for (var bi2 = n0; bi2 < parts.length; bi2++) if (parts[bi2].kind !== 'screw') parts[bi2].gid = id; } }   // the boxes that draw one bracket are one piece to pick and to count
     function bracket0(cx, zb, e, role) {
@@ -9009,8 +9022,8 @@ if (typeof module !== 'undefined' && typeof window === 'undefined') module.expor
         // At 1/4 and 3/8 it is the single-flange 5 x 5 plate, offset to the flange side (plate binder).
         var sdF = role === 'R' ? -1 : 1, TF = 0.25;
         if (g <= 0.376) {
-          var fx0 = cx - sdF * (ph + 0.25), fx1 = fx0 + sdF * 5;
-          parts.push({ kind: 'bracket', x0: Math.min(fx0, fx1), x1: Math.max(fx0, fx1), w: g, y: f * (ph + g / 2), z0: zb, z1: zb + 5, tag: sec.tag, label: 'FC weld-on plate 5 × 5 × ' + fmtIn(g) + ', offset to the flange side', size: 5 });
+          var FW = plateW(), fx0 = cx - sdF * (ph + 0.25), fx1 = fx0 + sdF * FW;
+          parts.push({ kind: 'bracket', x0: Math.min(fx0, fx1), x1: Math.max(fx0, fx1), w: g, y: f * (ph + g / 2), z0: zb, z1: zb + FW, tag: sec.tag, label: 'FC weld-on plate ' + FW + ' × ' + FW + ' × ' + fmtIn(g) + ', offset to the flange side', size: FW });
           plateLags(Math.min(fx0, fx1), zb, cx, 2); return;
         }
         var fcS = post3 && g <= 1.51 ? [5, 2] : g <= 1.376 ? [5, 2] : g <= 2.26 ? [5, 3] : g <= 3.51 ? [6, 4] : g <= 4.51 ? [7, 5] : [8, 6], fl = 'FC angle ' + fcS[0] + '×' + fcS[1] + ' × 1/4';
@@ -9027,8 +9040,8 @@ if (typeof module !== 'undefined' && typeof window === 'undefined') module.expor
         if (g <= 0.376) {
           // The 1/4 plate binder (30 Nov): one 5 x 5 plate, as thick as the standoff, welded to the post on the mounting-face side. Double flange
           // (DF, EC, T): centred. Single flange (SF, IC): 1/4 past the post on the side without the flange, the rest past the flange (rail) side.
-          var PW = 5, sd1 = role === 'R' ? -1 : 1, px0 = one ? cx - sd1 * (ph + 0.25) : cx - PW / 2, px1 = one ? px0 + sd1 * PW : cx + PW / 2;
-          parts.push({ kind: 'bracket', x0: Math.min(px0, px1), x1: Math.max(px0, px1), w: g, y: f * (ph + g / 2), z0: zb, z1: zb + PW, tag: sec.tag, label: 'Weld-on plate 5 × 5 × ' + fmtIn(g) + (one ? ', offset to the flange side' : ', centred'), size: PW });
+          var PW = plateW(), sd1 = role === 'R' ? -1 : 1, px0 = one ? cx - sd1 * (ph + 0.25) : cx - PW / 2, px1 = one ? px0 + sd1 * PW : cx + PW / 2;
+          parts.push({ kind: 'bracket', x0: Math.min(px0, px1), x1: Math.max(px0, px1), w: g, y: f * (ph + g / 2), z0: zb, z1: zb + PW, tag: sec.tag, label: 'Weld-on plate ' + PW + ' × ' + PW + ' × ' + fmtIn(g) + (one ? ', offset to the flange side' : ', centred'), size: PW });
           plateLags(Math.min(px0, px1), zb, cx, one ? 2 : 4); return;
         }
         var legN = g <= 1.376 ? 2 : g <= 2.26 ? 3 : g <= 3.51 ? 4 : g <= 4.51 ? 5 : 6, wl = 'Weld-on angle L 2×' + legN + ' × 1/4', TH = 0.25;   // bracket binder: 1/4 angles, 2 in holed leg on the fascia
